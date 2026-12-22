@@ -342,12 +342,12 @@ function backgrounds(){
 paint();
 function home(){
   clear("Pick a quiz");
+  btn("📲 Share Smart GK with friends (APK link)", shareAppScreen, "main");
   if (lastNotice) { add("p", lastNotice); lastNotice = ""; }
 
   const sec = (t) => add("p", t, "section-title");
 
-  btn("📲 Share / invite friends (APK link)", shareAppScreen, "main");
-  sec("Play");
+    sec("Play");
   btn("Daily quiz", async () => {
     try {
       const d = await api("/api/daily");
@@ -483,7 +483,7 @@ function shareAppScreen(){
 function toolsMenu(){
   clear("Settings & tools");
   btn("📲 Share / download APK link", shareAppScreen, "main");
-  btn("Add a question", editor);
+    btn("Add a question", editor);
   btn("Import questions", importer);
   btn("My statistics", showStats);
   btn("My progress", progress);
