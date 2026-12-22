@@ -1,0 +1,614 @@
+
+// Each line: question | correct answer | three wrong answers
+const DATA={
+Science:`What is the chemical symbol for gold?|Au|Ag|Gd|Go
+What is the chemical symbol for iron?|Fe|Ir|In|F
+What is the chemical formula of water?|H2O|CO2|O2|H2O2
+Which planet is known as the Red Planet?|Mars|Venus|Jupiter|Mercury
+What is the largest planet?|Jupiter|Saturn|Neptune|Earth
+Which planet is closest to the Sun?|Mercury|Venus|Earth|Mars
+Which gas do plants mainly absorb?|Carbon dioxide|Oxygen|Nitrogen|Hydrogen
+Which gas is most abundant in Earth's air?|Nitrogen|Oxygen|Carbon dioxide|Argon
+How many bones does a typical adult have?|206|201|215|300
+Which organ pumps blood?|Heart|Liver|Lung|Kidney
+Which organ filters blood to make urine?|Kidney|Heart|Stomach|Spleen
+What force pulls objects toward Earth?|Gravity|Friction|Magnetism|Tension
+What is the unit of force?|Newton|Joule|Watt|Pascal
+What is the unit of electric current?|Ampere|Volt|Ohm|Watt
+What is the powerhouse of the cell?|Mitochondrion|Nucleus|Ribosome|Vacuole
+How do plants make food?|Photosynthesis|Respiration|Digestion|Fermentation
+What is the hardest natural mineral?|Diamond|Quartz|Topaz|Talc
+What is water's freezing point at sea level?|0 °C|10 °C|32 °C|-10 °C
+Which blood cells fight infection?|White blood cells|Red blood cells|Platelets|Plasma cells only
+What is the atomic number of carbon?|6|12|8|14`,
+English:`What is the plural of "child"?|children|childs|childrens|childes
+What is the past tense of "go"?|went|goed|gone|going
+Which word is a noun?|table|quickly|run|bright
+Which word is an adverb?|slowly|slow|slowness|slowed
+Which word is an adjective?|happy|happiness|happily|enjoy
+What is the opposite of "ancient"?|modern|old|historic|aged
+Which word means the same as "begin"?|commence|finish|pause|delay
+Choose the correct sentence.|She doesn't like rice.|She don't like rice.|She doesn't likes rice.|She not like rice.
+Which is spelled correctly?|necessary|neccessary|necesary|neccesary
+Which is spelled correctly?|receive|recieve|receeve|receve
+Fill in: He is ___ honest man.|an|a|to|at
+Fill in: They ___ playing now.|are|is|am|be
+What is the comparative of "good"?|better|gooder|best|more good
+What is the plural of "mouse" (the animal)?|mice|mouses|meese|mouse's
+Which word is a pronoun?|they|chair|jump|green
+Which word is a conjunction?|because|under|quick|wow
+Which mark ends a question?|Question mark|Period|Comma|Colon
+What is a word with the opposite meaning called?|Antonym|Synonym|Homonym|Acronym
+"As brave as a lion" is an example of what?|Simile|Metaphor|Irony|Pun
+Who wrote "Romeo and Juliet"?|William Shakespeare|Charles Dickens|Jane Austen|Mark Twain`,
+History:`In which year did World War II end?|1945|1918|1939|1950
+In which year did World War I begin?|1914|1918|1939|1905
+In which year did Liberia declare independence?|1847|1822|1957|1960
+Who was Liberia's first president?|Joseph Jenkins Roberts|William Tubman|William Tolbert|Hilary Johnson
+Who was Africa's first elected female head of state?|Ellen Johnson Sirleaf|Joyce Banda|Ruth Perry|Samia Hassan
+Who was South Africa's first Black president?|Nelson Mandela|Thabo Mbeki|Jacob Zuma|Desmond Tutu
+Who was Ghana's first president?|Kwame Nkrumah|Jerry Rawlings|John Kufuor|Sékou Touré
+Who was Kenya's first president?|Jomo Kenyatta|Daniel arap Moi|Mwai Kibaki|Julius Nyerere
+Who first walked on the Moon?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|John Glenn
+Who was the first human in space?|Yuri Gagarin|Neil Armstrong|Alan Shepard|John Glenn
+The pyramids of Giza are in which country?|Egypt|Mexico|Iraq|Sudan
+Who was the first US president?|George Washington|John Adams|Thomas Jefferson|Abraham Lincoln
+In which year did the Berlin Wall fall?|1989|1979|1991|1985
+Which empire built the Colosseum?|Roman|Greek|Ottoman|Persian
+In which year did Columbus first reach the Americas?|1492|1453|1519|1607
+The French Revolution began in which year?|1789|1776|1812|1848
+In which year was the United Nations founded?|1945|1919|1950|1963
+Which ship sank in 1912 after hitting an iceberg?|Titanic|Lusitania|Britannic|Mayflower
+Who led India's nonviolent independence movement?|Mahatma Gandhi|Subhas Bose|Muhammad Ali Jinnah|B. R. Ambedkar
+Mansa Musa ruled which empire?|Mali|Songhai|Ghana|Benin`};
+
+const app=document.getElementById("app");
+function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}}
+function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+const bank={};
+for(const c in DATA)bank[c]=DATA[c].split("\n").map(l=>l.split("|"));
+bank.Math=[];
+for(let k=0;k<100;k++){
+  const a=13+k*7,b=29+k*3,x=3+k%10,y=11+Math.floor(k/10),p=5*(k%10+1),n=20*(Math.floor(k/10)+1);
+  [[`${a} + ${b}`,a+b],[`${a+b} − ${b}`,a],[`${x} × ${y}`,x*y],[`${x*y} ÷ ${x}`,y],[`${p}% of ${n}`,p*n/100]].forEach(([q,r],t)=>{
+    let off=[[1,2,10],[-1,1,10],[-2,-1,1],[-10,-1,1]][(k+t)%4];
+    if(r+off[0]<0)off=[1,2,3];
+    bank.Math.push([`What is ${q}?`,String(r),...off.map(o=>String(r+o))]);
+  });
+}
+const put=(c,q,a,opts)=>{const w=[...new Set(opts.map(String))].filter(x=>x!==String(a)).slice(0,3);
+  if(w.length===3&&bank[c].length<500&&!bank[c].some(e=>e[0]===q))bank[c].push([q,String(a),...w])};
+const near=(list,i)=>[1,7,19,31].map(d=>list[(i+d)%list.length]);
+const el=`Hydrogen H,Helium He,Lithium Li,Beryllium Be,Boron B,Carbon C,Nitrogen N,Oxygen O,Fluorine F,Neon Ne,Sodium Na,Magnesium Mg,Aluminium Al,Silicon Si,Phosphorus P,Sulfur S,Chlorine Cl,Argon Ar,Potassium K,Calcium Ca,Scandium Sc,Titanium Ti,Vanadium V,Chromium Cr,Manganese Mn,Iron Fe,Cobalt Co,Nickel Ni,Copper Cu,Zinc Zn,Gallium Ga,Germanium Ge,Arsenic As,Selenium Se,Bromine Br,Krypton Kr,Rubidium Rb,Strontium Sr,Yttrium Y,Zirconium Zr,Niobium Nb,Molybdenum Mo,Technetium Tc,Ruthenium Ru,Rhodium Rh,Palladium Pd,Silver Ag,Cadmium Cd,Indium In,Tin Sn,Antimony Sb,Tellurium Te,Iodine I,Xenon Xe,Caesium Cs,Barium Ba,Lanthanum La,Cerium Ce,Praseodymium Pr,Neodymium Nd,Promethium Pm,Samarium Sm,Europium Eu,Gadolinium Gd,Terbium Tb,Dysprosium Dy,Holmium Ho,Erbium Er,Thulium Tm,Ytterbium Yb,Lutetium Lu,Hafnium Hf,Tantalum Ta,Tungsten W,Rhenium Re,Osmium Os,Iridium Ir,Platinum Pt,Gold Au,Mercury Hg,Thallium Tl,Lead Pb,Bismuth Bi,Polonium Po,Astatine At,Radon Rn,Francium Fr,Radium Ra,Actinium Ac,Thorium Th,Protactinium Pa,Uranium U,Neptunium Np,Plutonium Pu,Americium Am,Curium Cm,Berkelium Bk,Californium Cf,Einsteinium Es,Fermium Fm,Mendelevium Md,Nobelium No,Lawrencium Lr,Rutherfordium Rf,Dubnium Db,Seaborgium Sg,Bohrium Bh,Hassium Hs,Meitnerium Mt,Darmstadtium Ds,Roentgenium Rg,Copernicium Cn,Nihonium Nh,Flerovium Fl,Moscovium Mc,Livermorium Lv,Tennessine Ts,Oganesson Og`.split(",").map(x=>x.split(" "));
+const names=el.map(e=>e[0]),syms=el.map(e=>e[1]);
+el.forEach(([n,s],i)=>{const z=i+1,nums=[z+1,z+2,z+8];
+  put("Science",`What is the chemical symbol for ${n.toLowerCase()}?`,s,near(syms,i));
+  put("Science",`Which element has the symbol ${s}?`,n,near(names,i));
+  put("Science",`What is the atomic number of ${n.toLowerCase()}?`,z,nums);
+  put("Science",`Which element has atomic number ${z}?`,n,near(names,i));
+});
+`arise arose arisen,awake awoke awoken,bear bore borne,beat beat beaten,become became become,begin began begun,bend bent bent,bind bound bound,bleed bled bled,blow blew blown,break broke broken,breed bred bred,bring brought brought,build built built,buy bought bought,catch caught caught,choose chose chosen,cling clung clung,come came come,creep crept crept,cut cut cut,deal dealt dealt,dig dug dug,do did done,draw drew drawn,drink drank drunk,drive drove driven,eat ate eaten,fall fell fallen,feed fed fed,feel felt felt,fight fought fought,find found found,flee fled fled,fling flung flung,fly flew flown,forbid forbade forbidden,forget forgot forgotten,forgive forgave forgiven,freeze froze frozen,give gave given,go went gone,grind ground ground,grow grew grown,have had had,hear heard heard,hit hit hit,hold held held,hurt hurt hurt,keep kept kept,know knew known,lay laid laid,lead led led,leave left left,lend lent lent,let let let,lose lost lost,make made made,mean meant meant,meet met met,pay paid paid,put put put,read read read,ride rode ridden,rise rose risen,run ran run,say said said,see saw seen,seek sought sought,sell sold sold,send sent sent,set set set,shake shook shaken,shoot shot shot,shrink shrank shrunk,shut shut shut,sing sang sung,sink sank sunk,sit sat sat,sleep slept slept,slide slid slid,sling slung slung,speak spoke spoken,spend spent spent,spin spun spun,split split split,spread spread spread,spring sprang sprung,stand stood stood,steal stole stolen,stick stuck stuck,sting stung stung,strike struck struck,string strung strung,strive strove striven,swear swore sworn,sweep swept swept,swim swam swum,swing swung swung,take took taken,teach taught taught,tear tore torn,tell told told,think thought thought,throw threw thrown,understand understood understood,wear wore worn,weave wove woven,weep wept wept,win won won,withdraw withdrew withdrawn,wring wrung wrung,write wrote written`.split(",").forEach(x=>{const[b,p,pp]=x.split(" "),bad=[b+"ed",b+"ing",b+"s",b];
+  put("English",`What is the past tense of "${b}"?`,p,[pp,...bad]);
+  put("English",`What is the past participle of "${b}"?`,pp,[p,...bad]);
+});
+const an=`hot cold,big small,fast slow,high low,early late,hard soft,rich poor,strong weak,happy sad,full empty,open closed,light dark,wet dry,young old,near far,long short,thick thin,wide narrow,deep shallow,clean dirty,cheap expensive,easy difficult,true false,love hate,begin end,buy sell,push pull,give receive,arrive depart,accept refuse,increase decrease,victory defeat,friend enemy,brave cowardly,generous stingy,polite rude,noisy quiet,safe dangerous,sharp blunt,smooth rough,tight loose,above below,inside outside,always never,before after,remember forget,win lose,build destroy,expand contract,include exclude,import export,major minor,maximum minimum,permanent temporary,public private,simple complex,success failure,wise foolish,ancient modern,appear vanish,borrow lend,calm agitated,create demolish,emigrate immigrate,entrance exit,freeze melt,humble arrogant,innocent guilty,junior senior,liquid solid,multiply divide,natural artificial,optimist pessimist,present absent,question answer,raw cooked,sour sweet,tame wild,transparent opaque,ugly beautiful,advance retreat,ascend descend,attack defend,bless curse,central remote,lazy diligent,praise criticise,scarce plentiful,shrink swell,superior inferior`.split(",").map(x=>x.split(" "));
+an.forEach(([a,b],i)=>{put("English",`What is the opposite of "${a}"?`,b,near(an.map(x=>x[1]),i));put("English",`What is the opposite of "${b}"?`,a,near(an.map(x=>x[0]),i))});
+`man men,woman women,tooth teeth,foot feet,goose geese,ox oxen,knife knives,life lives,wife wives,leaf leaves,half halves,loaf loaves,thief thieves,wolf wolves,shelf shelves,calf calves,city cities,baby babies,lady ladies,story stories,box boxes,bus buses,church churches,brush brushes,glass glasses,potato potatoes,tomato tomatoes,hero heroes,crisis crises,analysis analyses,thesis theses,criterion criteria,phenomenon phenomena,child children,louse lice,key keys,day days,toy toys,monkey monkeys,roof roofs,sheep sheep,chief chiefs,photo photos,piano pianos`.split(",").forEach(x=>{const[s,p]=x.split(" ");put("English",`What is the plural of "${s}"?`,p,[s+"s",s+"es",p+"es",s+"ies",s+"en"].filter((v,i,a)=>!(s==="box"&&v==="boxen")))});
+`Magna Carta was sealed|1215,Constantinople fell to the Ottomans|1453,Martin Luther posted his 95 Theses|1517,the Mayflower reach America|1620,the Great Fire of London happen|1666,the US Declaration of Independence get adopted|1776,the Battle of Waterloo take place|1815,freed Black Americans first settle at what became Liberia|1822,the American Civil War begin|1861,the American Civil War end|1865,the Suez Canal open|1869,the Berlin Conference on Africa begin|1884,the Battle of Adwa take place|1896,the Wright brothers first fly|1903,the Russian Revolutions happen|1917,the League of Nations get founded|1920,the Wall Street Crash happen|1929,India become independent|1947,the State of Israel get proclaimed|1948,the People's Republic of China get proclaimed|1949,the Korean War begin|1950,Sudan become independent|1956,Ghana become independent|1957,Guinea become independent|1958,Nigeria become independent|1960,the Berlin Wall get built|1961,Algeria become independent|1962,the Organisation of African Unity get founded|1963,Zambia become independent|1964,the Six-Day War happen|1967,humans first land on the Moon|1969,Angola become independent|1975,the Iranian Revolution happen|1979,Zimbabwe become independent|1980,the Chernobyl disaster happen|1986,Namibia become independent|1990,the Soviet Union dissolve|1991,Nelson Mandela become president|1994,Hong Kong return to China|1997,the euro cash enter circulation|2002,the African Union get launched|2002,South Sudan become independent|2011`.split(",").forEach(x=>{const[e,y]=x.split("|");put("History",`In which year did ${e}?`.replace("did Magna Carta was sealed","was Magna Carta sealed"),y,[+y+4,+y-7,+y+11])});
+const more=`add subtract,all none,alive dead,asleep awake,best worst,bitter pleasant,broad slender,cause effect,clear vague,common rare,compliment insult,cruel kind,dawn dusk,dull bright,first last,found lose,guest host`.split(",").map(x=>x.split(" "));
+more.forEach(([a,b],i)=>{put("English",`What is the opposite of "${a}"?`,b,near(more.map(x=>x[1]),i));put("English",`What is the opposite of "${b}"?`,a,near(more.map(x=>x[0]),i))});
+`the Western Roman Empire fall|476,Charlemagne get crowned emperor|800,the Norman conquest of England happen|1066,Vasco da Gama reach India by sea|1498,the Glorious Revolution happen in England|1688,Haiti declare independence|1804,Napoleon become emperor of France|1804,Britain abolish the slave trade by law|1807,Queen Victoria take the throne|1837,Liberia College get founded|1862,Italy get proclaimed a kingdom|1861,the German Empire get proclaimed|1871,the first modern Olympics take place|1896,the Union of South Africa get formed|1910,the Panama Canal open|1914,penicillin get discovered|1928,Italy invade Ethiopia under Mussolini|1935,the atomic bomb fall on Hiroshima|1945,NATO get founded|1949,Egypt's revolution overthrow the monarchy|1952,Morocco become independent|1956,Sputnik get launched|1957,the Cuban Missile Crisis happen|1962,Kenya become independent|1963,Botswana become independent|1966,ECOWAS get founded|1975,Mozambique become independent|1975,Eritrea become independent|1993,the Rwandan genocide happen|1994,South Africa hold its first all-race election|1994,the World Trade Organization begin|1995,the September 11 attacks happen|2001,Liberia's second civil war end|2003,Ellen Johnson Sirleaf take office|2006`.split(",").forEach(x=>{const[e,y]=x.split("|");put("History",`In which year did ${e}?`,y,[+y+4,+y-7,+y+11])});
+`energy|Joule,power|Watt,pressure|Pascal,frequency|Hertz,electrical resistance|Ohm,voltage|Volt,electric charge|Coulomb,temperature in the SI system|Kelvin,amount of substance|Mole,luminous intensity|Candela,capacitance|Farad,magnetic flux density|Tesla,inductance|Henry,magnetic flux|Weber`.split(",").forEach((x,i,a)=>{const[k,v]=x.split("|");put("Science",`What is the SI unit of ${k}?`,v,near(a.map(y=>y.split("|")[1]),i))});
+const facts=(c,list,q,opts)=>list.split(",").forEach((x,i,all)=>{const[k,v]=x.split("|");put(c,q(k),v,opts(v,i,all.map(y=>y.split("|")[1])))});
+const yr=y=>[+y+3,+y-6,+y+9],oth=(v,i,a)=>near(a,i);
+facts("History",`2nd|John Adams,3rd|Thomas Jefferson,4th|James Madison,5th|James Monroe,6th|John Quincy Adams,7th|Andrew Jackson,8th|Martin Van Buren,9th|William Henry Harrison,10th|John Tyler,11th|James K. Polk,12th|Zachary Taylor,13th|Millard Fillmore,14th|Franklin Pierce,15th|James Buchanan,16th|Abraham Lincoln,17th|Andrew Johnson,18th|Ulysses S. Grant,19th|Rutherford B. Hayes,20th|James Garfield,21st|Chester Arthur,23rd|Benjamin Harrison,25th|William McKinley,26th|Theodore Roosevelt,27th|William Howard Taft,28th|Woodrow Wilson,29th|Warren Harding,30th|Calvin Coolidge,31st|Herbert Hoover,32nd|Franklin D. Roosevelt,33rd|Harry Truman,34th|Dwight Eisenhower,35th|John F. Kennedy,36th|Lyndon Johnson,37th|Richard Nixon,38th|Gerald Ford,39th|Jimmy Carter,40th|Ronald Reagan,41st|George H. W. Bush,42nd|Bill Clinton,43rd|George W. Bush,44th|Barack Obama,46th|Joe Biden`,k=>`Who was the ${k} US president?`,oth);
+facts("History",`Delaware|1787,Pennsylvania|1787,New Jersey|1787,Georgia|1788,Connecticut|1788,Massachusetts|1788,Maryland|1788,South Carolina|1788,New Hampshire|1788,Virginia|1788,New York|1788,North Carolina|1789,Rhode Island|1790,Vermont|1791,Kentucky|1792,Tennessee|1796,Ohio|1803,Louisiana|1812,Indiana|1816,Mississippi|1817,Illinois|1818,Alabama|1819,Maine|1820,Missouri|1821,Arkansas|1836,Michigan|1837,Florida|1845,Texas|1845,Iowa|1846,Wisconsin|1848,California|1850,Minnesota|1858,Oregon|1859,Kansas|1861,West Virginia|1863,Nevada|1864,Nebraska|1867,Colorado|1876,North Dakota|1889,South Dakota|1889,Montana|1889,Washington|1889,Idaho|1890,Wyoming|1890,Utah|1896,Oklahoma|1907,New Mexico|1912,Arizona|1912,Alaska|1959,Hawaii|1959`,k=>`In which year did ${k} become a US state?`,yr);
+facts("History",`1896|Athens,1900|Paris,1904|St. Louis,1908|London,1912|Stockholm,1920|Antwerp,1928|Amsterdam,1932|Los Angeles,1936|Berlin,1952|Helsinki,1956|Melbourne,1960|Rome,1964|Tokyo,1968|Mexico City,1972|Munich,1976|Montreal,1980|Moscow,1988|Seoul,1992|Barcelona,1996|Atlanta,2000|Sydney,2004|Athens,2008|Beijing,2012|London,2016|Rio de Janeiro,2024|Paris`,k=>`Which city hosted the ${k} Summer Olympics?`,oth);
+facts("History",`1924|Chamonix,1928|St. Moritz,1932|Lake Placid,1936|Garmisch-Partenkirchen,1952|Oslo,1956|Cortina d'Ampezzo,1960|Squaw Valley,1964|Innsbruck,1968|Grenoble,1972|Sapporo,1984|Sarajevo,1988|Calgary,1992|Albertville,1994|Lillehammer,1998|Nagano,2002|Salt Lake City,2006|Turin,2010|Vancouver,2014|Sochi,2018|Pyeongchang,2022|Beijing`,k=>`Which city was the main host of the ${k} Winter Olympics?`,oth);
+facts("History",`1930|Uruguay,1934|Italy,1938|France,1950|Brazil,1954|Switzerland,1958|Sweden,1962|Chile,1966|England,1970|Mexico,1974|West Germany,1978|Argentina,1982|Spain,1990|Italy,1994|United States,1998|France,2006|Germany,2010|South Africa,2014|Brazil,2018|Russia,2022|Qatar`,k=>`Which country hosted the ${k} men's FIFA World Cup?`,oth);
+facts("History",`1930|Uruguay,1934|Italy,1938|Italy,1950|Uruguay,1954|West Germany,1958|Brazil,1962|Brazil,1966|England,1970|Brazil,1974|West Germany,1978|Argentina,1982|Italy,1986|Argentina,1990|West Germany,1994|Brazil,1998|France,2002|Brazil,2006|Italy,2010|Spain,2014|Germany,2018|France,2022|Argentina`,k=>`Who won the ${k} men's FIFA World Cup?`,(v,i,a)=>["Brazil","Italy","Argentina","France","Netherlands","Spain"].sort(()=>Math.random()-.5));
+facts("History",`Libya|1951,Tunisia|1956,Cameroon|1960,Senegal|1960,Togo|1960,Mali|1960,Madagascar|1960,Somalia|1960,Benin|1960,Niger|1960,Burkina Faso|1960,Ivory Coast|1960,Chad|1960,Gabon|1960,Mauritania|1960,Sierra Leone|1961,Tanganyika|1961,Uganda|1962,Rwanda|1962,Burundi|1962,Malawi|1964,The Gambia|1965,Lesotho|1966,Mauritius|1968,Eswatini|1968,Equatorial Guinea|1968,Cape Verde|1975,Comoros|1975,Seychelles|1976,Djibouti|1977,Pakistan|1947,Sri Lanka|1948,Indonesia (declared)|1945,the Philippines (from the US)|1946,Jamaica|1962,Singapore|1965,Guyana|1966,Bangladesh (declared)|1971,Papua New Guinea|1975,Belize|1981`,k=>`In which year did ${k} gain independence?`,yr);
+facts("History",`William the Conqueror|1066,William II|1087,Henry I|1100,Stephen|1135,Henry II|1154,Richard I|1189,King John|1199,Henry III|1216,Edward I|1272,Edward II|1307,Edward III|1327,Richard II|1377,Henry IV|1399,Henry V|1413,Henry VI|1422,Edward IV|1461,Richard III|1483,Henry VII|1485,Henry VIII|1509,Edward VI|1547,Mary I|1553,Elizabeth I|1558,James I|1603,Charles I|1625,Charles II|1660,James II|1685,Queen Anne|1702,George I|1714,George II|1727,George III|1760,George IV|1820,William IV|1830,Edward VII|1901,George V|1910,George VI|1936,Elizabeth II|1952,Charles III|2022`,k=>`In which year did the reign of ${k} of England or Britain begin?`,yr);
+facts("History",`the Battle of Marathon fought|490 BC,Alexander the Great die|323 BC,Julius Caesar get assassinated|44 BC`,k=>`In which year was ${k}?`.replace("was Alexander the Great die","did Alexander the Great die"),v=>["31 BC","146 BC","216 BC"]);
+facts("History",`the Edict of Milan issued|313,the Hijra of Muhammad to Medina made|622,the Battle of Tours fought|732,the First Crusade launched|1095,the Battle of Agincourt fought|1415,Granada taken by Spain|1492,the Spanish Armada defeated|1588,Jamestown founded|1607,the Peace of Westphalia signed|1648,the Boston Tea Party held|1773,the US Constitution drafted|1787,the Louisiana Purchase made|1803,the Battle of Trafalgar fought|1805,the Congress of Vienna opened|1814,the Communist Manifesto published|1848,the Crimean War begun|1853,Darwin's Origin of Species published|1859,the Meiji Restoration begun|1868,the telephone patented by Bell|1876,the Battle of Isandlwana fought|1879,Franz Ferdinand assassinated|1914,the Treaty of Versailles signed|1919,Tutankhamun's tomb found|1922,the Spanish Civil War begun|1936,Germany's invasion of Poland launched|1939,Pearl Harbor attacked|1941,the D-Day landings made|1944,apartheid introduced in South Africa|1948,the Treaty of Rome signed|1957,Martin Luther King Jr. assassinated|1968,the Soweto uprising begun|1976,Liberia's military coup led by Samuel Doe staged|1980,the World Wide Web proposed|1989,the Maastricht Treaty signed|1992,Kofi Annan made UN Secretary-General|1997,George Weah sworn in as president|2018`,k=>`In which year was ${k}?`,yr);
+facts("History",`1960|Soviet Union,1964|Spain,1968|Italy,1972|West Germany,1976|Czechoslovakia,1980|West Germany,1984|France,1988|Netherlands,1992|Denmark,1996|Germany,2000|France,2004|Greece,2008|Spain,2012|Spain,2016|Portugal,2020|Italy,2024|Spain`,k=>`Who won the ${k} men's European Championship in football?`,v=>["England","Belgium","Croatia","Sweden"]);
+facts("History",`1957|Egypt,1959|Egypt,1962|Ethiopia,1963|Ghana,1965|Ghana,1968|DR Congo,1970|Sudan,1972|Congo-Brazzaville,1974|Zaire,1976|Morocco,1978|Ghana,1980|Nigeria,1982|Ghana,1984|Cameroon,1986|Egypt,1988|Cameroon,1990|Algeria,1992|Ivory Coast,1994|Nigeria,1996|South Africa,1998|Egypt,2000|Cameroon,2002|Cameroon,2004|Tunisia,2006|Egypt,2008|Egypt,2010|Egypt,2012|Zambia,2013|Nigeria,2015|Ivory Coast,2017|Cameroon,2019|Algeria,2021|Senegal`,k=>`Who won the ${k} Africa Cup of Nations?`,v=>["Mali","Guinea","Burkina Faso","Angola"]);
+facts("History",`Robert Walpole|1721,William Pitt the Younger|1783,Robert Peel|1834,Benjamin Disraeli|1868,Stanley Baldwin|1923,David Lloyd George|1916,Ramsay MacDonald|1924,Neville Chamberlain|1937,Winston Churchill|1940,Clement Attlee|1945,Anthony Eden|1955,Harold Macmillan|1957,Harold Wilson|1964,Edward Heath|1970,James Callaghan|1976,Margaret Thatcher|1979,John Major|1990,Tony Blair|1997,Gordon Brown|2007,David Cameron|2010,Theresa May|2016,Boris Johnson|2019,Rishi Sunak|2022,Keir Starmer|2024`,k=>`In which year did ${k} first become British Prime Minister?`,yr);
+facts("History",`Trygve Lie|1946,Dag Hammarskjöld|1953,U Thant|1961,Kurt Waldheim|1972,Javier Pérez de Cuéllar|1982,Boutros Boutros-Ghali|1992,António Guterres|2017`,k=>`In which year did ${k} become UN Secretary-General?`,yr);
+facts("History",`Stephen Allen Benson|1856,Daniel Bashiel Warner|1864,James Spriggs Payne|1868,Arthur Barclay|1904,Daniel Howard|1912,Charles D. B. King|1920,Edwin Barclay|1930,William Tubman|1944,William Tolbert|1971,Charles Taylor|1997,Joseph Boakai|2024`,k=>`In which year did ${k} first become President of Liberia?`,yr);
+facts("History",`the Eiffel Tower completed|1889,the first Nobel Prizes awarded|1901,the Model T Ford introduced|1908,women over 30 given the vote in Britain|1918,the Empire State Building opened|1931,the Bretton Woods Conference held|1944,the Universal Declaration of Human Rights adopted|1948,the Warsaw Pact formed|1955,the Bandung Conference held|1955,OPEC founded|1960,the first human heart transplant performed|1967,Watergate's Nixon resignation announced|1974,the Vietnam War ended with the fall of Saigon|1975,the Camp David Accords signed|1978,the Falklands War fought|1982,the Tiananmen Square crackdown carried out|1989,the Good Friday Agreement signed|1998,the Panama Canal handed to Panama|1999,Barack Obama first elected president|2008,the Arab Spring begun in Tunisia|2010,the Paris climate agreement adopted|2015,Britain's vote to leave the EU held|2016,the COVID-19 pandemic declared by the WHO|2020`,k=>`In which year was ${k}?`,yr);
+const extra=load("extra",{});
+for(const c in extra)bank[c]?.push(...extra[c]);
+
+/* ===== Online API ===== */
+const API_BASE = "https://smartgk-api.onrender.com";
+let online = false;
+let lastNotice = "";
+
+const remote = load("remote", {});
+for (const c in remote) {
+  if (bank[c]) bank[c].push(...remote[c]);
+}
+
+async function api(path, opts = {}, ms = 8000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(API_BASE + path, { ...opts, signal: ctrl.signal });
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function pullRemoteQuestions() {
+  try {
+    const data = await api("/api/questions");
+    const packs = data.packs || {};
+    let added = 0;
+
+    for (const [c, list] of Object.entries(packs)) {
+      if (!bank[c]) continue;
+      for (const item of list) {
+        if (!Array.isArray(item) || item.length !== 5) continue;
+        if (new Set(item.slice(1)).size < 4) continue;
+        if (bank[c].some((e) => e[0] === item[0])) continue;
+
+        bank[c].push(item);
+        (remote[c] ??= []).push(item);
+        added++;
+      }
+    }
+
+    save("remote", remote);
+    online = true;
+    return added;
+  } catch {
+    online = false;
+    return -1;
+  }
+}
+
+pullRemoteQuestions().then((n) => {
+  if (n > 0 && app.querySelector("h2")?.textContent === "Pick a quiz") home();
+});
+
+function importer(){
+  clear("Import questions");
+  add("p","Choose a text file. One question per line: Subject|Question|Correct|Wrong|Wrong|Wrong. Subjects: Science, English, Math, History.");
+  const f=add("input");f.type="file";f.accept=".txt,text/plain";
+  const msg=add("p");
+  f.onchange=async()=>{
+    let added=0,skipped=0;
+    for(const line of (await f.files[0].text()).split("\n")){
+      if(!line.trim())continue;
+      const [c,...v]=line.split("|").map(x=>x.trim());
+      if(!Object.hasOwn(bank,c)||v.length!==5||v.some(x=>!x)||new Set(v.slice(1)).size<4||bank[c].some(e=>e.join("|")===v.join("|"))){skipped++;continue}
+      bank[c].push(v);(extra[c]??=[]).push(v);added++;
+    }
+    save("extra",extra);msg.textContent=`Added ${added}. Skipped ${skipped}.`;
+  };
+  btn("Go back",home,"main");
+}
+let mine=load("mine",[]), stats=load("stats",{games:0,right:0,total:0,best:{}});
+document.documentElement.className=load("theme",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"");
+let G, timer;
+
+function add(tag,text="",cls=""){const e=document.createElement(tag);e.textContent=text;e.className=cls;app.append(e);return e}
+function btn(text,fn,cls){const b=add("button",text,cls);b.onclick=()=>fn(b);return b}
+function clear(title){clearInterval(timer);app.replaceChildren();add("h2",title)}
+function mix(a,rnd=Math.random){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+
+function fresh(c,list){
+  const seen=load("seen",{});let used=new Set(seen[c]);
+  let left=mix(list.filter(e=>!used.has(e[0])));
+  if(!left.length){used=new Set();left=mix(list)}
+  const out=left.slice(0,10);
+  seen[c]=[...used,...out.map(e=>e[0])];save("seen",seen);
+  return out;
+}
+let mistakes=load("mistakes",[]), known=load("known",{}), sound=load("sound",true), audio;
+function feedback(ok){
+  if(!sound)return;
+  navigator.vibrate?.(ok?40:[90,60,90]);
+  try{
+    audio??=new AudioContext();
+    const o=audio.createOscillator(),g=audio.createGain();
+    o.frequency.value=ok?880:220;g.gain.value=.1;
+    o.connect(g).connect(audio.destination);o.start();o.stop(audio.currentTime+.18);
+  }catch{}
+}
+function record(item,ok){
+  mistakes=mistakes.filter(e=>e[0]!==item[0]);
+  if(ok)known[item[0]]=1;else mistakes.push(item);
+  save("mistakes",mistakes);save("known",known);
+}
+function progress(){
+  clear("My progress");
+  add("p","Questions you have answered correctly.");
+  for(const c in bank){
+    const done=l=>l.filter(e=>known[e[0]]).length;
+    add("h2",`${c}: ${done(bank[c])} of ${bank[c].length}`);
+    const bar=add("progress");bar.max=bank[c].length;bar.value=done(bank[c]);
+    add("p",pools(c).map((l,i)=>`${LEVELS[i]} ${done(l)}/${l.length}`).join(", "));
+  }
+  btn("Go back",home,"main");
+}
+window.Capacitor?.Plugins?.App?.addListener("backButton",()=>{
+  if(!document.getElementById("start").hidden)return window.Capacitor.Plugins.App.exitApp();
+  [...app.querySelectorAll("button")].find(b=>b.textContent==="Go back")?.click();
+});
+const LEVELS=["Easy","Medium","Hard"];
+function level(c,q){
+  const first=bank[c].findIndex(e=>e[0]===q);
+  if(c==="Math")return /[+−]/.test(q)?0:/%/.test(q)?2:1;
+  if(first<20&&first>=0)return 0;
+  if(c==="Science"){
+    const num=q.match(/number (\d+)\?/),sym=q.match(/symbol (\w+)\?/);
+    const z=num?+num[1]:sym?syms.indexOf(sym[1])+1:names.findIndex(n=>q.endsWith(` ${n.toLowerCase()}?`))+1;
+    return !z?1:z<=20?0:z<=56?1:2;
+  }
+  if(c==="English")return /plural|opposite of "(hot|big|fast|high|early|hard|rich|strong|happy|full|open|light|wet|young|near|long|clean|cheap|easy|true|love|begin|buy|push)"/.test(q)?0:/participle/.test(q)?2:1;
+  if(/World War|Titanic|Moon|Berlin Wall|Eiffel|COVID|(16th|35th|44th|46th) US president|(2010|2014|2018|2022) men's FIFA|(2008|2012|2016|2024) Summer/.test(q))return 0;
+  return /US state|reign|Cup of Nations|Prime Minister|Secretary-General|President of Liberia|European Champ|Winter/.test(q)?2:1;
+}
+function pools(c){
+  const out=[[],[],[]];
+  bank[c].forEach(e=>out[level(c,e[0])].push(e));
+  return out;
+}
+function chooseLevel(title,lists,back,go){
+  clear(`${title}: choose a level`);
+  lists.forEach((l,i)=>btn(`${LEVELS[i]}: ${l.length} questions (best ${stats.best[`${title} ${LEVELS[i]}`]||0})`,()=>go(l,`${title} ${LEVELS[i]}`)));
+  btn("Go back",back);
+}
+function studyMenu(){
+  clear("Study and practise");
+  for(const c in bank)btn(c,()=>subject(c));
+  btn("Go back",home);
+}
+function subject(c){
+  clear(c);
+  btn("Study questions and answers",()=>chooseLevel(c,pools(c),()=>subject(c),l=>study(c,0,l)));
+  btn("Practise without a timer",()=>chooseLevel(c,pools(c),()=>subject(c),(l,k)=>start(k,mix(l),true)));
+  btn("Go back",studyMenu);
+}
+function study(c,page,list){
+  const size=20,pages=Math.ceil(list.length/size);
+  clear(`${c}: page ${page+1} of ${pages}`);
+  add("p","Think of the answer, then tap the question to check.");
+  list.slice(page*size,(page+1)*size).forEach(([q,a])=>btn(q,b=>{b.textContent=b.textContent===q?`${q} Answer: ${a}`:q}));
+  if(page+1<pages)btn("Next page",()=>study(c,page+1,list),"main");
+  if(page>0)btn("Previous page",()=>study(c,page-1,list));
+  btn("Go back",()=>subject(c));
+  scrollTo(0,0);
+}
+// name: [dark, background, card, text, border, accent, start screen]
+const THEMES={
+  Sky:[0,"#dbeeff","#ffffff","#10243d","#9fc0e0","#1d4ed8","#12396b"],
+  Sand:[0,"#f3e6c8","#fffaf0","#33270f","#cdb98a","#7a4b00","#5a3d0c"],
+  Mint:[0,"#d9f2e6","#ffffff","#0f2e22","#9ccdb6","#0f6b47","#0d4a33"],
+  Midnight:[1,"#0b1026","#171f45","#eef1ff","#3b467a","#9db0ff","#0b1026"],
+  Forest:[1,"#0e2118","#183427","#ecfff4","#3a6450","#7fe0ad","#0e2118"],
+  Plum:[1,"#24102e","#3a1c49","#fbeeff","#6d4380","#e3a6ff","#24102e"]
+};
+let chosen=load("bg","Default"), photo=load("photo","");
+function paint(){
+  const r=document.documentElement,t=THEMES[chosen];
+  r.removeAttribute("style");
+  r.className=(t?t[0]:load("theme",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"")==="dark")?"dark":"";
+  if(t)["--bg","--card","--ink","--line","--pen","--start"].forEach((k,i)=>r.style.setProperty(k,t[i+1]));
+  if(t)r.style.setProperty("--on",t[0]?t[1]:"#ffffff");
+  if(chosen==="Photo"&&photo){r.classList.add("photo");r.style.setProperty("--photo",`url("${photo}")`)}
+}
+function setBg(n){chosen=n;save("bg",n);paint();backgrounds()}
+function backgrounds(){
+  clear("Choose a background");
+  ["Default",...Object.keys(THEMES)].forEach(n=>{
+    const b=btn(n+(n===chosen?" (selected)":""),()=>setBg(n));
+    if(THEMES[n]){b.style.background=THEMES[n][1];b.style.color=THEMES[n][3]}
+  });
+  add("p","Or use your own picture:");
+  const f=add("input");f.type="file";f.accept="image/*";
+  const msg=add("p");
+  f.onchange=async()=>{
+    try{
+      const img=await createImageBitmap(f.files[0]),k=Math.min(1,1280/Math.max(img.width,img.height));
+      const c=document.createElement("canvas");c.width=img.width*k;c.height=img.height*k;
+      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+      photo=c.toDataURL("image/jpeg",.7);save("photo",photo);setBg("Photo");
+    }catch{msg.textContent="That picture could not be opened. Try a JPG or PNG."}
+  };
+  btn("Go back",home,"main");
+}
+paint();
+function home(){
+  clear("Pick a quiz");
+  if (lastNotice) { add("p", lastNotice); lastNotice = ""; }
+
+  const sec = (t) => add("p", t, "section-title");
+
+  sec("Play");
+  btn("Daily quiz", async () => {
+    try {
+      const d = await api("/api/daily");
+      if (d.questions?.length) { start("Daily", d.questions); return; }
+      throw new Error("empty");
+    } catch {
+      let s = Number(new Date().toLocaleDateString("en-CA").replaceAll("-",""));
+      const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
+      start("Daily", mix(Object.values(bank).flat(),rnd).slice(0,5));
+    }
+  },"main");
+
+  btn("Mixed challenge",()=>{
+    const lists=[[],[],[]];
+    for(const c in bank)pools(c).forEach((l,i)=>lists[i].push(...l));
+    lists[1].push(...mine);
+    chooseLevel("Mixed",lists,home,(l,k)=>start(k,fresh(k,l)));
+  },"main");
+
+  btn("Study and practise",studyMenu);
+  btn("Leaderboard", async () => {
+    clear("Leaderboard");
+    try {
+      const d = await api("/api/leaderboard");
+      if (!d.top?.length) add("p","No scores yet.");
+      d.top.forEach((s,i)=>add("p",`${i+1}. ${s.name} — ${s.score}/${s.total}`));
+    } catch {
+      add("p","Server unavailable. Try again later.");
+    }
+    btn("Go back", home, "main");
+  });
+  if(mistakes.length)btn(`Retry my mistakes (${mistakes.length})`,()=>start("Mistakes",mix(mistakes).slice(0,10),true));
+
+  sec("Notebooks");
+  btn("Open notebooks", notebooksMenu);
+
+  sec("Categories");
+  const g = document.createElement("div");
+  g.className = "grid2";
+  app.append(g);
+  for(const c in bank){
+    const b = document.createElement("button");
+    b.textContent = `${c} (${bank[c].length})`;
+    b.onclick = () => chooseLevel(c, pools(c), home, (l,k)=>start(k,fresh(k,l)));
+    g.append(b);
+  }
+  if(mine.length)btn(`My questions (${mine.length})`,()=>start("Mine",mix(mine)));
+
+  sec("Online & settings");
+  btn(online ? "Online: update questions" : "Offline: try update questions", async (b) => {
+    b.disabled = true;
+    b.textContent = "Checking server...";
+    const n = await pullRemoteQuestions();
+    lastNotice = n > 0 ? `Added ${n} new questions.` : n === 0 ? "You are already up to date." : "Server unavailable. Using offline questions.";
+    home();
+  });
+  btn("Settings & tools", toolsMenu);
+
+  const back = btn("Go back", () => { document.getElementById("start").hidden = false; });
+  back.classList.add("foot");
+}
+
+function toolsMenu(){
+  clear("Settings & tools");
+  btn("Add a question", editor);
+  btn("Import questions", importer);
+  btn("My statistics", showStats);
+  btn("My progress", progress);
+  btn("Change background", backgrounds);
+  btn(`Sound and vibration: ${sound?"on":"off"}`, () => { sound=!sound; save("sound",sound); toolsMenu(); });
+  btn("Light or dark mode", () => {
+    const dark = !document.documentElement.classList.contains("dark");
+    save("theme", dark ? "dark" : "");
+    chosen = "Default";
+    save("bg", chosen);
+    paint();
+    toolsMenu();
+  });
+  btn("Go back", home, "main");
+}
+
+
+let notebooks = load("notebooks", {});
+for (const c in notebooks) {
+  if (!bank[c]) continue;
+  for (const item of notebooks[c]) {
+    if (Array.isArray(item) && item.length === 5 && !bank[c].some(e => e[0] === item[0])) {
+      bank[c].push(item);
+    }
+  }
+}
+
+function saveNotebookQuestion(c, item) {
+  (notebooks[c] ??= []).push(item);
+  save("notebooks", notebooks);
+  if (bank[c] && !bank[c].some(e => e[0] === item[0])) {
+    bank[c].push(item);
+  }
+}
+
+function notebooksMenu() {
+  clear("Notebooks");
+  add("p", "Pick a category book to view answers, study, or add new questions.");
+  for (const c in bank) {
+    const count = (notebooks[c] || []).length;
+    btn("📘 " + c + " notebook (" + count + " saved)", () => openNotebook(c));
+  }
+  btn("Go back", home, "main");
+}
+
+function openNotebook(c) {
+  const list = notebooks[c] || [];
+  clear(c + " notebook");
+  add("p", "Saved questions: " + list.length + ". Tap any question to reveal its answer.");
+
+  btn("Study these questions", () => studyNotebook(c, 0));
+  if (list.length) {
+    btn("Quiz from this notebook", () => start(c + " Notebook", mix(list)), "main");
+  }
+  btn("Add question to this book", () => notebookEditor(c), "main");
+
+  if (!list.length) {
+    add("p", "No questions saved in this notebook yet.");
+  }
+
+  list.forEach((item, idx) => {
+    const [q, a] = item;
+    btn("Q: " + q, (b) => {
+      b.textContent = b.textContent === ("Q: " + q)
+        ? ("Q: " + q + " — Answer: " + a)
+        : ("Q: " + q);
+    });
+
+    const del = btn("Delete", () => {
+      notebooks[c].splice(idx, 1);
+      save("notebooks", notebooks);
+      bank[c] = bank[c].filter(e => e[0] !== q);
+      openNotebook(c);
+    });
+    del.style.padding = "8px";
+    del.style.marginTop = "4px";
+    del.style.marginBottom = "12px";
+    del.style.color = "var(--no)";
+  });
+
+  btn("Go back", notebooksMenu);
+  scrollTo(0, 0);
+}
+
+function studyNotebook(c, page) {
+  const list = notebooks[c] || [];
+  const size = 20;
+  const pages = Math.max(1, Math.ceil(list.length / size));
+
+  clear(c + " notebook study: page " + (page + 1) + " of " + pages);
+  add("p", "Think of the answer, then tap the question to check.");
+
+  list.slice(page * size, (page + 1) * size).forEach(([q, a]) => {
+    btn(q, (b) => {
+      b.textContent = b.textContent === q ? (q + "  Answer: " + a) : q;
+    });
+  });
+
+  if (page + 1 < pages) btn("Next page", () => studyNotebook(c, page + 1), "main");
+  if (page > 0) btn("Previous page", () => studyNotebook(c, page - 1));
+  btn("Go back", () => openNotebook(c));
+  scrollTo(0, 0);
+}
+
+function notebookEditor(c) {
+  clear("Add to " + c + " notebook");
+
+  const f = ["Question", "Correct answer", "Wrong answer 1", "Wrong answer 2", "Wrong answer 3"].map(p => {
+    const i = add("input");
+    i.placeholder = p;
+    return i;
+  });
+
+  const msg = add("p");
+
+  btn("Save to notebook", () => {
+    const v = f.map(i => i.value.trim());
+    if (v.some(x => !x) || new Set(v.slice(1)).size < 4) {
+      msg.textContent = "Fill every box and use four different answers.";
+      return;
+    }
+    if ((notebooks[c] || []).some(e => e[0] === v[0]) || bank[c].some(e => e[0] === v[0])) {
+      msg.textContent = "That question already exists in this category or notebook.";
+      return;
+    }
+
+    saveNotebookQuestion(c, v);
+    f.forEach(i => i.value = "");
+    msg.textContent = "Saved to " + c + " notebook.";
+  }, "main");
+
+  btn("Go back", () => openNotebook(c));
+}
+
+function start(name,list,practice=false){G={practice,name,list,i:0,score:0,right:0,streak:0,half:true,skip:true,missed:[]};ask()}
+function ask(){
+  const [q,answer,...wrong]=G.list[G.i];
+  clear(q);
+  add("p",`Question ${G.i+1} of ${G.list.length}. `+(G.practice?`${G.right} correct so far.`:`Score ${G.score}. Streak ${G.streak}.`));
+  const bar=add("progress");bar.max=20;bar.value=20;bar.hidden=G.practice;
+  const opts=mix([answer,...wrong]).map(t=>btn(t,b=>pick(t,b)));
+  let done=false;
+  const half=btn("Lifeline: 50:50",b=>{
+    mix(opts.filter(o=>o.textContent!==answer)).slice(0,2).forEach(o=>o.disabled=true);
+    G.half=false;b.disabled=true;
+  });
+  const skip=btn("Lifeline: skip",()=>{G.skip=false;G.list.splice(G.i,1);G.i<G.list.length?ask():end()});
+  half.disabled=!G.half;skip.disabled=!G.skip;half.hidden=skip.hidden=G.practice;
+  btn("Go back",home);
+  let left=20;
+  if(!G.practice)timer=setInterval(()=>{bar.value=--left;if(left<=0)pick(null)},1000);
+  function pick(t,b){
+    if(done)return;done=true;clearInterval(timer);
+    record([q,answer,...wrong],t===answer);feedback(t===answer);
+    [...opts,half,skip].forEach(o=>o.disabled=true);
+    opts.find(o=>o.textContent===answer).classList.add("right");
+    if(t===answer){G.right++;G.streak++;G.score+=10+Math.min(G.streak-1,5)*2}
+    else{G.streak=0;G.missed.push([q,answer]);if(b)b.classList.add("wrong")}
+    add("p",t===answer?"Correct.":(t===null?"Time is up. ":"Wrong. ")+`Answer: ${answer}`);
+    btn(G.i+1<G.list.length?"Next question":"Finish",()=>{++G.i<G.list.length?ask():end()},"main").scrollIntoView();
+  }
+}
+function end(){
+  const n=G.list.length;
+  if(G.practice)return G.name==="Mistakes"?home():studyMenu();
+  stats.games++;stats.right+=G.right;stats.total+=n;
+  stats.best[G.name]=Math.max(stats.best[G.name]||0,G.score);save("stats",stats);
+
+  clear(`${G.score} points`);
+  add("p",`You got ${G.right} of ${n} correct.`);
+  if(G.missed.length){add("h2","Review your misses");G.missed.forEach(([q,a])=>add("p",`${q} Answer: ${a}`))}
+
+  if (G.score > 0) {
+    add("h2","Online leaderboard");
+    const inp = add("input");
+    inp.placeholder = "Your name (optional)";
+    const msg = add("p");
+
+    btn("Submit score", async () => {
+      const name = inp.value.trim();
+      if (!name) { msg.textContent = "Enter a name first."; return; }
+      try {
+        const res = await api("/api/score", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, score: G.score, total: n })
+        });
+        msg.textContent = `Submitted. Top: ${res.top[0]?.name || "—"} (${res.top[0]?.score ?? "—"})`;
+      } catch {
+        msg.textContent = "Could not submit. Server unavailable.";
+      }
+    });
+  }
+
+  btn("Go back",home,"main");
+}
+function showStats(){
+  clear("My statistics");
+  add("p",`Games played: ${stats.games}`);
+  add("p",`Correct answers: ${stats.right} of ${stats.total}`);
+  add("p",`Accuracy: ${stats.total?Math.round(100*stats.right/stats.total):0}%`);
+  btn("Go back",home,"main");
+}
+function editor(){
+  clear("Add a question");
+  const f=["Question","Correct answer","Wrong answer 1","Wrong answer 2","Wrong answer 3"].map(p=>{const i=add("input");i.placeholder=p;return i});
+  const msg=add("p");
+  btn("Save question",()=>{
+    const v=f.map(i=>i.value.trim());
+    if(v.some(x=>!x)||new Set(v.slice(1)).size<4){msg.textContent="Fill every box and use four different answers.";return}
+    mine.push(v);save("mine",mine);f.forEach(i=>i.value="");msg.textContent="Saved.";
+  },"main");
+  btn("Go back",home);
+}
+home();
+document.getElementById("go").onclick=()=>{document.getElementById("start").hidden=true};
+

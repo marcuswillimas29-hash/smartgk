@@ -14,6 +14,19 @@ const redis = Redis.fromEnv();
 const pack = require("./questions.json");
 const LB_KEY = "smartgk:leaderboard";
 
+app.get("/app.js", (req, res) => {
+  res.set("Cache-Control", "no-store, max-age=0");
+  res.type("application/javascript");
+  res.sendFile(path.join(__dirname, "../www/app.js"));
+});
+
+app.get("/app", (req, res) => {
+  res.set("Cache-Control", "no-store, max-age=0");
+  res.sendFile(path.join(__dirname, "../www/index.html"));
+});
+
+app.get("/", (req, res) => res.redirect("/app"));
+
 app.get("/health", (req, res) => {
   res.json({
     ok: true,
