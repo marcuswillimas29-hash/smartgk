@@ -1,3 +1,4 @@
+var mpPollTimer = null;
 
 // Each line: question | correct answer | three wrong answers
 const DATA={
@@ -208,7 +209,10 @@ function qaHTML(q,a){return '<span class="qtext">Q: '+escQA(q)+'</span><br><span
 
 function add(tag,text="",cls=""){const e=document.createElement(tag);e.textContent=text;e.className=cls;app.append(e);return e}
 function btn(text,fn,cls){const b=add("button",text,cls);b.onclick=()=>fn(b);return b}
-function clear(title){clearInterval(timer);app.replaceChildren();add("h2",title)}
+function clear(title){clearInterval(timer);if(livePollTimer){clearInterval(livePollTimer);livePollTimer=null;}if(mpPollTimer){clearInterval(mpPollTimer);mpPollTimer=null;}app.replaceChildren();add("h2",title)}
+
+function clearKeepMp(title){clearInterval(timer);if(livePollTimer){clearInterval(livePollTimer);livePollTimer=null;}app.replaceChildren();add("h2",title)}
+
 function mix(a,rnd=Math.random){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 
 function fresh(c,list){
@@ -1498,6 +1502,362 @@ function toolsMenu(){
   btn("Go back", home, "main");
 }
 
+
+/* MULTIPLAYER_V1 */
+var mpRoom = null;
+var mpUid = null;
+
+function stopMpPoll(){
+  if(mpPollTimer){ clearInterval(mpPollTimer); mpPollTimer = null; }
+}
+
+function mpGetUid(){
+  if(!mpUid) mpUid = profile.syncId || ("MP-" + Math.random().toString(36).slice(2,8).toUpperCase());
+  return mpUid;
+}
+
+function multiplayerMenu(){
+  stopMpPoll();
+  mpRoom = null;
+  clear("🎮 Play with Friends");
+  add("p", "Host a room (2-4 players) and share the code, or join a friend's room.");
+
+  if(typeof navigator !== "undefined" && navigator.onLine === false){
+    add("p", "You need internet to play with friends.");
+    btn("Go back", home, "main");
+    return;
+  }
+
+  btn("🎮 Create Room (Host)", createRoomScreen, "main");
+
+  add("h2", "Join a Room");
+  var codeInp = add("input");
+  codeInp.placeholder = "Enter 4-letter room code";
+  codeInp.maxLength = 4;
+  codeInp.style.textTransform = "uppercase";
+  codeInp.style.letterSpacing = "4px";
+  codeInp.style.textAlign = "center";
+
+  btn("🔗 Join Room", async function(){
+    var code = codeInp.value.trim().toUpperCase();
+    if(code.length < 4){ toast("Enter the 4-letter code"); return; }
+    try{
+      var res = await api("/api/room/join", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          code: code,
+          uid: mpGetUid(),
+          name: profile.name || "Guest",
+          avatar: profile.avatar || "🎓"
+        })
+      });
+      mpRoom = res.room;
+      showLobby();
+    }catch(e){
+      toast("Could not join: " + (e.message || "Room not found"));
+    }
+  }, "main");
+
+  btn("Go back", home, "main");
+}
+
+function createRoomScreen(){
+  stopMpPoll();
+  clear("Create Room");
+  add("p", "Pick a category and number of questions. Then share the code with friends.");
+
+  var catSel = document.createElement("select");
+  catSel.style.cssText = "width:100%;margin-top:10px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+  ["Mixed", "Science", "English", "Math", "History"].forEach(function(c){
+    var o = document.createElement("option");
+    o.value = c; o.textContent = c;
+    catSel.append(o);
+  });
+  app.append(catSel);
+
+  add("p", "Number of questions:");
+  var countBtns = document.createElement("div");
+  countBtns.className = "tabbar";
+  var chosenCount = 5;
+  [3, 5, 7, 10].forEach(function(n){
+    var b = document.createElement("button");
+    b.textContent = String(n);
+    b.dataset.n = n;
+    b.onclick = function(){ chosenCount = n; updateSel(); };
+    countBtns.append(b);
+  });
+  app.append(countBtns);
+  function updateSel(){
+    countBtns.querySelectorAll("button").forEach(function(b){
+      b.classList.toggle("active", Number(b.dataset.n) === chosenCount);
+    });
+  }
+  updateSel();
+
+  btn("🚀 Create Room", async function(){
+    try{
+      var res = await api("/api/room/create", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({
+          uid: mpGetUid(),
+          name: profile.name || "Guest",
+          avatar: profile.avatar || "🎓",
+          category: catSel.value,
+          count: chosenCount
+        })
+      });
+      mpRoom = res.room;
+      showLobby();
+    }catch(e){
+      toast("Could not create room: " + (e.message || "Server error"));
+    }
+  }, "main");
+
+  btn("Go back", multiplayerMenu);
+}
+
+function showLobby(){
+  stopMpPoll();
+  function render(){
+    if(!mpRoom) return;
+    clearKeepMp("Room: " + mpRoom.code);
+
+    var codeBox = document.createElement("div");
+    codeBox.className = "profile-card";
+    codeBox.style.textAlign = "center";
+    codeBox.innerHTML =
+      '<div style="font-size:14px;opacity:.75">Room Code</div>' +
+      '<div style="font-size:44px;font-weight:800;letter-spacing:8px;color:var(--pen)">' + mpRoom.code + '</div>' +
+      '<div style="font-size:13px;opacity:.8;margin-top:4px">' + escQA(mpRoom.category) + ' • ' + mpRoom.totalQuestions + ' questions</div>';
+    app.append(codeBox);
+
+    var actBar = document.createElement("div");
+    actBar.className = "small-actions";
+    var copyBtn = document.createElement("button");
+    copyBtn.textContent = "📋 Copy Code";
+    copyBtn.onclick = async function(){
+      try{ await navigator.clipboard.writeText(mpRoom.code); toast("Code copied: " + mpRoom.code); }
+      catch(e){ toast("Code: " + mpRoom.code); }
+    };
+    var shareBtn = document.createElement("button");
+    shareBtn.textContent = "📲 Share Code";
+    shareBtn.onclick = async function(){
+      var txt = "Join my Smart GK quiz room! Code: " + mpRoom.code + " — Open Smart GK → Play with Friends → Join Room.";
+      try{
+        if(navigator.share) await navigator.share({ title:"Smart GK Room", text:txt });
+        else { await navigator.clipboard.writeText(txt); toast("Invite copied"); }
+      }catch(e){}
+    };
+    actBar.append(copyBtn, shareBtn);
+    app.append(actBar);
+
+    var players = Object.values(mpRoom.players || {});
+    add("h2", "Players (" + players.length + "/4)");
+    players.forEach(function(p){
+      var card = document.createElement("div");
+      card.className = "profile-card";
+      card.innerHTML =
+        '<div class="profile-top">' +
+          '<span>' + (p.avatar || "🎓") + ' ' + escQA(p.name) + (p.uid === mpRoom.hostUid ? ' 👑' : '') + '</span>' +
+          '<span>' + (p.score || 0) + ' pts</span>' +
+        '</div>';
+      app.append(card);
+    });
+
+    var isHost = mpRoom.hostUid === mpGetUid();
+
+    if(mpRoom.status === "waiting"){
+      if(isHost){
+        btn("▶️ Start Game (" + players.length + " player" + (players.length>1?"s":"") + ")", async function(){
+          try{
+            var res = await api("/api/room/" + mpRoom.code + "/start", {
+              method: "POST",
+              headers: {"Content-Type": "application/json"},
+              body: JSON.stringify({ uid: mpGetUid() })
+            });
+            mpRoom = res.room;
+            showGame();
+          }catch(e){
+            toast("Start failed");
+          }
+        }, "main");
+      } else {
+        add("p", "⏳ Waiting for host " + escQA(mpRoom.hostName) + " to start...");
+      }
+    }
+
+    btn("Leave Room", function(){
+      stopMpPoll();
+      mpRoom = null;
+      multiplayerMenu();
+    });
+  }
+
+  render();
+  mpPollTimer = setInterval(async function(){
+    if(!mpRoom) return;
+    try{
+      var res = await api("/api/room/" + mpRoom.code);
+      var prevStatus = mpRoom.status;
+      mpRoom = res.room;
+      if(mpRoom.status === "playing" && prevStatus === "waiting"){
+        stopMpPoll();
+        showGame();
+        return;
+      }
+      render();
+    }catch(e){}
+  }, 1500);
+}
+
+function showGame(){
+  stopMpPoll();
+  var answered = false;
+  var currentQuestionShown = -1;
+
+  function renderGame(){
+    if(!mpRoom) return;
+    var idx = mpRoom.currentIndex;
+    var q = mpRoom.questions[idx];
+    if(!q){ stopMpPoll(); showResults(); return; }
+
+    if(idx !== currentQuestionShown){
+      currentQuestionShown = idx;
+      answered = false;
+    }
+
+    clearKeepMp("Q" + (idx + 1) + "/" + mpRoom.questions.length + " — " + mpRoom.code);
+
+    var elapsed = Date.now() - (mpRoom.questionStartedAt || Date.now());
+    var remaining = Math.max(0, Math.ceil(mpRoom.questionTimeLimit - elapsed / 1000));
+    add("p", "⏱ " + remaining + "s remaining • " + escQA(mpRoom.category));
+
+    var qh = add("h2", q.q);
+    qh.classList.add("qtitle");
+    add("p", "Category: " + escQA(q.cat || mpRoom.category));
+
+    var myPlayer = mpRoom.players[mpGetUid()];
+    var iAlreadyAnswered = myPlayer && myPlayer.answered;
+
+    q.opts.forEach(function(opt, i){
+      var b = btn(opt, function(){
+        if(answered || iAlreadyAnswered) return;
+        answered = true;
+        submitAnswer(i);
+      });
+      if(iAlreadyAnswered){
+        b.disabled = true;
+        if(myPlayer.lastCorrect === true && i === (myPlayer.correctIndex != null ? myPlayer.correctIndex : -1)){
+          b.classList.add("right");
+        }
+      }
+    });
+
+    if(iAlreadyAnswered){
+      add("p", myPlayer.lastCorrect ? "✅ You answered correctly! Waiting for others..." : "❌ Wrong answer. Waiting for others...");
+    }
+
+    add("h2", "Scores");
+    Object.values(mpRoom.players || {}).forEach(function(p){
+      var card = document.createElement("div");
+      card.className = "profile-card";
+      var status = p.answered ? (p.lastCorrect ? "✅" : "❌") : "⏳";
+      card.innerHTML =
+        '<div class="profile-top">' +
+          '<span>' + status + ' ' + (p.avatar || "🎓") + ' ' + escQA(p.name) + '</span>' +
+          '<span>' + (p.score || 0) + ' pts</span>' +
+        '</div>';
+      app.append(card);
+    });
+
+    btn("Leave Game", function(){ stopMpPoll(); mpRoom = null; home(); });
+  }
+
+  async function submitAnswer(index){
+    try{
+      var res = await api("/api/room/" + mpRoom.code + "/answer", {
+        method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({ uid: mpGetUid(), questionIndex: mpRoom.currentIndex, answer: index })
+      });
+      mpRoom = res.room;
+      if(res.correct){
+        toast("✅ Correct! +" + res.points + " pts");
+      } else {
+        toast("❌ Wrong. Answer: " + res.correctText);
+      }
+      renderGame();
+    }catch(e){
+      // Maybe already answered — refresh
+      try{
+        var r = await api("/api/room/" + mpRoom.code);
+        mpRoom = r.room;
+        renderGame();
+      }catch(e2){
+        toast("Answer failed: " + (e.message || "try again"));
+        answered = false;
+      }
+    }
+  }
+
+  renderGame();
+  mpPollTimer = setInterval(async function(){
+    if(!mpRoom) return;
+    try{
+      var res = await api("/api/room/" + mpRoom.code);
+      var prevIdx = mpRoom.currentIndex;
+      mpRoom = res.room;
+      if(mpRoom.status === "finished"){
+        stopMpPoll();
+        showResults();
+        return;
+      }
+      if(mpRoom.currentIndex !== prevIdx){
+        answered = false;
+      }
+      var h2 = document.querySelector("h2");
+      if(h2 && (h2.textContent.indexOf("Q") === 0)){
+        renderGame();
+      }
+    }catch(e){}
+  }, 1500);
+}
+
+function showResults(){
+  stopMpPoll();
+  clear("🏁 Final Results — " + mpRoom.code);
+  var players = Object.values(mpRoom.players || {}).sort(function(a, b){ return (b.score || 0) - (a.score || 0); });
+  add("p", "Category: " + escQA(mpRoom.category) + " • " + mpRoom.totalQuestions + " questions");
+
+  var medals = ["🥇","🥈","🥉","4️⃣"];
+  players.forEach(function(p, i){
+    var card = document.createElement("div");
+    card.className = "profile-card";
+    card.style.textAlign = "center";
+    card.innerHTML =
+      '<div style="font-size:40px">' + (medals[i] || "") + '</div>' +
+      '<div style="font-size:30px;margin-top:4px">' + (p.avatar || "🎓") + '</div>' +
+      '<div style="font-size:18px;font-weight:700;margin-top:4px">' + escQA(p.name) + (p.uid === mpRoom.hostUid ? ' 👑' : '') + '</div>' +
+      '<div style="margin-top:4px;color:var(--pen);font-weight:700">' + (p.score || 0) + ' pts</div>';
+    app.append(card);
+  });
+
+  if(mpRoom.hostUid === mpGetUid()){
+    btn("🔄 Play Again (new room)", function(){
+      stopMpPoll();
+      mpRoom = null;
+      createRoomScreen();
+    }, "main");
+  }
+  btn("Back to Home", function(){
+    stopMpPoll();
+    mpRoom = null;
+    home();
+  }, "main");
+}
+
 function home(){
   clear("Pick a quiz");
     if(online) flushPendingScores();
@@ -1515,6 +1875,7 @@ function home(){
   var sec = function(t){ add("p", t, "section-title"); };
 
   sec("Play");
+  btn("🎮 Play with Friends (2-4 players)", multiplayerMenu, "main");
   btn("Daily quiz", async function(){
     try{
       var d = await api("/api/daily");

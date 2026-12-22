@@ -323,5 +323,203 @@ app.get("/api/live", async (req, res) => {
   }
 });
 
+
+const ROOM_PREFIX = "smartgk:room:";
+
+function genRoomCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let code = "";
+  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+function sanitizeRoom(room) {
+  return Object.assign({}, room, {
+    questions: room.questions.map(function (q) {
+      return { q: q.q, opts: q.opts, cat: q.cat };
+    })
+  });
+}
+
+app.post("/api/room/create", async (req, res) => {
+  const { uid, name, avatar, category, count } = req.body || {};
+  if (!uid || !name) return res.status(400).json({ error: "uid and name required" });
+  try {
+    const pack = await getMergedPack();
+    const cats = category === "Mixed" ? Object.keys(pack) : [category];
+    let pool = [];
+    for (const c of cats) {
+      if (pack[c]) pack[c].forEach(function (item) { pool.push([item[0], item[1], item[2], item[3], item[4], c]); });
+    }
+    if (!pool.length) return res.status(400).json({ error: "No questions in that category" });
+    const n = Math.min(Math.max(Number(count) || 5, 3), 10);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [pool[i], pool[j]] = [pool[j], pool[i]];
+    }
+    const questions = pool.slice(0, n).map(function (q) {
+      const correct = q[1];
+      const opts = [correct, q[2], q[3], q[4]];
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [opts[i], opts[j]] = [opts[j], opts[i]];
+      }
+      return { q: q[0], opts: opts, a: opts.indexOf(correct), cat: q[5] || category || "Quiz" };
+    });
+
+    let code = null;
+    for (let tries = 0; tries < 10; tries++) {
+      const tryCode = genRoomCode();
+      const exists = await redis.get(ROOM_PREFIX + tryCode);
+      if (!exists) { code = tryCode; break; }
+    }
+    if (!code) return res.status(500).json({ error: "Could not generate room code" });
+
+    const room = {
+      code: code,
+      hostUid: uid,
+      hostName: name,
+      status: "waiting",
+      category: category || "Mixed",
+      totalQuestions: n,
+      currentIndex: 0,
+      questions: questions,
+      players: {
+        [uid]: { uid: uid, name: name, avatar: avatar || "🎓", score: 0, answered: false, lastCorrect: null }
+      },
+      questionStartedAt: null,
+      questionTimeLimit: 20,
+      lastAdvanceAt: 0,
+      createdAt: Date.now()
+    };
+
+    await redis.set(ROOM_PREFIX + code, room, { ex: 7200 });
+    res.json({ ok: true, code: code, room: sanitizeRoom(room) });
+  } catch (e) {
+    console.error("room create error:", e);
+    res.status(500).json({ error: "create room failed" });
+  }
+});
+
+app.post("/api/room/join", async (req, res) => {
+  const { code, uid, name, avatar } = req.body || {};
+  if (!code || !uid || !name) return res.status(400).json({ error: "code, uid, name required" });
+  try {
+    const key = ROOM_PREFIX + String(code).toUpperCase();
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Room not found" });
+    if (room.status !== "waiting") return res.status(400).json({ error: "Game already started" });
+    if (!room.players[uid] && Object.keys(room.players).length >= 4) {
+      return res.status(400).json({ error: "Room is full (max 4 players)" });
+    }
+    room.players[uid] = { uid: uid, name: name, avatar: avatar || "🎓", score: 0, answered: false, lastCorrect: null };
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, room: sanitizeRoom(room) });
+  } catch (e) {
+    console.error("room join error:", e);
+    res.status(500).json({ error: "join room failed" });
+  }
+});
+
+app.get("/api/room/:code", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  try {
+    const key = ROOM_PREFIX + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Room not found" });
+
+    let changed = false;
+    if (room.status === "playing" && Date.now() - (room.lastAdvanceAt || 0) > 800) {
+      const players = Object.values(room.players);
+      const allAnswered = players.length > 0 && players.every(function (p) { return p.answered; });
+      const elapsed = Date.now() - (room.questionStartedAt || 0);
+      const timeUp = elapsed > room.questionTimeLimit * 1000;
+      if (allAnswered || timeUp) {
+        room.currentIndex += 1;
+        room.lastAdvanceAt = Date.now();
+        if (room.currentIndex >= room.questions.length) {
+          room.status = "finished";
+          room.finishedAt = Date.now();
+        } else {
+          room.questionStartedAt = Date.now();
+          players.forEach(function (p) { p.answered = false; p.lastCorrect = null; });
+        }
+        changed = true;
+      }
+    }
+
+    if (changed) await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, room: sanitizeRoom(room) });
+  } catch (e) {
+    console.error("room get error:", e);
+    res.status(500).json({ error: "room get failed" });
+  }
+});
+
+app.post("/api/room/:code/start", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const { uid } = req.body || {};
+  try {
+    const key = ROOM_PREFIX + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Room not found" });
+    if (room.hostUid !== uid) return res.status(403).json({ error: "Only host can start" });
+    room.status = "playing";
+    room.currentIndex = 0;
+    room.questionStartedAt = Date.now();
+    room.lastAdvanceAt = Date.now();
+    Object.values(room.players).forEach(function (p) { p.answered = false; p.lastCorrect = null; });
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, room: sanitizeRoom(room) });
+  } catch (e) {
+    console.error("room start error:", e);
+    res.status(500).json({ error: "start failed" });
+  }
+});
+
+app.post("/api/room/:code/answer", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const { uid, questionIndex, answer } = req.body || {};
+  if (!uid || typeof questionIndex !== "number" || typeof answer !== "number") {
+    return res.status(400).json({ error: "uid, questionIndex, answer(number) required" });
+  }
+  try {
+    const key = ROOM_PREFIX + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Room not found" });
+    if (room.status !== "playing") return res.status(400).json({ error: "Not playing" });
+    if (questionIndex !== room.currentIndex) return res.status(400).json({ error: "Wrong question index" });
+
+    const player = room.players[uid];
+    if (!player) return res.status(404).json({ error: "Player not in room" });
+    if (player.answered) return res.status(400).json({ error: "Already answered" });
+
+    const q = room.questions[room.currentIndex];
+    const elapsed = Date.now() - (room.questionStartedAt || 0);
+    const correct = answer === q.a;
+    let points = 0;
+    if (correct) {
+      const speedBonus = Math.max(0, Math.floor((room.questionTimeLimit * 1000 - elapsed) / 1000 / 2));
+      points = 10 + Math.min(speedBonus, 5);
+    }
+    player.score = (player.score || 0) + points;
+    player.answered = true;
+    player.lastCorrect = correct;
+
+    await redis.set(key, room, { ex: 7200 });
+    res.json({
+      ok: true,
+      correct: correct,
+      points: points,
+      correctIndex: q.a,
+      correctText: q.opts[q.a],
+      room: sanitizeRoom(room)
+    });
+  } catch (e) {
+    console.error("room answer error:", e);
+    res.status(500).json({ error: "answer failed" });
+  }
+});
+
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log("SmartGK API v2 on", port));
