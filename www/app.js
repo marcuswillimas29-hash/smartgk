@@ -815,8 +815,43 @@ function updateStreakAndXP(G){
   if(G.name==="Daily" && G.list.length>0 && G.right===G.list.length) unlockBadge("daily_perfect","Perfect Daily");
   return gained;
 }
+
+/* AVATAR_PHOTO_V1 */
+function avatarDisplayHTML(sizePx){
+  var s = sizePx || 36;
+  if (profile.avatarPhoto) {
+    return '<img src="' + profile.avatarPhoto + '" alt="avatar" style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;object-fit:cover;vertical-align:middle;display:inline-block;border:2px solid var(--pen)">';
+  }
+  return '<span style="font-size:' + Math.round(s * 0.85) + 'px;line-height:1;vertical-align:middle">' + (profile.avatar || "🎓") + '</span>';
+}
+
+function processAvatarFile(file, cb){
+  var reader = new FileReader();
+  reader.onload = function(){
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var size = 180;
+        var c = document.createElement("canvas");
+        c.width = size; c.height = size;
+        var ctx = c.getContext("2d");
+        var minSide = Math.min(img.width, img.height);
+        var sx = (img.width - minSide) / 2;
+        var sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        var dataUrl = c.toDataURL("image/jpeg", 0.72);
+        cb(null, dataUrl);
+      }catch(e){ cb(e); }
+    };
+    img.onerror = function(){ cb(new Error("Invalid image")); };
+    img.src = reader.result;
+  };
+  reader.onerror = function(){ cb(new Error("Could not read file")); };
+  reader.readAsDataURL(file);
+}
+
 function editProfile(){
-  /* PROFILE_V1 */
+  /* AVATAR_PHOTO_V1 */
   clear("👤 My Profile");
 
   var pct = Math.min(100, Math.round(((profile.xp % 100) / 100) * 100));
@@ -825,8 +860,8 @@ function editProfile(){
   head.className = "profile-card";
   head.style.textAlign = "center";
   head.innerHTML =
-    '<div style="font-size:54px;line-height:1.1">' + (profile.avatar || "🎓") + '</div>' +
-    '<div style="font-size:20px;font-weight:700;margin-top:4px">' + (profile.name ? escQA(profile.name) : "Guest Player") + '</div>' +
+    '<div style="display:flex;justify-content:center;align-items:center;height:84px">' + avatarDisplayHTML(76) + '</div>' +
+    '<div style="font-size:20px;font-weight:700;margin-top:6px">' + (profile.name ? escQA(profile.name) : "Guest Player") + '</div>' +
     '<div style="margin-top:4px">Level ' + profile.level + ' • ' + profile.xp + ' XP • 🔥 ' + profile.streak + ' day streak</div>' +
     '<div class="chart-track" style="margin-top:8px"><div class="chart-fill" style="width:' + pct + '%"></div></div>';
   app.append(head);
@@ -840,16 +875,49 @@ function editProfile(){
     '<div class="profile-top" style="margin-top:6px"><span>🏆 Badges: ' + Object.keys(stats.achievements || {}).length + '</span><span>⭐ Total XP: ' + profile.xp + '</span></div>';
   app.append(st);
 
-  // Avatar picker
-  add("h2", "Choose avatar");
+  // Photo upload section
+  add("h2", "Profile picture");
+  var photoMsg = add("p", profile.avatarPhoto ? "Custom picture is active." : "You can upload a photo from your phone or pick an emoji below.");
+
+  var fileInp = add("input");
+  fileInp.type = "file";
+  fileInp.accept = "image/*";
+  fileInp.onchange = function(){
+    var file = fileInp.files && fileInp.files[0];
+    if (!file) return;
+    photoMsg.textContent = "Processing picture...";
+    processAvatarFile(file, function(err, dataUrl){
+      if (err || !dataUrl) {
+        photoMsg.textContent = "Could not use that image. Try a JPG or PNG.";
+        return;
+      }
+      profile.avatarPhoto = dataUrl;
+      save("profile", profile);
+      toast("Profile picture updated");
+      editProfile();
+    });
+  };
+
+  if (profile.avatarPhoto) {
+    btn("Remove picture (use emoji instead)", function(){
+      delete profile.avatarPhoto;
+      save("profile", profile);
+      toast("Picture removed");
+      editProfile();
+    });
+  }
+
+  // Emoji picker (switches back to emoji)
+  add("h2", "Or choose an emoji");
   var avWrap = document.createElement("div");
   avWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-top:6px";
   ["🎓","🧠","🚀","🦁","🏆","⚡","🌟","🎯","🔥","📚","🤴","👑","💎","🧑‍🚀"].forEach(function(em){
     var b = document.createElement("button");
     b.textContent = em;
-    b.style.cssText = "width:52px;height:52px;margin-top:0;padding:0;text-align:center;font-size:26px;border-radius:12px" + (profile.avatar === em ? ";border:2px solid var(--pen)" : "");
+    b.style.cssText = "width:52px;height:52px;margin-top:0;padding:0;text-align:center;font-size:26px;border-radius:12px" + (!profile.avatarPhoto && profile.avatar === em ? ";border:2px solid var(--pen)" : "");
     b.onclick = function(){
       profile.avatar = em;
+      delete profile.avatarPhoto;
       save("profile", profile);
       toast("Avatar updated " + em);
       editProfile();
@@ -1437,7 +1505,7 @@ function home(){
 
   var pc = document.createElement("div"); pc.className="profile-card";
   var pct = Math.min(100, Math.round(((profile.xp % 100) / 100) * 100));
-  pc.innerHTML = '<div class="profile-top"><span>' + (profile.avatar || "🎓") + ' Lv ' + profile.level + ' • ' + (profile.name ? escQA(profile.name) : "Guest Player") + '</span><span>🔥 ' + profile.streak + ' • ' + profile.xp + ' XP</span></div>' +
+  pc.innerHTML = '<div class="profile-top"><span>' + avatarDisplayHTML(26) + ' Lv ' + profile.level + ' • ' + (profile.name ? escQA(profile.name) : "Guest Player") + '</span><span>🔥 ' + profile.streak + ' • ' + profile.xp + ' XP</span></div>' +
     '<div class="chart-track" style="margin-top:6px"><div class="chart-fill" style="width:' + pct + '%"></div></div>' +
     '<div style="margin-top:6px;font-size:13px;color:var(--pen);font-weight:600">👤 Tap to open Profile ›</div>';
   pc.onclick = editProfile;
