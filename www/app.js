@@ -195,6 +195,17 @@ let mine=load("mine",[]), stats=load("stats",{games:0,right:0,total:0,best:{}});
 document.documentElement.className=load("theme",matchMedia("(prefers-color-scheme: dark)").matches?"dark":"");
 let G, timer;
 
+/* OTA_QA_COLORS */
+(function(){
+  if(document.getElementById("ota-style")) return;
+  var st = document.createElement("style");
+  st.id = "ota-style";
+  st.textContent = ".qtext{color:var(--pen);font-weight:600}.atext{color:var(--ok);font-weight:700}.qtitle{color:var(--pen)}.review-qa{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--card)}.review-qa .qtext{display:block}.review-qa .atext{display:block;margin-top:4px}";
+  document.head.appendChild(st);
+})();
+function escQA(v){return String(v).replace(/[&<>]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;"}[c]})}
+function qaHTML(q,a){return '<span class="qtext">Q: '+escQA(q)+'</span><br><span class="atext">Answer: '+escQA(a)+'</span>'}
+
 function add(tag,text="",cls=""){const e=document.createElement(tag);e.textContent=text;e.className=cls;app.append(e);return e}
 function btn(text,fn,cls){const b=add("button",text,cls);b.onclick=()=>fn(b);return b}
 function clear(title){clearInterval(timer);app.replaceChildren();add("h2",title)}
@@ -278,7 +289,13 @@ function study(c,page,list){
   const size=20,pages=Math.ceil(list.length/size);
   clear(`${c}: page ${page+1} of ${pages}`);
   add("p","Think of the answer, then tap the question to check.");
-  list.slice(page*size,(page+1)*size).forEach(([q,a])=>btn(q,b=>{b.textContent=b.textContent===q?`${q} Answer: ${a}`:q}));
+  list.slice(page*size,(page+1)*size).forEach(([q,a])=>{
+    const b=btn(q,el=>{
+      if(el.dataset.shown==="1"){el.innerHTML='<span class="qtext">Q: '+escQA(q)+'</span>';el.dataset.shown="0"}
+      else{el.innerHTML=qaHTML(q,a);el.dataset.shown="1"}
+    });
+    b.innerHTML='<span class="qtext">Q: '+escQA(q)+'</span>';
+  });
   if(page+1<pages)btn("Next page",()=>study(c,page+1,list),"main");
   if(page>0)btn("Previous page",()=>study(c,page-1,list));
   btn("Go back",()=>subject(c));
@@ -457,11 +474,11 @@ function openNotebook(c) {
 
   list.forEach((item, idx) => {
     const [q, a] = item;
-    btn("Q: " + q, (b) => {
-      b.textContent = b.textContent === ("Q: " + q)
-        ? ("Q: " + q + " — Answer: " + a)
-        : ("Q: " + q);
+    const qb = btn("Q: " + q, (el) => {
+      if (el.dataset.shown === "1") { el.innerHTML = '<span class="qtext">Q: ' + escQA(q) + '</span>'; el.dataset.shown = "0"; }
+      else { el.innerHTML = qaHTML(q, a); el.dataset.shown = "1"; }
     });
+    qb.innerHTML = '<span class="qtext">Q: ' + escQA(q) + '</span>';
 
     const del = btn("Delete", () => {
       notebooks[c].splice(idx, 1);
@@ -488,9 +505,11 @@ function studyNotebook(c, page) {
   add("p", "Think of the answer, then tap the question to check.");
 
   list.slice(page * size, (page + 1) * size).forEach(([q, a]) => {
-    btn(q, (b) => {
-      b.textContent = b.textContent === q ? (q + "  Answer: " + a) : q;
+    const b = btn(q, (el) => {
+      if (el.dataset.shown === "1") { el.innerHTML = '<span class="qtext">Q: ' + escQA(q) + '</span>'; el.dataset.shown = "0"; }
+      else { el.innerHTML = qaHTML(q, a); el.dataset.shown = "1"; }
     });
+    b.innerHTML = '<span class="qtext">Q: ' + escQA(q) + '</span>';
   });
 
   if (page + 1 < pages) btn("Next page", () => studyNotebook(c, page + 1), "main");
@@ -533,6 +552,7 @@ function start(name,list,practice=false){G={practice,name,list,i:0,score:0,right
 function ask(){
   const [q,answer,...wrong]=G.list[G.i];
   clear(q);
+  app.querySelector("h2")?.classList.add("qtitle");
   add("p",`Question ${G.i+1} of ${G.list.length}. `+(G.practice?`${G.right} correct so far.`:`Score ${G.score}. Streak ${G.streak}.`));
   const bar=add("progress");bar.max=20;bar.value=20;bar.hidden=G.practice;
   const opts=mix([answer,...wrong]).map(t=>btn(t,b=>pick(t,b)));
@@ -565,7 +585,7 @@ function end(){
 
   clear(`${G.score} points`);
   add("p",`You got ${G.right} of ${n} correct.`);
-  if(G.missed.length){add("h2","Review your misses");G.missed.forEach(([q,a])=>add("p",`${q} Answer: ${a}`))}
+  if(G.missed.length){add("h2","Review your misses");G.missed.forEach(([q,a])=>{const p=add("p");p.className="review-qa";p.innerHTML=qaHTML(q,a)})}
 
   if (G.score > 0) {
     add("h2","Online leaderboard");
