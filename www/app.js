@@ -69,15 +69,237 @@ function load(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{retur
 function save(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
 const bank={};
 for(const c in DATA)bank[c]=DATA[c].split("\n").map(l=>l.split("|"));
-bank.Math=[];
-for(let k=0;k<100;k++){
-  const a=13+k*7,b=29+k*3,x=3+k%10,y=11+Math.floor(k/10),p=5*(k%10+1),n=20*(Math.floor(k/10)+1);
-  [[`${a} + ${b}`,a+b],[`${a+b} − ${b}`,a],[`${x} × ${y}`,x*y],[`${x*y} ÷ ${x}`,y],[`${p}% of ${n}`,p*n/100]].forEach(([q,r],t)=>{
-    let off=[[1,2,10],[-1,1,10],[-2,-1,1],[-10,-1,1]][(k+t)%4];
-    if(r+off[0]<0)off=[1,2,3];
-    bank.Math.push([`What is ${q}?`,String(r),...off.map(o=>String(r+o))]);
-  });
-}
+/* MATH_DIRECT_V6 */
+bank.Math = (function(){
+  var out = [];
+  var seen = new Set();
+
+  function addNum(q, correct, deltas) {
+    q = String(q);
+    if (seen.has(q)) return;
+    var c = Number(correct);
+    if (!isFinite(c)) return;
+    var list = deltas || [1, -1, 2, -2, 3, -3, 5, -5, 10, -10];
+    var wrongs = [];
+    for (var i = 0; i < list.length && wrongs.length < 3; i++) {
+      var v = c + list[i];
+      if (v !== c && v >= 0 && wrongs.indexOf(v) === -1) wrongs.push(v);
+    }
+    if (wrongs.length < 3) return;
+    out.push([q, String(c), String(wrongs[0]), String(wrongs[1]), String(wrongs[2])]);
+    seen.add(q);
+  }
+
+  function addStr(q, correct, wrongs) {
+    q = String(q);
+    if (seen.has(q)) return;
+    correct = String(correct);
+    var uniq = [];
+    for (var i = 0; i < (wrongs || []).length && uniq.length < 3; i++) {
+      var w = String(wrongs[i]);
+      if (w !== correct && uniq.indexOf(w) === -1) uniq.push(w);
+    }
+    if (uniq.length < 3) return;
+    out.push([q, correct, uniq[0], uniq[1], uniq[2]]);
+    seen.add(q);
+  }
+
+  // 1) Basic Arithmetic (200)
+  for (var k = 1; k <= 50; k++) {
+    var a = 15 + k * 7, b = 23 + k * 3;
+    addNum("What is " + a + " + " + b + "?", a + b, [1, -1, 10, -10, 5]);
+    addNum("What is " + (a + b) + " − " + b + "?", a, [1, -1, 2, -2, 7]);
+    var x = 3 + (k % 11), y = 6 + Math.floor(k / 5);
+    addNum("What is " + x + " × " + y + "?", x * y, [x, -x, y, -y, 5, -5]);
+    addNum("What is " + (x * y) + " ÷ " + x + "?", y, [1, -1, 2, -2, 3, -3]);
+  }
+
+  // 2) BODMAS / Order of operations (60)
+  for (var k2 = 1; k2 <= 20; k2++) {
+    var p = 2 + (k2 % 9), q = 3 + (k2 % 7), r = 2 + (k2 % 5);
+    addNum("What is " + p + " + " + q + " × " + r + "?", p + q * r, [1, -1, q, -q, r, -r]);
+    addNum("What is (" + p + " + " + q + ") × " + r + "?", (p + q) * r, [1, -1, p, q, r]);
+    var div = 4 + (k2 % 5), mult = 6 + (k2 % 5), addF = 2 + (k2 % 4);
+    addNum("What is " + (div * mult) + " ÷ " + div + " + " + addF + "?", mult + addF, [1, -1, 2, -2, addF]);
+  }
+
+  // 3) Fractions, Decimals & Percent conversion (70)
+  var fracPairs = [
+    ["What is 1/4 + 1/4?", "1/2", ["1/3", "3/4", "2/3"]],
+    ["What is 1/5 + 2/5?", "3/5", ["1/2", "2/5", "4/5"]],
+    ["What is 3/4 − 1/4?", "1/2", ["1/4", "3/8", "2/3"]],
+    ["What is 2/3 + 1/3?", "1", ["2/3", "1/2", "3/4"]],
+    ["What is 5/8 − 1/8?", "1/2", ["3/4", "1/4", "2/3"]],
+    ["What is 1/2 + 1/4?", "3/4", ["2/3", "1/2", "1/3"]],
+    ["What is 3/5 − 1/5?", "2/5", ["4/5", "1/2", "1/5"]],
+    ["What is 1/3 + 1/6?", "1/2", ["2/3", "1/4", "3/4"]],
+    ["What is 2/5 + 1/10?", "1/2", ["3/10", "2/3", "3/5"]],
+    ["What is 7/10 − 2/10?", "1/2", ["3/10", "1/3", "4/5"]],
+    ["What is 1/2 as a decimal?", "0.5", ["0.25", "1.5", "0.2"]],
+    ["What is 1/4 as a decimal?", "0.25", ["0.5", "0.4", "0.75"]],
+    ["What is 3/4 as a decimal?", "0.75", ["0.34", "0.5", "0.45"]],
+    ["What is 0.5 as a fraction?", "1/2", ["1/4", "2/3", "3/4"]],
+    ["What is 0.75 as a fraction?", "3/4", ["1/2", "2/3", "4/5"]],
+    ["What is 0.25 as a fraction?", "1/4", ["1/2", "2/5", "3/4"]],
+    ["What is 1/2 as a percentage?", "50%", ["25%", "20%", "75%"]],
+    ["What is 1/4 as a percentage?", "25%", ["20%", "50%", "14%"]],
+    ["What is 3/4 as a percentage?", "75%", ["34%", "50%", "70%"]],
+    ["What is 3/5 as a percentage?", "60%", ["35%", "50%", "65%"]],
+    ["What is 50% as a fraction?", "1/2", ["1/4", "2/3", "3/4"]],
+    ["What is 25% as a fraction?", "1/4", ["1/2", "1/3", "2/5"]],
+    ["What is 75% as a fraction?", "3/4", ["1/2", "2/3", "4/5"]],
+    ["What is 0.1 + 0.2?", "0.3", ["0.03", "0.4", "0.12"]],
+    ["What is 0.5 + 0.25?", "0.75", ["0.55", "0.7", "1.25"]],
+    ["What is 0.9 − 0.4?", "0.5", ["0.4", "0.6", "0.45"]],
+    ["What is 1.2 + 0.8?", "2", ["1.10", "2.1", "1.9"]],
+    ["What is 2.5 − 1.5?", "1", ["0.5", "1.5", "2"]],
+    ["What is 0.2 × 5?", "1", ["0.1", "0.25", "2.5"]],
+    ["What is 0.5 × 4?", "2", ["0.2", "1.5", "4"]],
+    ["What is 1.5 × 2?", "3", ["1.05", "2.5", "4"]],
+    ["What is 0.6 ÷ 2?", "0.3", ["0.03", "0.4", "1.2"]],
+    ["What is 1.2 ÷ 4?", "0.3", ["0.03", "0.4", "3"]],
+    ["What is 0.1 as a percentage?", "10%", ["1%", "0.1%", "100%"]],
+    ["What is 0.5 as a percentage?", "50%", ["5%", "0.5%", "25%"]],
+    ["What is 0.25 as a percentage?", "25%", ["2.5%", "0.25%", "50%"]],
+    ["What is 1.0 as a percentage?", "100%", ["10%", "1%", "50%"]]
+  ];
+  fracPairs.forEach(function(row){ addStr(row[0], row[1], row[2]); });
+
+  for (var k3 = 1; k3 <= 15; k3++) {
+    addNum("What is 0.1 × " + k3 + "?", (0.1 * k3).toFixed(1), [0.1, -0.1, 1, -1]);
+    addNum("What is 2.5 + " + k3 + "?", (2.5 + k3).toFixed(1), [0.5, -0.5, 1, -1]);
+  }
+
+  // 4) Percentages (50)
+  var pcts = [5, 10, 15, 20, 25, 30, 40, 50, 60, 75];
+  for (var k4 = 1; k4 <= 25; k4++) {
+    var pct = pcts[k4 % pcts.length];
+    var num = 20 * (k4 + 1);
+    var val = pct * num / 100;
+    if (Math.floor(val) === val) {
+      addNum("What is " + pct + "% of " + num + "?", val, [1, -1, 2, -2, 5, -5, 10]);
+      addNum("If " + pct + "% of a number is " + val + ", what is the number?", num, [10, -10, 20, -20, 50]);
+    }
+  }
+
+  // 5) Algebra: solve for x (100)
+  for (var k5 = 1; k5 <= 20; k5++) {
+    var xa = 2 + (k5 % 12), ba = 3 + (k5 % 9), ca = 2 + (k5 % 6);
+    addNum("If x + " + ba + " = " + (xa + ba) + ", what is x?", xa, [1, -1, 2, -2, ba]);
+    var xa2 = ba + 2 + (k5 % 9);
+    addNum("If x − " + ba + " = " + (xa2 - ba) + ", what is x?", xa2, [1, -1, 2, -2, ba]);
+    addNum("Solve: " + ca + "x = " + (ca * xa) + " — what is x?", xa, [1, -1, 2, -2, ca]);
+    addNum("If " + ca + "x + " + ba + " = " + (ca * xa + ba) + ", what is x?", xa, [1, -1, 2, -2, ca]);
+    var diff = ca * xa - ba;
+    if (diff > 0) {
+      addNum("If " + ca + "x − " + ba + " = " + diff + ", what is x?", xa, [1, -1, 2, -2, ca]);
+    }
+  }
+
+  // 6) Exponents & Square Roots (35)
+  [
+    ["What is 2^2?", 4], ["What is 2^3?", 8], ["What is 2^4?", 16], ["What is 2^5?", 32],
+    ["What is 3^2?", 9], ["What is 3^3?", 27], ["What is 3^4?", 81],
+    ["What is 4^2?", 16], ["What is 4^3?", 64], ["What is 5^2?", 25], ["What is 5^3?", 125],
+    ["What is 6^2?", 36], ["What is 7^2?", 49], ["What is 8^2?", 64], ["What is 9^2?", 81],
+    ["What is 10^2?", 100], ["What is 10^3?", 1000], ["What is 1^10?", 1]
+  ].forEach(function(row){ addNum(row[0], row[1], [1, -1, 2, -2, 5]); });
+
+  [
+    ["What is √4?", 2], ["What is √9?", 3], ["What is √16?", 4], ["What is √25?", 5],
+    ["What is √36?", 6], ["What is √49?", 7], ["What is √64?", 8], ["What is √81?", 9],
+    ["What is √100?", 10], ["What is √121?", 11], ["What is √144?", 12], ["What is √169?", 13],
+    ["What is √196?", 14], ["What is √225?", 15], ["What is √400?", 20]
+  ].forEach(function(row){ addNum(row[0], row[1], [1, -1, 2, -2]); });
+
+  // 7) Geometry (90+)
+  for (var k6 = 1; k6 <= 15; k6++) {
+    var l = 4 + k6, w = 3 + (k6 % 7), s = 3 + k6;
+    addNum("What is the area of a rectangle with length " + l + " cm and width " + w + " cm (in cm²)?", l * w, [1, -1, l + w, -2]);
+    addNum("What is the perimeter of a rectangle with length " + l + " cm and width " + w + " cm (in cm)?", 2 * (l + w), [1, -1, l * w, -2]);
+    addNum("What is the area of a square with side " + s + " cm (in cm²)?", s * s, [1, -1, s, -s]);
+    addNum("What is the perimeter of a square with side " + s + " cm (in cm)?", 4 * s, [1, -1, s, -s]);
+    var baseT = 4 + k6, heightT = 6 + 2 * (k6 % 5);
+    addNum("What is the area of a triangle with base " + baseT + " cm and height " + heightT + " cm (in cm²)?", (baseT * heightT) / 2, [1, -1, baseT + heightT, -2]);
+    var rad = 3 + k6;
+    addNum("If a circle has radius " + rad + " cm, what is its diameter (in cm)?", 2 * rad, [1, -1, rad, rad + 2]);
+  }
+
+  addNum("How many degrees are in a right angle?", 90, [10, -10, 45, -45]);
+  addNum("How many degrees are in a straight angle?", 180, [10, -10, 90, -90]);
+  addNum("How many degrees are in a full circle?", 360, [10, -10, 180, -180]);
+
+  for (var k7 = 1; k7 <= 10; k7++) {
+    var angA = 40 + k7 * 2, angB = 50 + k7;
+    addNum("In a triangle, two angles are " + angA + "° and " + angB + "°. What is the third angle (in degrees)?", 180 - angA - angB, [1, -1, 10, -10]);
+    addNum("Angles on a straight line: one angle is " + angA + "°. What is the other angle (in degrees)?", 180 - angA, [1, -1, 10, -10]);
+  }
+
+  // 8) Averages (20)
+  for (var k8 = 1; k8 <= 10; k8++) {
+    var n1 = 4 + k8 * 2, n2 = 8 + k8 * 2, n3 = 12 + k8 * 2;
+    addNum("What is the average of " + n1 + ", " + n2 + ", and " + n3 + "?", (n1 + n2 + n3) / 3, [1, -1, 2, -2]);
+    var m1 = 10 + k8, m2 = 20 + k8, m3 = 30 + k8, m4 = 40 + k8;
+    addNum("What is the average of " + m1 + ", " + m2 + ", " + m3 + ", and " + m4 + "?", (m1 + m2 + m3 + m4) / 4, [1, -1, 5, -5]);
+  }
+
+  // 9) LCM & HCF (24)
+  [[3,4,12],[4,6,12],[5,6,30],[6,8,24],[8,12,24],[3,5,15],[4,10,20],[6,9,18],[10,15,30],[12,18,36],[5,10,10],[7,14,14],[8,10,40],[9,12,36]]
+    .forEach(function(row){ addNum("What is the LCM of " + row[0] + " and " + row[1] + "?", row[2], [1, -1, 2, -2, row[0], row[1]]); });
+  [[12,18,6],[15,25,5],[16,24,8],[18,30,6],[24,36,12],[20,30,10],[14,21,7],[18,27,9],[32,48,16],[25,35,5]]
+    .forEach(function(row){ addNum("What is the HCF (GCD) of " + row[0] + " and " + row[1] + "?", row[2], [1, -1, 2, -2, row[0], row[1]]); });
+
+  // 10) Sequences (25)
+  for (var k9 = 1; k9 <= 10; k9++) {
+    var start = 2 + k9, step = 3 + (k9 % 4);
+    var seq = [start, start + step, start + 2 * step, start + 3 * step];
+    addNum("What comes next: " + seq.join(", ") + ", ?", start + 4 * step, [1, -1, step, -step]);
+    var powStart = 1 + (k9 % 3), mult2 = 2 + (k9 % 2);
+    var seq2 = [powStart, powStart * mult2, powStart * mult2 * mult2];
+    addNum("What comes next: " + seq2.join(", ") + ", ?", powStart * mult2 * mult2 * mult2, [1, -1, mult2, -mult2]);
+  }
+  var sqSeq = [1, 4, 9, 16, 25, 36, 49, 64, 81, 100];
+  for (var i = 0; i < sqSeq.length - 1; i++) {
+    addNum("What comes next: " + sqSeq.slice(i, i + 3).join(", ") + ", ?", sqSeq[i + 3], [1, -1, 2, -2]);
+  }
+
+  // 11) Primes, Even, Divisibility (12)
+  addStr("Which of these is a prime number?", "17", ["15", "21", "27", "9"]);
+  addStr("Which of these is a prime number?", "23", ["25", "27", "33", "39"]);
+  addStr("Which of these is a prime number?", "29", ["27", "33", "35", "39"]);
+  addStr("What is the smallest prime number?", "2", ["1", "0", "3", "4"]);
+  addStr("Which of these is an even number?", "18", ["15", "21", "27", "33"]);
+  addStr("Which of these is an even number?", "42", ["37", "51", "63", "75"]);
+  addStr("Which number is divisible by 3?", "27", ["14", "20", "26", "32"]);
+  addStr("Which number is divisible by 3?", "45", ["22", "32", "40", "50"]);
+  addStr("Which number is divisible by 5?", "35", ["32", "38", "42", "46"]);
+  addStr("Which number is divisible by 2?", "34", ["25", "31", "37", "41"]);
+  addStr("Which number is divisible by 10?", "70", ["65", "72", "75", "78"]);
+  addStr("What is the smallest even prime number?", "2", ["4", "1", "6", "3"]);
+
+  // 12) Speed / Money / Conversions (20)
+  addNum("A car travels at 60 km/h for 2 hours. How far does it travel (in km)?", 120, [1, -1, 10, -10, 30]);
+  addNum("A car travels at 80 km/h for 3 hours. How far does it travel (in km)?", 240, [1, -1, 10, -10, 80]);
+  addNum("A train travels 180 km in 3 hours. What is its speed (in km/h)?", 60, [1, -1, 10, -10, 30]);
+  addNum("A cyclist travels 45 km in 3 hours. What is the speed (in km/h)?", 15, [1, -1, 2, -2, 5]);
+  addNum("If 3 books cost $15, how much do 5 books cost (in $)?", 25, [1, -1, 5, -5, 10]);
+  addNum("If 4 pens cost $20, how much do 7 pens cost (in $)?", 35, [1, -1, 5, -5, 10]);
+  addNum("Simple interest on $1000 at 5% per year for 2 years (in $)?", 100, [1, -1, 10, -10, 50]);
+  addNum("Simple interest on $2000 at 10% per year for 1 year (in $)?", 200, [1, -1, 20, -20, 100]);
+  addNum("How many minutes are in 2 hours?", 120, [1, -1, 10, -10, 30]);
+  addNum("How many minutes are in 2.5 hours?", 150, [1, -1, 10, -10, 30]);
+  addNum("How many minutes are in 1.5 hours?", 90, [1, -1, 10, -10, 15]);
+  addNum("How many seconds are in 3 minutes?", 180, [1, -1, 10, -10, 60]);
+  addNum("How many centimeters are in 1 meter?", 100, [1, -1, 10, -10, 1000]);
+  addNum("How many centimeters are in 1.5 meters?", 150, [1, -1, 10, -10, 15]);
+  addNum("How many meters are in 2 kilometers?", 2000, [1, -1, 100, -100, 200]);
+  addNum("How many grams are in 2 kilograms?", 2000, [1, -1, 100, -100, 200]);
+  addNum("How many hours are in 2 days?", 48, [1, -1, 2, -2, 12]);
+  addNum("How many hours are in 3 days?", 72, [1, -1, 2, -2, 24]);
+  addNum("How many months are in 2 years?", 24, [1, -1, 2, -2, 12]);
+
+  return out;
+})();
 const put=(c,q,a,opts)=>{const w=[...new Set(opts.map(String))].filter(x=>x!==String(a)).slice(0,3);
   if(w.length===3&&bank[c].length<500&&!bank[c].some(e=>e[0]===q))bank[c].push([q,String(a),...w])};
 const near=(list,i)=>[1,7,19,31].map(d=>list[(i+d)%list.length]);
@@ -256,7 +478,13 @@ window.Capacitor?.Plugins?.App?.addListener("backButton",()=>{
 const LEVELS=["Easy","Medium","Hard"];
 function level(c,q){
   const first=bank[c].findIndex(e=>e[0]===q);
-  if(c==="Math")return /[+−]/.test(q)?0:/%/.test(q)?2:1;
+  if(c==="Math"){
+    if(/What is \d+ [+−×÷] \d+\?$/.test(q)) return 0;
+    if(/average|area|perimeter|right angle|straight angle|full circle|minutes|seconds|centimeters|meters|grams|kilograms|hours|months|prime|even|divisible|next/i.test(q)) return 0;
+    if(/\^|√|LCM|HCF|fraction|decimal/i.test(q)) return 1;
+    if(/solve for x|what is x|%|speed|cost|interest|radius|diameter|triangle|BODMAS/i.test(q)) return 2;
+    return 1;
+  }
   if(first<20&&first>=0)return 0;
   if(c==="Science"){
     const num=q.match(/number (\d+)\?/),sym=q.match(/symbol (\w+)\?/);
