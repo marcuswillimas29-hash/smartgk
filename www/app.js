@@ -342,6 +342,7 @@ function backgrounds(){
 paint();
 function home(){
   clear("Pick a quiz");
+  btn("📲 Share Smart GK with friends (APK link)", shareAppScreen, "main");
     if (lastNotice) { add("p", lastNotice); lastNotice = ""; }
 
   const sec = (t) => add("p", t, "section-title");
@@ -481,6 +482,7 @@ function shareAppScreen(){
 
 function toolsMenu(){
   clear("Settings & tools");
+  btn("📲 Share / download APK link", shareAppScreen, "main");
       btn("Add a question", editor);
   btn("Import questions", importer);
   btn("My statistics", showStats);
@@ -1349,8 +1351,7 @@ function showStats(){
 
 function toolsMenu(){
   clear("Settings & tools");
-  btn("📲 Share / download APK link", shareAppScreen, "main");
-  btn("My profile & name (Lv " + profile.level + ", 🔥 " + profile.streak + ")", editProfile);
+    btn("My profile & name (Lv " + profile.level + ", 🔥 " + profile.streak + ")", editProfile);
   btn("Cloud backup / restore (Code: " + profile.syncId + ")", cloudSyncMenu);
   btn("Export / import JSON backup", exportImportMenu);
   btn("Timer: " + (settings.timer ? settings.timer + "s" : "Off"), function(){
@@ -1383,8 +1384,7 @@ function toolsMenu(){
 
 function home(){
   clear("Pick a quiz");
-  btn("📲 Share Smart GK with friends (APK link)", shareAppScreen, "main");
-  if(online) flushPendingScores();
+    if(online) flushPendingScores();
   if(lastNotice){ add("p", lastNotice); lastNotice=""; }
 
   var pc = document.createElement("div"); pc.className="profile-card";
