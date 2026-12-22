@@ -234,5 +234,94 @@ app.get("/api/app-info", (req, res) => {
   });
 });
 
+
+const LIVE_PLAYERS = "smartgk:live_players";
+const LIVE_FEED = "smartgk:live_feed";
+
+app.post("/api/live/ping", async (req, res) => {
+  const { uid, name, avatar, score, streak, right, total, current, category, event } = req.body || {};
+  if (!uid && !name) return res.status(400).json({ error: "uid or name required" });
+  try {
+    const now = Date.now();
+    let live = await getList(LIVE_PLAYERS);
+    live = live.filter((p) => now - (p.lastSeen || 0) < 120000);
+
+    const key = String(uid || name).slice(0, 48);
+    const existing = live.find((p) => p.uid === key);
+    const entry = {
+      uid: key,
+      name: String(name || (existing && existing.name) || "Guest").slice(0, 24),
+      avatar: String(avatar || (existing && existing.avatar) || "🎓").slice(0, 16),
+      score: typeof score === "number" ? score : 0,
+      streak: typeof streak === "number" ? streak : 0,
+      right: typeof right === "number" ? right : 0,
+      total: typeof total === "number" ? total : 0,
+      current: typeof current === "number" ? current : 0,
+      category: String(category || "Quiz").slice(0, 24),
+      lastSeen: now,
+    };
+    if (existing) Object.assign(existing, entry);
+    else live.push(entry);
+
+    live.sort((a, b) => (b.score - a.score) || (b.streak - a.streak) || (b.lastSeen - a.lastSeen));
+    live = live.slice(0, 50);
+    await redis.set(LIVE_PLAYERS, live);
+
+    if (event === "start" || event === "correct" || event === "finish") {
+      let feed = await getList(LIVE_FEED);
+      let text = "";
+      if (event === "start") text = "started a " + entry.category + " quiz";
+      else if (event === "correct") text = "hit " + entry.score + " pts • 🔥 x" + entry.streak + " (" + entry.category + ")";
+      else if (event === "finish") text = "finished " + entry.category + " with " + entry.score + " pts!";
+
+      feed.unshift({
+        name: entry.name,
+        avatar: entry.avatar,
+        score: entry.score,
+        streak: entry.streak,
+        category: entry.category,
+        text: text,
+        at: now,
+      });
+      feed = feed.slice(0, 25);
+      await redis.set(LIVE_FEED, feed);
+    }
+
+    res.json({ ok: true, activeCount: live.length });
+  } catch (e) {
+    console.error("live ping error:", e);
+    res.status(500).json({ error: "live ping failed" });
+  }
+});
+
+app.get("/api/live", async (req, res) => {
+  try {
+    const now = Date.now();
+    const [liveRaw, feedRaw, allList, dailyList] = await Promise.all([
+      getList(LIVE_PLAYERS),
+      getList(LIVE_FEED),
+      getList(LB_ALL),
+      getList("smartgk:lb:daily:" + todayKey()),
+    ]);
+
+    const active = liveRaw
+      .filter((p) => now - (p.lastSeen || 0) < 120000)
+      .sort((a, b) => (b.score - a.score) || (b.streak - a.streak) || (b.lastSeen - a.lastSeen))
+      .slice(0, 20);
+
+    res.json({
+      ok: true,
+      now: now,
+      active: active,
+      feed: feedRaw.slice(0, 20),
+      top_all: allList.slice(0, 10),
+      top_daily: dailyList.slice(0, 10),
+    });
+  } catch (e) {
+    console.error("live get error:", e);
+    res.status(500).json({ error: "live failed" });
+  }
+});
+
 const port = process.env.PORT || 3000;
 app.listen(port, () => console.log("SmartGK API v2 on", port));
