@@ -408,6 +408,9 @@ function home(){
   });
   if(mistakes.length)btn(`Retry my mistakes (${mistakes.length})`,()=>start("Mistakes",mix(mistakes).slice(0,10),true));
 
+  sec("Notebooks");
+  btn("Open notebooks", notebooksMenu);
+
   sec("Categories");
   const g = document.createElement("div");
   g.className = "grid2";
@@ -451,6 +454,124 @@ function toolsMenu(){
     toolsMenu();
   });
   btn("Go back", home, "main");
+}
+
+
+let notebooks = load("notebooks", {});
+for (const c in notebooks) {
+  if (!bank[c]) continue;
+  for (const item of notebooks[c]) {
+    if (Array.isArray(item) && item.length === 5 && !bank[c].some(e => e[0] === item[0])) {
+      bank[c].push(item);
+    }
+  }
+}
+
+function saveNotebookQuestion(c, item) {
+  (notebooks[c] ??= []).push(item);
+  save("notebooks", notebooks);
+  if (bank[c] && !bank[c].some(e => e[0] === item[0])) {
+    bank[c].push(item);
+  }
+}
+
+function notebooksMenu() {
+  clear("Notebooks");
+  add("p", "Pick a category book to view answers, study, or add new questions.");
+  for (const c in bank) {
+    const count = (notebooks[c] || []).length;
+    btn("📘 " + c + " notebook (" + count + " saved)", () => openNotebook(c));
+  }
+  btn("Go back", home, "main");
+}
+
+function openNotebook(c) {
+  const list = notebooks[c] || [];
+  clear(c + " notebook");
+  add("p", "Saved questions: " + list.length + ". Tap any question to reveal its answer.");
+
+  btn("Study these questions", () => studyNotebook(c, 0));
+  if (list.length) {
+    btn("Quiz from this notebook", () => start(c + " Notebook", mix(list)), "main");
+  }
+  btn("Add question to this book", () => notebookEditor(c), "main");
+
+  if (!list.length) {
+    add("p", "No questions saved in this notebook yet.");
+  }
+
+  list.forEach((item, idx) => {
+    const [q, a] = item;
+    btn("Q: " + q, (b) => {
+      b.textContent = b.textContent === ("Q: " + q)
+        ? ("Q: " + q + " — Answer: " + a)
+        : ("Q: " + q);
+    });
+
+    const del = btn("Delete", () => {
+      notebooks[c].splice(idx, 1);
+      save("notebooks", notebooks);
+      bank[c] = bank[c].filter(e => e[0] !== q);
+      openNotebook(c);
+    });
+    del.style.padding = "8px";
+    del.style.marginTop = "4px";
+    del.style.marginBottom = "12px";
+    del.style.color = "var(--no)";
+  });
+
+  btn("Go back", notebooksMenu);
+  scrollTo(0, 0);
+}
+
+function studyNotebook(c, page) {
+  const list = notebooks[c] || [];
+  const size = 20;
+  const pages = Math.max(1, Math.ceil(list.length / size));
+
+  clear(c + " notebook study: page " + (page + 1) + " of " + pages);
+  add("p", "Think of the answer, then tap the question to check.");
+
+  list.slice(page * size, (page + 1) * size).forEach(([q, a]) => {
+    btn(q, (b) => {
+      b.textContent = b.textContent === q ? (q + "  Answer: " + a) : q;
+    });
+  });
+
+  if (page + 1 < pages) btn("Next page", () => studyNotebook(c, page + 1), "main");
+  if (page > 0) btn("Previous page", () => studyNotebook(c, page - 1));
+  btn("Go back", () => openNotebook(c));
+  scrollTo(0, 0);
+}
+
+function notebookEditor(c) {
+  clear("Add to " + c + " notebook");
+
+  const f = ["Question", "Correct answer", "Wrong answer 1", "Wrong answer 2", "Wrong answer 3"].map(p => {
+    const i = add("input");
+    i.placeholder = p;
+    return i;
+  });
+
+  const msg = add("p");
+
+  btn("Save to notebook", () => {
+    const v = f.map(i => i.value.trim());
+    if (v.some(x => !x) || new Set(v.slice(1)).size < 4) {
+      msg.textContent = "Fill every box and use four different answers.";
+      return;
+    }
+    if ((notebooks[c] || []).some(e => e[0] === v[0]) || bank[c].some(e => e[0] === v[0])) {
+      msg.textContent = "That question already exists in this category or notebook.";
+      return;
+    }
+
+    saveNotebookQuestion(c, v);
+    f.forEach(i => i.value = "");
+    msg.textContent = "Saved to " + c + " notebook.";
+  }, "main");
+
+  btn("Go back", () => openNotebook(c));
 }
 
 function start(name,list,practice=false){G={practice,name,list,i:0,score:0,right:0,streak:0,half:true,skip:true,missed:[]};ask()}
