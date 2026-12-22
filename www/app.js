@@ -486,7 +486,6 @@ function toolsMenu(){
   btn("My statistics", showStats);
   btn("My progress", progress);
   btn("Change background", backgrounds);
-  btn("Share / download APK link", shareAppScreen);
   btn(`Sound and vibration: ${sound?"on":"off"}`, () => { sound=!sound; save("sound",sound); toolsMenu(); });
   btn("Light or dark mode", () => {
     const dark = !document.documentElement.classList.contains("dark");
@@ -1349,7 +1348,6 @@ function showStats(){
 
 function toolsMenu(){
   clear("Settings & tools");
-  btn("📲 Share / download APK link", shareAppScreen, "main");
     btn("My profile & name (Lv " + profile.level + ", 🔥 " + profile.streak + ")", editProfile);
   btn("Cloud backup / restore (Code: " + profile.syncId + ")", cloudSyncMenu);
   btn("Export / import JSON backup", exportImportMenu);
@@ -1383,7 +1381,6 @@ function toolsMenu(){
 
 function home(){
   clear("Pick a quiz");
-  btn("📲 Share Smart GK with friends (APK link)", shareAppScreen, "main");
     if(online) flushPendingScores();
   if(lastNotice){ add("p", lastNotice); lastNotice=""; }
 
@@ -1453,7 +1450,7 @@ function home(){
 home();
 document.getElementById('go').onclick=()=>{document.getElementById('start').hidden=true};
 
-/* START_SHARE_BTN_V5 */
+
 (function(){
   var startEl = document.getElementById("start");
   if (!startEl) return;
@@ -1472,6 +1469,30 @@ document.getElementById('go').onclick=()=>{document.getElementById('start').hidd
       shareAppScreen();
     } else {
       alert("Download link: https://github.com/marcuswillimas29-hash/smartgk/releases/latest/download/smartgk.apk");
+    }
+  };
+  startEl.appendChild(sb);
+})();
+
+/* START_SHARE_BTN_V6 */
+(function(){
+  var startEl = document.getElementById("start");
+  if (!startEl) return;
+  var old = document.getElementById("start-share-btn");
+  if (old) old.remove();
+
+  var sb = document.createElement("button");
+  sb.id = "start-share-btn";
+  sb.type = "button";
+  sb.textContent = "📲 Share app with friends";
+  sb.style.cssText = "max-width:280px;margin-top:14px;text-align:center;background:transparent;border:2px solid #f2c14e;color:#f2c14e;font-weight:700";
+  sb.onclick = function(e){
+    e.stopPropagation();
+    startEl.hidden = true;
+    if (typeof shareAppScreen === "function") {
+      shareAppScreen();
+    } else {
+      alert("Download: https://github.com/marcuswillimas29-hash/smartgk/releases/latest/download/smartgk.apk");
     }
   };
   startEl.appendChild(sb);
