@@ -26,6 +26,12 @@ progress{width:100%;accent-color:var(--pen)}
 body{min-height:100vh;background:var(--bg) var(--photo,none) center/cover fixed}
 :root.photo main{background:var(--bg);padding:12px;border-radius:8px}
 :root.photo #start{text-shadow:0 1px 6px #000}
+
+.section-title{margin:22px 0 2px;font:700 13px/1.2 system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--pen);opacity:.9}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.grid2 button{margin-top:0;text-align:center;padding:12px 8px}
+.foot{margin-top:24px}
+
 </style>
 </head>
 <body>
@@ -210,7 +216,7 @@ async function pullRemoteQuestions() {
 }
 
 pullRemoteQuestions().then((n) => {
-  if (n > 0 && app.querySelector("h2")?.textContent === "Pick a category") home();
+  if (n > 0 && app.querySelector("h2")?.textContent === "Pick a quiz") home();
 });
 
 function importer(){
@@ -363,42 +369,32 @@ function backgrounds(){
 }
 paint();
 function home(){
-  clear("Pick a category");
+  clear("Pick a quiz");
   if (lastNotice) { add("p", lastNotice); lastNotice = ""; }
-  btn("Go back",()=>{document.getElementById("start").hidden=false});
 
-  btn(online ? "Online: update questions" : "Offline: try update questions", async (b) => {
-    b.disabled = true;
-    b.textContent = "Checking server...";
-    const n = await pullRemoteQuestions();
-    lastNotice = n > 0 ? `Added ${n} new questions.` : n === 0 ? "You are already up to date." : "Server unavailable. Using offline questions.";
-    home();
-  });
+  const sec = (t) => add("p", t, "section-title");
 
-  for(const c in bank)btn(`${c}: ${bank[c].length} questions `,()=>chooseLevel(c,pools(c),home,(l,k)=>start(k,fresh(k,l))));
-  btn("Mixed challenge",()=>{
-    const lists=[[],[],[]];
-    for(const c in bank)pools(c).forEach((l,i)=>lists[i].push(...l));
-    lists[1].push(...mine);
-    chooseLevel("Mixed",lists,home,(l,k)=>start(k,fresh(k,l)));
-  },"main");
-  btn("Study and practise",studyMenu,"main");
-
+  sec("Play");
   btn("Daily quiz", async () => {
     try {
       const d = await api("/api/daily");
-      if (d.questions?.length) {
-        start("Daily", d.questions);
-        return;
-      }
+      if (d.questions?.length) { start("Daily", d.questions); return; }
       throw new Error("empty");
     } catch {
       let s = Number(new Date().toLocaleDateString("en-CA").replaceAll("-",""));
       const rnd=()=>(s=(s*16807)%2147483647)/2147483647;
       start("Daily", mix(Object.values(bank).flat(),rnd).slice(0,5));
     }
-  });
+  },"main");
 
+  btn("Mixed challenge",()=>{
+    const lists=[[],[],[]];
+    for(const c in bank)pools(c).forEach((l,i)=>lists[i].push(...l));
+    lists[1].push(...mine);
+    chooseLevel("Mixed",lists,home,(l,k)=>start(k,fresh(k,l)));
+  },"main");
+
+  btn("Study and practise",studyMenu);
   btn("Leaderboard", async () => {
     clear("Leaderboard");
     try {
@@ -410,17 +406,53 @@ function home(){
     }
     btn("Go back", home, "main");
   });
-
-  if(mine.length)btn(`My questions (${mine.length})`,()=>start("Mine",mix(mine)));
-  btn("Add a question",editor);
-  btn("Import questions",importer);
-  btn("Change background",backgrounds);
-  btn("My statistics",showStats);
-  btn("My progress",progress);
   if(mistakes.length)btn(`Retry my mistakes (${mistakes.length})`,()=>start("Mistakes",mix(mistakes).slice(0,10),true));
-  btn(`Sound and vibration: ${sound?"on":"off"}`,()=>{sound=!sound;save("sound",sound);home()});
-  btn("Light or dark mode",()=>{const dark=!document.documentElement.classList.contains("dark");save("theme",dark?"dark":"");chosen="Default";save("bg",chosen);paint()});
+
+  sec("Categories");
+  const g = document.createElement("div");
+  g.className = "grid2";
+  app.append(g);
+  for(const c in bank){
+    const b = document.createElement("button");
+    b.textContent = `${c} (${bank[c].length})`;
+    b.onclick = () => chooseLevel(c, pools(c), home, (l,k)=>start(k,fresh(k,l)));
+    g.append(b);
+  }
+  if(mine.length)btn(`My questions (${mine.length})`,()=>start("Mine",mix(mine)));
+
+  sec("Online & settings");
+  btn(online ? "Online: update questions" : "Offline: try update questions", async (b) => {
+    b.disabled = true;
+    b.textContent = "Checking server...";
+    const n = await pullRemoteQuestions();
+    lastNotice = n > 0 ? `Added ${n} new questions.` : n === 0 ? "You are already up to date." : "Server unavailable. Using offline questions.";
+    home();
+  });
+  btn("Settings & tools", toolsMenu);
+
+  const back = btn("Go back", () => { document.getElementById("start").hidden = false; });
+  back.classList.add("foot");
 }
+
+function toolsMenu(){
+  clear("Settings & tools");
+  btn("Add a question", editor);
+  btn("Import questions", importer);
+  btn("My statistics", showStats);
+  btn("My progress", progress);
+  btn("Change background", backgrounds);
+  btn(`Sound and vibration: ${sound?"on":"off"}`, () => { sound=!sound; save("sound",sound); toolsMenu(); });
+  btn("Light or dark mode", () => {
+    const dark = !document.documentElement.classList.contains("dark");
+    save("theme", dark ? "dark" : "");
+    chosen = "Default";
+    save("bg", chosen);
+    paint();
+    toolsMenu();
+  });
+  btn("Go back", home, "main");
+}
+
 function start(name,list,practice=false){G={practice,name,list,i:0,score:0,right:0,streak:0,half:true,skip:true,missed:[]};ask()}
 function ask(){
   const [q,answer,...wrong]=G.list[G.i];
