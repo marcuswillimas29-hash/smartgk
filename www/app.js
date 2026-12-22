@@ -1970,3 +1970,31 @@ home = function() {
 
 /* Render new home immediately at load */
 home();
+
+/* FIX_START_BTN_V6 */
+(function(){
+  var goBtn = document.getElementById("go");
+  if (goBtn) {
+    goBtn.onclick = function(){
+      var s = document.getElementById("start");
+      if (s) s.hidden = true;
+      if (typeof home === "function") home();
+    };
+  }
+
+  // Share button only on first (Start quiz) screen
+  var startEl = document.getElementById("start");
+  if (startEl && !document.getElementById("start-share-btn")) {
+    var sb = document.createElement("button");
+    sb.id = "start-share-btn";
+    sb.type = "button";
+    sb.textContent = "📲 Share app with friends";
+    sb.style.cssText = "max-width:280px;margin-top:14px;text-align:center;background:transparent;border:2px solid #f2c14e;color:#f2c14e;font-weight:700";
+    sb.onclick = function(e){
+      e.stopPropagation();
+      startEl.hidden = true;
+      if (typeof shareAppScreen === "function") shareAppScreen();
+    };
+    startEl.appendChild(sb);
+  }
+})();
