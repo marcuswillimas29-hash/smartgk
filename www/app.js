@@ -1452,3 +1452,27 @@ function home(){
 
 home();
 document.getElementById('go').onclick=()=>{document.getElementById('start').hidden=true};
+
+/* START_SHARE_BTN_V5 */
+(function(){
+  var startEl = document.getElementById("start");
+  if (!startEl) return;
+  var old = document.getElementById("start-share-btn");
+  if (old) old.remove();
+
+  var sb = document.createElement("button");
+  sb.id = "start-share-btn";
+  sb.type = "button";
+  sb.textContent = "📲 Share app with friends";
+  sb.style.cssText = "max-width:280px;margin-top:14px;text-align:center;background:transparent;border:2px solid #f2c14e;color:#f2c14e;font-weight:700";
+  sb.onclick = function(e){
+    e.stopPropagation();
+    startEl.hidden = true;
+    if (typeof shareAppScreen === "function") {
+      shareAppScreen();
+    } else {
+      alert("Download link: https://github.com/marcuswillimas29-hash/smartgk/releases/latest/download/smartgk.apk");
+    }
+  };
+  startEl.appendChild(sb);
+})();
