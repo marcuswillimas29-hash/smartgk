@@ -346,6 +346,7 @@ function home(){
 
   const sec = (t) => add("p", t, "section-title");
 
+  btn("📲 Share / invite friends (APK link)", shareAppScreen, "main");
   sec("Play");
   btn("Daily quiz", async () => {
     try {
@@ -481,6 +482,7 @@ function shareAppScreen(){
 
 function toolsMenu(){
   clear("Settings & tools");
+  btn("📲 Share / download APK link", shareAppScreen, "main");
   btn("Add a question", editor);
   btn("Import questions", importer);
   btn("My statistics", showStats);
