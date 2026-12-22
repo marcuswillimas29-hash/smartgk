@@ -403,10 +403,80 @@ function home(){
     lastNotice = n > 0 ? `Added ${n} new questions.` : n === 0 ? "You are already up to date." : "Server unavailable. Using offline questions.";
     home();
   });
+  btn("Share / invite friends (APK link)", shareAppScreen);
   btn("Settings & tools", toolsMenu);
 
   const back = btn("Go back", () => { document.getElementById("start").hidden = false; });
   back.classList.add("foot");
+}
+
+
+var APK_LINK = "https://github.com/marcuswillimas29-hash/smartgk/releases/latest/download/smartgk.apk";
+
+function openExternal(url){
+  try{
+    if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App){
+      // Capacitor handles target="_system" via Intent
+    }
+  }catch(e){}
+  var a = document.createElement("a");
+  a.href = url;
+  a.target = "_system";
+  a.rel = "noopener";
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+function shareAppScreen(){
+  clear("Share Smart GK with friends");
+  add("p","Send this link or let friends scan the QR code to download the latest Smart GK APK.");
+
+  var inp = add("input");
+  inp.value = APK_LINK;
+  inp.readOnly = true;
+
+  var qr = document.createElement("img");
+  qr.src = "https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=" + encodeURIComponent(APK_LINK);
+  qr.alt = "APK download QR";
+  qr.style.cssText = "display:block;margin:12px auto;background:#fff;padding:8px;border-radius:10px;max-width:220px;width:100%";
+  app.append(qr);
+
+  btn("Share download link", async function(){
+    var text = "Play Smart GK quizzes! Download the latest APK here: " + APK_LINK;
+    try{
+      if(navigator.share) await navigator.share({ title:"Smart GK", text:text, url:APK_LINK });
+      else { await navigator.clipboard.writeText(text); toast("Link copied to clipboard"); }
+    }catch(e){}
+  }, "main");
+
+  btn("Copy APK link", async function(){
+    try{ await navigator.clipboard.writeText(APK_LINK); toast("APK link copied"); }
+    catch(e){ toast("Copy manually: " + APK_LINK); }
+  });
+
+  btn("Download latest APK in browser", function(){
+    openExternal(APK_LINK);
+  }, "main");
+
+  btn("Check latest APK version", async function(){
+    try{
+      var info = await api("/api/app-info");
+      var current = "unknown";
+      try{
+        var capApp = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+        if(capApp && capApp.getInfo){
+          var inf = await capApp.getInfo();
+          current = inf.version || current;
+        }
+      }catch(e){}
+      add("p","Current APK: " + current + " • Latest APK: " + (info.latestVersion || "?"));
+      if(info.latestVersion && current !== info.latestVersion) toast("New APK available: " + info.latestVersion);
+      else toast("You have the latest APK");
+    }catch(e){ toast("Could not check version (offline)"); }
+  });
+
+  btn("Go back", home, "main");
 }
 
 function toolsMenu(){
@@ -416,6 +486,7 @@ function toolsMenu(){
   btn("My statistics", showStats);
   btn("My progress", progress);
   btn("Change background", backgrounds);
+  btn("Share / download APK link", shareAppScreen);
   btn(`Sound and vibration: ${sound?"on":"off"}`, () => { sound=!sound; save("sound",sound); toolsMenu(); });
   btn("Light or dark mode", () => {
     const dark = !document.documentElement.classList.contains("dark");

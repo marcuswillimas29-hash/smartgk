@@ -15,6 +15,8 @@ const basePack = require("./questions.json");
 const LB_ALL = "smartgk:leaderboard";
 const REMOTE_PACKS = "smartgk:remote_packs";
 const REPORTS_KEY = "smartgk:reports";
+const APK_URL = "https://github.com/marcuswillimas29-hash/smartgk/releases/latest/download/smartgk.apk";
+const LATEST_APK_VERSION = "1.4";
 
 function todayKey() {
   return new Date().toISOString().slice(0, 10);
@@ -218,6 +220,18 @@ app.post("/api/admin/questions", async (req, res) => {
     console.error(e);
     res.status(500).json({ error: "admin add failed" });
   }
+});
+
+
+app.get("/download", (req, res) => res.redirect(APK_URL));
+
+app.get("/api/app-info", (req, res) => {
+  res.json({
+    ok: true,
+    latestVersion: LATEST_APK_VERSION,
+    apkUrl: APK_URL,
+    notes: "Smart GK latest APK"
+  });
 });
 
 const port = process.env.PORT || 3000;
