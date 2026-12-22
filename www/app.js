@@ -171,7 +171,7 @@ async function pullRemoteQuestions() {
 }
 
 pullRemoteQuestions().then((n) => {
-  if (n > 0 && app.querySelector("h2")?.textContent === "Pick a quiz") home();
+  if (n > 0 && app.querySelector("h2")?.textContent === "Pick a quiz - LIVE UPDATE OK") home();
 });
 
 function importer(){
@@ -324,7 +324,7 @@ function backgrounds(){
 }
 paint();
 function home(){
-  clear("Pick a quiz");
+  clear("Pick a quiz - LIVE UPDATE OK");
   if (lastNotice) { add("p", lastNotice); lastNotice = ""; }
 
   const sec = (t) => add("p", t, "section-title");
