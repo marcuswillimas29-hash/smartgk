@@ -736,6 +736,7 @@ function editor(){
 
 var settings = load("settings", { timer: 20, lives: false, negative: false, fontSize: "normal", reminder: false });
 var profile = load("profile", { name: "", xp: 0, level: 1, streak: 0, lastDay: "", syncId: "" });
+if (!profile.avatar) profile.avatar = "🎓";
 if (!profile.syncId) { profile.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase(); save("profile", profile); }
 var bookmarks = load("bookmarks", []);
 var catStats = load("catStats", {});
@@ -815,17 +816,67 @@ function updateStreakAndXP(G){
   return gained;
 }
 function editProfile(){
-  clear("My profile");
-  add("p", "Level " + profile.level + " • XP " + profile.xp + " • 🔥 Streak " + profile.streak);
-  add("p", "Sync code: " + profile.syncId);
-  var inp = add("input"); inp.placeholder="Your display name"; inp.value=profile.name||"";
+  /* PROFILE_V1 */
+  clear("👤 My Profile");
+
+  var pct = Math.min(100, Math.round(((profile.xp % 100) / 100) * 100));
+
+  var head = document.createElement("div");
+  head.className = "profile-card";
+  head.style.textAlign = "center";
+  head.innerHTML =
+    '<div style="font-size:54px;line-height:1.1">' + (profile.avatar || "🎓") + '</div>' +
+    '<div style="font-size:20px;font-weight:700;margin-top:4px">' + (profile.name ? escQA(profile.name) : "Guest Player") + '</div>' +
+    '<div style="margin-top:4px">Level ' + profile.level + ' • ' + profile.xp + ' XP • 🔥 ' + profile.streak + ' day streak</div>' +
+    '<div class="chart-track" style="margin-top:8px"><div class="chart-fill" style="width:' + pct + '%"></div></div>';
+  app.append(head);
+
+  // Quick stats
+  var acc = stats.total ? Math.round(100 * stats.right / stats.total) : 0;
+  var st = document.createElement("div");
+  st.className = "profile-card";
+  st.innerHTML =
+    '<div class="profile-top"><span>🎮 Games: ' + (stats.games || 0) + '</span><span>🎯 Accuracy: ' + acc + '%</span></div>' +
+    '<div class="profile-top" style="margin-top:6px"><span>🏆 Badges: ' + Object.keys(stats.achievements || {}).length + '</span><span>⭐ Total XP: ' + profile.xp + '</span></div>';
+  app.append(st);
+
+  // Avatar picker
+  add("h2", "Choose avatar");
+  var avWrap = document.createElement("div");
+  avWrap.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-top:6px";
+  ["🎓","🧠","🚀","🦁","🏆","⚡","🌟","🎯","🔥","📚","🤴","👑","💎","🧑‍🚀"].forEach(function(em){
+    var b = document.createElement("button");
+    b.textContent = em;
+    b.style.cssText = "width:52px;height:52px;margin-top:0;padding:0;text-align:center;font-size:26px;border-radius:12px" + (profile.avatar === em ? ";border:2px solid var(--pen)" : "");
+    b.onclick = function(){
+      profile.avatar = em;
+      save("profile", profile);
+      toast("Avatar updated " + em);
+      editProfile();
+    };
+    avWrap.append(b);
+  });
+  app.append(avWrap);
+
+  // Name input
+  add("h2", "Display name");
+  var inp = add("input");
+  inp.placeholder = "Enter your name";
+  inp.value = profile.name || "";
+
   btn("Save name", function(){
-    profile.name = inp.value.trim().slice(0,24);
+    profile.name = inp.value.trim().slice(0, 24);
     save("profile", profile);
     toast("Profile saved");
     editProfile();
   }, "main");
-  btn("Go back", toolsMenu);
+
+  // Actions
+  btn("🏆 Achievements & full statistics", showStats);
+  btn("☁️ Cloud backup / restore (Code: " + profile.syncId + ")", cloudSyncMenu);
+  btn("📲 Share app with friends", shareAppScreen);
+
+  btn("Go back", home, "main");
 }
 function cloudSyncMenu(){
   clear("Cloud backup & restore");
@@ -1386,10 +1437,12 @@ function home(){
 
   var pc = document.createElement("div"); pc.className="profile-card";
   var pct = Math.min(100, Math.round(((profile.xp % 100) / 100) * 100));
-  pc.innerHTML = '<div class="profile-top"><span>Lv ' + profile.level + ' • ' + (profile.name ? escQA(profile.name) : "Set name") + '</span><span>🔥 ' + profile.streak + ' • ' + profile.xp + ' XP</span></div>' +
-    '<div class="chart-track" style="margin-top:6px"><div class="chart-fill" style="width:' + pct + '%"></div></div>';
+  pc.innerHTML = '<div class="profile-top"><span>' + (profile.avatar || "🎓") + ' Lv ' + profile.level + ' • ' + (profile.name ? escQA(profile.name) : "Guest Player") + '</span><span>🔥 ' + profile.streak + ' • ' + profile.xp + ' XP</span></div>' +
+    '<div class="chart-track" style="margin-top:6px"><div class="chart-fill" style="width:' + pct + '%"></div></div>' +
+    '<div style="margin-top:6px;font-size:13px;color:var(--pen);font-weight:600">👤 Tap to open Profile ›</div>';
   pc.onclick = editProfile;
   app.append(pc);
+  btn("👤 Open my profile" + (profile.name ? " — " + profile.name : ""), editProfile);
 
   var sec = function(t){ add("p", t, "section-title"); };
 
