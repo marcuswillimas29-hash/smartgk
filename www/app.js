@@ -629,6 +629,753 @@ function editor(){
   },"main");
   btn("Go back",home);
 }
-home();
-document.getElementById("go").onclick=()=>{document.getElementById("start").hidden=true};
 
+/* ===== SMARTGK V2 FEATURE PACK ===== */
+(function(){
+  if(document.getElementById("v2-style")) return;
+  var st=document.createElement("style");
+  st.id="v2-style";
+  st.textContent=`
+  .qtext{color:var(--pen);font-weight:600}
+  .atext{color:var(--ok);font-weight:700}
+  .qtitle{color:var(--pen)}
+  .review-qa{margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+  .review-qa .qtext,.review-qa .atext{display:block;margin-top:2px}
+  .profile-card{padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--card);margin-bottom:6px}
+  .profile-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;font-weight:600}
+  .badge{display:inline-block;padding:4px 8px;margin:3px;border-radius:999px;border:1px solid var(--line);font-size:13px}
+  .badge.on{border-color:var(--ok);color:var(--ok)}
+  .chart-row{margin:8px 0}
+  .chart-label{display:flex;justify-content:space-between;font-size:14px}
+  .chart-track{height:10px;border-radius:6px;background:var(--line);overflow:hidden;margin-top:3px}
+  .chart-fill{height:100%;background:var(--pen);border-radius:6px}
+  .tabbar{display:flex;gap:8px;margin-top:8px}
+  .tabbar button{flex:1;margin-top:0;text-align:center;padding:10px}
+  .tabbar button.active{border:2px solid var(--pen);font-weight:700}
+  .item-card{border:1px solid var(--line);border-radius:8px;padding:8px;margin-top:8px;background:var(--card)}
+  .item-card button{margin-top:6px}
+  .small-actions{display:flex;gap:6px;margin-top:6px}
+  .small-actions button{flex:1;margin-top:0;padding:8px;font-size:14px;text-align:center}
+  .danger-btn{color:var(--no)}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#14263d;color:#fff;padding:10px 14px;border-radius:8px;z-index:99;font-size:14px;max-width:90%;text-align:center}
+  html.font-large body{font-size:19px}
+  html.font-xl body{font-size:21px}
+  `;
+  document.head.appendChild(st);
+})();
+
+var settings = load("settings", { timer: 20, lives: false, negative: false, fontSize: "normal", reminder: false });
+var profile = load("profile", { name: "", xp: 0, level: 1, streak: 0, lastDay: "", syncId: "" });
+if (!profile.syncId) { profile.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase(); save("profile", profile); }
+var bookmarks = load("bookmarks", []);
+var catStats = load("catStats", {});
+var pendingScores = load("pendingScores", []);
+if (!stats.achievements) stats.achievements = {};
+
+function applyFontSize(){
+  document.documentElement.classList.remove("font-large","font-xl");
+  if(settings.fontSize==="large") document.documentElement.classList.add("font-large");
+  if(settings.fontSize==="xl") document.documentElement.classList.add("font-xl");
+}
+applyFontSize();
+
+function escQA(v){ return String(v).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+function qaHTML(q,a){ return '<span class="qtext">Q: '+escQA(q)+'</span><br><span class="atext">Answer: '+escQA(a)+'</span>'; }
+function todayStr(){ return new Date().toLocaleDateString("en-CA"); }
+function yesterdayStr(){ var d=new Date(); d.setDate(d.getDate()-1); return d.toLocaleDateString("en-CA"); }
+function toast(msg){
+  var t=document.createElement("div"); t.className="toast"; t.textContent=msg; document.body.appendChild(t);
+  setTimeout(function(){ t.remove(); }, 2400);
+}
+function catKeyFromName(name){
+  for (var c in bank) if (name.indexOf(c)===0) return c;
+  if (name.indexOf("Daily")===0) return "Daily";
+  if (name.indexOf("Mixed")===0) return "Mixed";
+  if (name.indexOf("Mine")===0) return "Mine";
+  return "Other";
+}
+function isBookmarked(q){ return bookmarks.some(function(b){ return b[1]===q; }); }
+function toggleBookmark(cat, item){
+  var q=item[0], a=item[1], wrong=(item.slice(2)||[]).slice(0,3);
+  var i=bookmarks.findIndex(function(b){ return b[1]===q; });
+  if(i>=0){ bookmarks.splice(i,1); toast("Bookmark removed"); }
+  else { bookmarks.push([cat,q,a].concat(wrong)); toast("★ Bookmarked"); }
+  save("bookmarks", bookmarks);
+}
+function reportQuestion(cat, item){
+  var reason = prompt("What is wrong with this question? (optional)", "Wrong answer / typo");
+  if (reason === null) return;
+  api("/api/report", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ category:cat, question:item[0], answer:item[1], reason:reason||"Reported" }) })
+    .then(function(){ toast("Report sent"); })
+    .catch(function(){ toast("Could not send report (offline)"); });
+}
+function flushPendingScores(){
+  if(!pendingScores.length) return;
+  var first = pendingScores[0];
+  api("/api/score", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(first) })
+    .then(function(){ pendingScores.shift(); save("pendingScores", pendingScores); flushPendingScores(); })
+    .catch(function(){});
+}
+function unlockBadge(id,label){
+  if(!stats.achievements[id]){
+    stats.achievements[id]=label;
+    save("stats", stats);
+    toast("🏆 Badge unlocked: " + label);
+  }
+}
+function updateStreakAndXP(G){
+  var today=todayStr(), yest=yesterdayStr();
+  if(profile.lastDay!==today){
+    if(profile.lastDay===yest) profile.streak=(profile.streak||0)+1;
+    else profile.streak=1;
+    profile.lastDay=today;
+  }
+  var gained=G.right*10;
+  if(G.name==="Daily" && G.list.length>0 && G.right===G.list.length) gained+=30;
+  profile.xp=(profile.xp||0)+gained;
+  profile.level=Math.floor(profile.xp/100)+1;
+  save("profile", profile);
+
+  unlockBadge("first_quiz","First Quiz");
+  if(profile.streak>=3) unlockBadge("streak_3","3-Day Streak");
+  if(profile.streak>=7) unlockBadge("streak_7","7-Day Streak");
+  if(G.streak>=10) unlockBadge("combo_10","10 in a Row");
+  if((stats.right||0)>=100) unlockBadge("right_100","100 Correct");
+  if(G.name==="Daily" && G.list.length>0 && G.right===G.list.length) unlockBadge("daily_perfect","Perfect Daily");
+  return gained;
+}
+function editProfile(){
+  clear("My profile");
+  add("p", "Level " + profile.level + " • XP " + profile.xp + " • 🔥 Streak " + profile.streak);
+  add("p", "Sync code: " + profile.syncId);
+  var inp = add("input"); inp.placeholder="Your display name"; inp.value=profile.name||"";
+  btn("Save name", function(){
+    profile.name = inp.value.trim().slice(0,24);
+    save("profile", profile);
+    toast("Profile saved");
+    editProfile();
+  }, "main");
+  btn("Go back", toolsMenu);
+}
+function cloudSyncMenu(){
+  clear("Cloud backup & restore");
+  add("p", "Use this Sync Code on another phone to restore your notebooks, stats, bookmarks and profile.");
+  var inp = add("input"); inp.placeholder="Sync code"; inp.value=profile.syncId;
+  btn("Back up now to cloud", async function(){
+    profile.syncId = inp.value.trim().toUpperCase() || profile.syncId;
+    save("profile", profile);
+    try{
+      await api("/api/sync", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({
+        uid: profile.syncId,
+        data: { notebooks:notebooks, stats:stats, known:known, mistakes:mistakes, mine:mine, bookmarks:bookmarks, profile:profile, settings:settings }
+      })});
+      unlockBadge("cloud_sync","Cloud Sync");
+      toast("Backed up to cloud");
+    }catch(e){ toast("Backup failed (server unavailable)"); }
+  }, "main");
+  btn("Restore from cloud", async function(){
+    var uid = inp.value.trim().toUpperCase();
+    if(!uid){ toast("Enter sync code"); return; }
+    try{
+      var res = await api("/api/sync?uid=" + encodeURIComponent(uid));
+      var d = res.data || {};
+      if(d.notebooks){ notebooks=d.notebooks; save("notebooks", notebooks); }
+      if(d.stats){ stats=d.stats; save("stats", stats); }
+      if(d.known){ known=d.known; save("known", known); }
+      if(d.mistakes){ mistakes=d.mistakes; save("mistakes", mistakes); }
+      if(d.mine){ mine=d.mine; save("mine", mine); }
+      if(d.bookmarks){ bookmarks=d.bookmarks; save("bookmarks", bookmarks); }
+      if(d.profile){ profile=Object.assign(profile, d.profile, { syncId: uid }); save("profile", profile); }
+      if(d.settings){ settings=Object.assign(settings, d.settings); save("settings", settings); applyFontSize(); }
+      toast("Restored! Reloading...");
+      setTimeout(function(){ location.reload(); }, 700);
+    }catch(e){ toast("Restore failed / code not found"); }
+  });
+  btn("Go back", toolsMenu);
+}
+function exportImportMenu(){
+  clear("Export & import backup");
+  add("p", "Save all notebooks, stats, bookmarks and progress to a JSON file, or restore from one.");
+  btn("Download backup (.json)", function(){
+    var data = { app:"SmartGK", at:Date.now(), notebooks:notebooks, stats:stats, known:known, mistakes:mistakes, mine:mine, bookmarks:bookmarks, profile:profile, settings:settings };
+    var blob = new Blob([JSON.stringify(data, null, 2)], { type:"application/json" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url; a.download = "smartgk-backup.json"; a.click();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1000);
+    toast("Backup downloaded");
+  }, "main");
+
+  add("p", "Restore from backup file:");
+  var f = add("input"); f.type="file"; f.accept=".json,application/json";
+  f.onchange = async function(){
+    try{
+      var text = await f.files[0].text();
+      var d = JSON.parse(text);
+      if(d.notebooks) { notebooks=d.notebooks; save("notebooks", notebooks); }
+      if(d.stats) { stats=d.stats; save("stats", stats); }
+      if(d.known) { known=d.known; save("known", known); }
+      if(d.mistakes) { mistakes=d.mistakes; save("mistakes", mistakes); }
+      if(d.mine) { mine=d.mine; save("mine", mine); }
+      if(d.bookmarks) { bookmarks=d.bookmarks; save("bookmarks", bookmarks); }
+      if(d.profile) { profile=Object.assign(profile, d.profile); save("profile", profile); }
+      if(d.settings) { settings=Object.assign(settings, d.settings); save("settings", settings); applyFontSize(); }
+      toast("Backup restored. Reloading...");
+      setTimeout(function(){ location.reload(); }, 700);
+    }catch(e){ toast("Invalid backup file"); }
+  };
+  btn("Go back", toolsMenu);
+}
+async function setReminder(on){
+  settings.reminder = !!on; save("settings", settings);
+  var LN = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications;
+  if(!LN){ toast("Reminder works in the APK"); toolsMenu(); return; }
+  try{
+    var p = await LN.checkPermissions();
+    if(p.display !== "granted") await LN.requestPermissions();
+    if(settings.reminder){
+      await LN.schedule({ notifications:[{ id:1001, title:"Smart GK Daily Quiz", body:"Time for today's 5-question daily quiz!", schedule:{ on:{ hour:20, minute:0 }, repeats:true, allowWhileIdle:true } }] });
+      toast("Daily reminder set for 8:00 PM");
+    }else{
+      await LN.cancel({ notifications:[{ id:1001 }] });
+      toast("Daily reminder off");
+    }
+  }catch(e){ toast("Reminder error: " + e.message); }
+  toolsMenu();
+}
+function adminMenu(){
+  clear("Remote packs & reports");
+  add("p", "Reported questions (latest):");
+  api("/api/reports").then(function(d){
+    if(!d.reports || !d.reports.length) add("p","No reports yet.");
+    (d.reports||[]).forEach(function(r){
+      var p=add("p"); p.className="item-card";
+      p.innerHTML='<span class="qtext">'+escQA(r.question)+'</span><br><span class="atext">Ans: '+escQA(r.answer)+'</span><br>Reason: '+escQA(r.reason)+' ('+escQA(r.category)+')';
+    });
+  }).catch(function(){ add("p","Could not load reports."); });
+
+  add("h2","Add question to remote pack");
+  var catInp = add("input"); catInp.placeholder="Category (Science, English, Math, History)"; catInp.value="Science";
+  var fields = ["Question","Correct answer","Wrong 1","Wrong 2","Wrong 3"].map(function(ph){
+    var i=add("input"); i.placeholder=ph; return i;
+  });
+  var msg=add("p");
+  btn("Publish to all users", async function(){
+    var cat=catInp.value.trim();
+    var item=fields.map(function(i){return i.value.trim();});
+    if(!bank[cat]){ msg.textContent="Category must be Science, English, Math or History"; return; }
+    if(item.some(function(x){return !x;}) || new Set(item.slice(1)).size<4){ msg.textContent="Fill all 5 boxes with 4 different answers"; return; }
+    try{
+      await api("/api/admin/questions", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ category:cat, item:item })});
+      fields.forEach(function(i){i.value="";});
+      msg.textContent="Published to remote pack!";
+      pullRemoteQuestions();
+    }catch(e){ msg.textContent="Failed to publish."; }
+  }, "main");
+  btn("Go back", toolsMenu);
+}
+
+function start(name, list, practice=false){
+  G = { practice, name, list, i:0, score:0, right:0, streak:0, half:true, skip:true, missed:[], lives: settings.lives ? 3 : 0 };
+  ask();
+}
+function ask(){
+  var item = G.list[G.i];
+  var q=item[0], answer=item[1], wrong=item.slice(2);
+  clear(q);
+  app.querySelector("h2")?.classList.add("qtitle");
+  var livesTxt = settings.lives ? " • Lives: " + "❤️".repeat(G.lives) + "🤍".repeat(Math.max(0,3-G.lives)) : "";
+  add("p", "Question " + (G.i+1) + " of " + G.list.length + ". " + (G.practice ? (G.right + " correct so far.") : ("Score " + G.score + ". Streak " + G.streak + ".")) + livesTxt);
+
+  var totalSec = Number(settings.timer || 0);
+  var bar = add("progress");
+  if(G.practice || !totalSec){ bar.max=20; bar.value=20; bar.hidden=true; }
+  else { bar.max=totalSec; bar.value=totalSec; }
+
+  var opts = mix([answer].concat(wrong)).map(function(t){ return btn(t, function(b){ pick(t,b); }); });
+  var done = false;
+
+  var half = btn("Lifeline: 50:50", function(b){
+    mix(opts.filter(function(o){ return o.textContent!==answer; })).slice(0,2).forEach(function(o){ o.disabled=true; });
+    G.half=false; b.disabled=true;
+  });
+  var skip = btn("Lifeline: skip", function(){
+    G.skip=false;
+    G.list.splice(G.i,1);
+    if(G.i < G.list.length) ask(); else end();
+  });
+  half.disabled = !G.half; skip.disabled = !G.skip;
+  half.hidden = skip.hidden = G.practice;
+
+  var bm = btn(isBookmarked(q) ? "★ Bookmarked" : "☆ Bookmark", function(b){
+    var cat = catKeyFromName(G.name);
+    toggleBookmark(cat, item);
+    b.textContent = isBookmarked(q) ? "★ Bookmarked" : "☆ Bookmark";
+  });
+  bm.hidden = G.practice;
+
+  var rep = btn("Report problem", function(){ reportQuestion(catKeyFromName(G.name), item); });
+  rep.hidden = G.practice;
+
+  btn("Go back", home);
+
+  var left = totalSec;
+  if(!G.practice && totalSec>0) timer = setInterval(function(){ bar.value = --left; if(left<=0) pick(null); }, 1000);
+
+  function pick(t, b){
+    if(done) return;
+    done = true;
+    clearInterval(timer);
+    record(item, t===answer);
+    feedback(t===answer);
+    [opts, half, skip, bm, rep].forEach(function(arr){
+      if(Array.isArray(arr)) arr.forEach(function(o){ o.disabled=true; });
+      else if(arr && arr.disabled!==undefined) arr.disabled=true;
+    });
+    var correctBtn = opts.find(function(o){ return o.textContent===answer; });
+    if(correctBtn) correctBtn.classList.add("right");
+
+    var cat = catKeyFromName(G.name);
+    catStats[cat] ??= { right:0, total:0 };
+    catStats[cat].total++;
+    save("catStats", catStats);
+
+    if(t===answer){
+      G.right++; G.streak++;
+      G.score += 10 + Math.min(G.streak-1,5)*2;
+      catStats[cat].right++;
+      save("catStats", catStats);
+    } else {
+      G.streak = 0;
+      G.missed.push([q, answer]);
+      if(settings.negative) G.score = Math.max(0, G.score - 5);
+      if(settings.lives && G.lives > 0) G.lives--;
+      if(b) b.classList.add("wrong");
+    }
+
+    add("p", (t===answer ? "Correct." : (t===null ? "Time is up. " : "Wrong. ")) + "Answer: " + answer);
+
+    var outOfLives = settings.lives && G.lives <= 0 && t!==answer;
+    var finalQ = (G.i+1 >= G.list.length) || outOfLives;
+    btn(finalQ ? "Finish" : "Next question", function(){
+      if(finalQ){ end(); }
+      else { ++G.i; ask(); }
+    }, "main").scrollIntoView();
+  }
+}
+function end(){
+  var n = G.list.length;
+  if(G.practice) return G.name==="Mistakes" ? home() : studyMenu();
+
+  stats.games++; stats.right += G.right; stats.total += n;
+  stats.best[G.name] = Math.max(stats.best[G.name] || 0, G.score);
+  save("stats", stats);
+
+  var xpGained = updateStreakAndXP(G);
+
+  clear(G.score + " points");
+  add("p", "You got " + G.right + " of " + n + " correct.");
+  add("p", "+" + xpGained + " XP • Level " + profile.level + " • 🔥 Streak " + profile.streak);
+
+  btn("Share score", async function(){
+    var txt = "I scored " + G.score + " points (" + G.right + "/" + n + ") in Smart GK (" + G.name + ")! 🔥 Streak: " + profile.streak;
+    try{
+      if(navigator.share) await navigator.share({ title:"Smart GK", text:txt });
+      else { await navigator.clipboard.writeText(txt); toast("Score copied to clipboard"); }
+    }catch(e){}
+  });
+
+  if(G.missed.length){
+    add("h2", "Review your misses");
+    G.missed.forEach(function(m){
+      var p = add("p"); p.className="review-qa"; p.innerHTML = qaHTML(m[0], m[1]);
+    });
+  }
+
+  if(G.score > 0){
+    add("h2", "Online leaderboard");
+    var inp = add("input"); inp.placeholder="Your name"; inp.value = profile.name || "";
+    var msg = add("p");
+    btn("Submit score", async function(){
+      var name = inp.value.trim();
+      if(!name){ msg.textContent="Enter a name first."; return; }
+      profile.name = name.slice(0,24); save("profile", profile);
+      try{
+        var res = await api("/api/score", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ name:name, score:G.score, total:n }) });
+        msg.textContent = "Submitted. Top: " + (res.top[0]?.name || "—") + " (" + (res.top[0]?.score ?? "—") + ")";
+      }catch(e){
+        pendingScores.push({ name:name, score:G.score, total:n });
+        save("pendingScores", pendingScores);
+        msg.textContent = "Offline — saved and will sync when online.";
+      }
+    });
+  }
+  btn("Go back", home, "main");
+}
+
+function leaderboardScreen(scope){
+  clear("Leaderboard (" + scope + ")");
+  var bar = add("div"); bar.className="tabbar";
+  var bDaily = btn("Daily", function(){ leaderboardScreen("daily"); });
+  var bAll = btn("All-time", function(){ leaderboardScreen("all"); });
+  bDaily.classList.toggle("active", scope==="daily");
+  bAll.classList.toggle("active", scope==="all");
+  bar.append(bDaily, bAll);
+
+  api("/api/leaderboard?scope=" + scope).then(function(d){
+    if(!d.top || !d.top.length) add("p","No scores yet.");
+    (d.top||[]).forEach(function(s,i){
+      add("p", (i+1) + ". " + s.name + " — " + s.score + "/" + s.total);
+    });
+  }).catch(function(){ add("p","Server unavailable. Try again later."); });
+
+  btn("Go back", home, "main");
+}
+
+function notebooksMenu(){
+  clear("Notebooks");
+  var search = add("input"); search.placeholder="Search all notebooks...";
+  var listWrap = add("div");
+  function renderList(){
+    listWrap.replaceChildren();
+    var q = search.value.trim().toLowerCase();
+    var totalSaved = 0;
+    for(var c in bank){
+      var list = notebooks[c] || [];
+      totalSaved += list.length;
+      var filtered = q ? list.filter(function(it){ return (it[0]+" "+it[1]).toLowerCase().indexOf(q)>=0; }) : list;
+      if(q && !filtered.length) continue;
+      var b = document.createElement("button");
+      b.textContent = "📘 " + c + " notebook (" + filtered.length + (q ? "/"+list.length : "") + " saved)";
+      b.onclick = function(){ openNotebook(c); };
+      listWrap.append(b);
+    }
+    if(!totalSaved && !q) add("p","No notebook entries yet. Open a category book to add questions.");
+  }
+  search.oninput = renderList;
+  renderList();
+  btn("Go back", home, "main");
+}
+
+function openNotebook(c){
+  var list = notebooks[c] || [];
+  clear(c + " notebook");
+  add("p", "Saved questions: " + list.length + ". Tap any question to reveal its answer.");
+
+  btn("Study these questions", function(){ studyNotebook(c, 0); });
+  if(list.length) btn("Quiz from this notebook", function(){ start(c + " Notebook", mix(list)); }, "main");
+  btn("Add question to this book", function(){ notebookEditor(c); }, "main");
+
+  var search = add("input"); search.placeholder="Search in this notebook...";
+  var wrap = add("div");
+
+  function render(){
+    wrap.replaceChildren();
+    var q = search.value.trim().toLowerCase();
+    var items = list.map(function(it,idx){ return {it:it, idx:idx}; }).filter(function(o){
+      return !q || (o.it[0]+" "+o.it[1]).toLowerCase().indexOf(q)>=0;
+    });
+    if(!items.length) add("p", list.length ? "No matches." : "No questions saved in this notebook yet.");
+
+    items.forEach(function(o){
+      var item = o.it, idx = o.idx;
+      var card = document.createElement("div"); card.className="item-card";
+      var qb = document.createElement("button");
+      qb.innerHTML = '<span class="qtext">Q: ' + escQA(item[0]) + '</span>';
+      qb.onclick = function(){
+        if(qb.dataset.shown==="1"){ qb.innerHTML='<span class="qtext">Q: '+escQA(item[0])+'</span>'; qb.dataset.shown="0"; }
+        else { qb.innerHTML=qaHTML(item[0], item[1]); qb.dataset.shown="1"; }
+      };
+      var actions = document.createElement("div"); actions.className="small-actions";
+
+      var editB = document.createElement("button"); editB.textContent="Edit";
+      editB.onclick = function(){ notebookEditor(c, idx); };
+
+      var bmB = document.createElement("button");
+      bmB.textContent = isBookmarked(item[0]) ? "★" : "☆";
+      bmB.onclick = function(){ toggleBookmark(c, item); bmB.textContent = isBookmarked(item[0]) ? "★" : "☆"; };
+
+      var repB = document.createElement("button"); repB.textContent="Report";
+      repB.onclick = function(){ reportQuestion(c, item); };
+
+      var delB = document.createElement("button"); delB.textContent="Delete"; delB.className="danger-btn";
+      delB.onclick = function(){
+        notebooks[c].splice(idx,1);
+        save("notebooks", notebooks);
+        bank[c] = bank[c].filter(function(e){ return e[0]!==item[0]; });
+        openNotebook(c);
+      };
+
+      actions.append(editB, bmB, repB, delB);
+      card.append(qb, actions);
+      wrap.append(card);
+    });
+  }
+  search.oninput = render;
+  render();
+
+  btn("Go back", notebooksMenu);
+  scrollTo(0,0);
+}
+
+function studyNotebook(c, page){
+  var list = notebooks[c] || [];
+  var size = 20, pages = Math.max(1, Math.ceil(list.length / size));
+  clear(c + " notebook study: page " + (page+1) + " of " + pages);
+  add("p", "Think of the answer, then tap the question to check.");
+
+  list.slice(page*size, (page+1)*size).forEach(function(item){
+    var card = document.createElement("div"); card.className="item-card";
+    var b = document.createElement("button");
+    b.innerHTML = '<span class="qtext">Q: ' + escQA(item[0]) + '</span>';
+    b.onclick = function(){
+      if(b.dataset.shown==="1"){ b.innerHTML='<span class="qtext">Q: '+escQA(item[0])+'</span>'; b.dataset.shown="0"; }
+      else { b.innerHTML=qaHTML(item[0], item[1]); b.dataset.shown="1"; }
+    };
+    var acts = document.createElement("div"); acts.className="small-actions";
+    var bmB = document.createElement("button"); bmB.textContent = isBookmarked(item[0]) ? "★ Bookmarked" : "☆ Bookmark";
+    bmB.onclick = function(){ toggleBookmark(c, item); bmB.textContent = isBookmarked(item[0]) ? "★ Bookmarked" : "☆ Bookmark"; };
+    var repB = document.createElement("button"); repB.textContent="Report";
+    repB.onclick = function(){ reportQuestion(c, item); };
+    acts.append(bmB, repB);
+    card.append(b, acts);
+    app.append(card);
+  });
+
+  if(page+1 < pages) btn("Next page", function(){ studyNotebook(c, page+1); }, "main");
+  if(page>0) btn("Previous page", function(){ studyNotebook(c, page-1); });
+  btn("Go back", function(){ openNotebook(c); });
+  scrollTo(0,0);
+}
+
+function notebookEditor(c, editIdx){
+  clear(editIdx!==undefined ? ("Edit in " + c + " notebook") : ("Add to " + c + " notebook"));
+  var existing = (editIdx!==undefined && notebooks[c] && notebooks[c][editIdx]) ? notebooks[c][editIdx] : null;
+  var f = ["Question","Correct answer","Wrong answer 1","Wrong answer 2","Wrong answer 3"].map(function(p, idx){
+    var i = add("input"); i.placeholder = p;
+    if(existing) i.value = existing[idx] || "";
+    return i;
+  });
+  var msg = add("p");
+  btn(editIdx!==undefined ? "Save changes" : "Save to notebook", function(){
+    var v = f.map(function(i){ return i.value.trim(); });
+    if(v.some(function(x){return !x;}) || new Set(v.slice(1)).size < 4){ msg.textContent="Fill every box and use four different answers."; return; }
+    if(editIdx!==undefined){
+      var oldQ = existing[0];
+      notebooks[c][editIdx] = v;
+      save("notebooks", notebooks);
+      bank[c] = bank[c].filter(function(e){ return e[0] !== oldQ && e[0] !== v[0]; });
+      bank[c].push(v);
+      toast("Question updated");
+      openNotebook(c);
+      return;
+    }
+    if((notebooks[c]||[]).some(function(e){ return e[0]===v[0]; }) || bank[c].some(function(e){ return e[0]===v[0]; })){
+      msg.textContent = "That question already exists."; return;
+    }
+    saveNotebookQuestion(c, v);
+    var totalNb = Object.values(notebooks).reduce(function(sum, arr){ return sum + (arr?arr.length:0); }, 0);
+    if(totalNb>=1) unlockBadge("notebook_1","Notebook Starter");
+    if(totalNb>=10) unlockBadge("notebook_10","10 Notebook Entries");
+    f.forEach(function(i){ i.value=""; });
+    msg.textContent = "Saved to " + c + " notebook.";
+  }, "main");
+  btn("Go back", function(){ openNotebook(c); });
+}
+
+function study(c, page, list){
+  var size = 20, pages = Math.max(1, Math.ceil(list.length / size));
+  clear(c + ": page " + (page+1) + " of " + pages);
+  add("p", "Think of the answer, then tap the question to check.");
+
+  list.slice(page*size, (page+1)*size).forEach(function(item){
+    var q = item[0], a = item[1];
+    var card = document.createElement("div"); card.className="item-card";
+    var b = document.createElement("button");
+    b.innerHTML = '<span class="qtext">Q: ' + escQA(q) + '</span>';
+    b.onclick = function(){
+      if(b.dataset.shown==="1"){ b.innerHTML='<span class="qtext">Q: '+escQA(q)+'</span>'; b.dataset.shown="0"; }
+      else { b.innerHTML=qaHTML(q, a); b.dataset.shown="1"; }
+    };
+    var acts = document.createElement("div"); acts.className="small-actions";
+    var bmB = document.createElement("button"); bmB.textContent = isBookmarked(q) ? "★ Bookmarked" : "☆ Bookmark";
+    bmB.onclick = function(){ toggleBookmark(c, item); bmB.textContent = isBookmarked(q) ? "★ Bookmarked" : "☆ Bookmark"; };
+    var repB = document.createElement("button"); repB.textContent="Report";
+    repB.onclick = function(){ reportQuestion(c, item); };
+    acts.append(bmB, repB);
+    card.append(b, acts);
+    app.append(card);
+  });
+
+  if(page+1 < pages) btn("Next page", function(){ study(c, page+1, list); }, "main");
+  if(page>0) btn("Previous page", function(){ study(c, page-1, list); });
+  btn("Go back", function(){ subject(c); });
+  scrollTo(0,0);
+}
+
+function bookmarksMenu(){
+  clear("Bookmarked questions");
+  if(!bookmarks.length) add("p","No bookmarks yet. Tap ☆ Bookmark while studying or in a quiz.");
+  bookmarks.forEach(function(item, idx){
+    var card = document.createElement("div"); card.className="item-card";
+    var b = document.createElement("button");
+    b.innerHTML = '<span class="qtext">Q: ' + escQA(item[1]) + '</span>';
+    b.onclick = function(){
+      if(b.dataset.shown==="1"){ b.innerHTML='<span class="qtext">Q: '+escQA(item[1])+'</span>'; b.dataset.shown="0"; }
+      else { b.innerHTML=qaHTML(item[1], item[2]); b.dataset.shown="1"; }
+    };
+    var del = document.createElement("button"); del.textContent="Remove"; del.className="danger-btn";
+    del.onclick = function(){ bookmarks.splice(idx,1); save("bookmarks", bookmarks); bookmarksMenu(); };
+    card.append(b, del);
+    app.append(card);
+  });
+  if(bookmarks.length){
+    btn("Quiz from bookmarks", function(){
+      var list = bookmarks.map(function(b){ return [b[1], b[2]].concat((b.slice(3)||[]).slice(0,3)); }).filter(function(x){ return x.length===5; });
+      if(list.length) start("Bookmarks", mix(list)); else toast("Need 5-item bookmarked questions to quiz");
+    }, "main");
+  }
+  btn("Go back", home, "main");
+}
+
+function showStats(){
+  clear("My statistics");
+  add("p", "Level " + profile.level + " • XP " + profile.xp + " • 🔥 Streak " + profile.streak);
+  add("p", "Games played: " + stats.games);
+  add("p", "Correct answers: " + stats.right + " of " + stats.total);
+  add("p", "Accuracy: " + (stats.total ? Math.round(100*stats.right/stats.total) : 0) + "%");
+
+  add("h2", "Accuracy by category");
+  var any = false;
+  for(var c in catStats){
+    var cs = catStats[c];
+    if(!cs || !cs.total) continue;
+    any = true;
+    var pct = Math.round(100 * cs.right / cs.total);
+    var row = document.createElement("div"); row.className="chart-row";
+    row.innerHTML = '<div class="chart-label"><span>'+escQA(c)+'</span><span>'+pct+'% ('+cs.right+'/'+cs.total+')</span></div><div class="chart-track"><div class="chart-fill" style="width:'+pct+'%"></div></div>';
+    app.append(row);
+  }
+  if(!any) add("p","Play a few quizzes to see category stats.");
+
+  add("h2", "Achievements");
+  var allBadges = [
+    ["first_quiz","First Quiz"],["streak_3","3-Day Streak"],["streak_7","7-Day Streak"],
+    ["combo_10","10 in a Row"],["right_100","100 Correct"],["daily_perfect","Perfect Daily"],
+    ["notebook_1","Notebook Starter"],["notebook_10","10 Notebook Entries"],["cloud_sync","Cloud Sync"]
+  ];
+  var wrap = document.createElement("div");
+  allBadges.forEach(function(b){
+    var s = document.createElement("span");
+    s.className = "badge" + (stats.achievements[b[0]] ? " on" : "");
+    s.textContent = (stats.achievements[b[0]] ? "🏆 " : "🔒 ") + b[1];
+    wrap.append(s);
+  });
+  app.append(wrap);
+
+  btn("Go back", toolsMenu, "main");
+}
+
+function toolsMenu(){
+  clear("Settings & tools");
+  btn("My profile & name (Lv " + profile.level + ", 🔥 " + profile.streak + ")", editProfile);
+  btn("Cloud backup / restore (Code: " + profile.syncId + ")", cloudSyncMenu);
+  btn("Export / import JSON backup", exportImportMenu);
+  btn("Timer: " + (settings.timer ? settings.timer + "s" : "Off"), function(){
+    settings.timer = settings.timer===20 ? 10 : settings.timer===10 ? 30 : settings.timer===30 ? 0 : 20;
+    save("settings", settings); toolsMenu();
+  });
+  btn("Lives (3 hearts): " + (settings.lives ? "on" : "off"), function(){ settings.lives=!settings.lives; save("settings",settings); toolsMenu(); });
+  btn("Negative marking (-5): " + (settings.negative ? "on" : "off"), function(){ settings.negative=!settings.negative; save("settings",settings); toolsMenu(); });
+  btn("Font size: " + settings.fontSize, function(){
+    settings.fontSize = settings.fontSize==="normal" ? "large" : settings.fontSize==="large" ? "xl" : "normal";
+    save("settings", settings); applyFontSize(); toolsMenu();
+  });
+  btn("Daily reminder (8 PM): " + (settings.reminder ? "on" : "off"), function(){ setReminder(!settings.reminder); });
+  btn("Add a question", editor);
+  btn("Import questions (.txt)", importer);
+  btn("My statistics", showStats);
+  btn("My progress", progress);
+  btn("Remote packs & reports (admin)", adminMenu);
+  btn("Change background", backgrounds);
+  btn("Sound and vibration: " + (sound ? "on" : "off"), function(){ sound=!sound; save("sound",sound); toolsMenu(); });
+  btn("Light or dark mode", function(){
+    var dark = !document.documentElement.classList.contains("dark");
+    save("theme", dark ? "dark" : "");
+    chosen = "Default"; save("bg", chosen);
+    paint();
+    toolsMenu();
+  });
+  btn("Go back", home, "main");
+}
+
+function home(){
+  clear("Pick a quiz");
+  if(online) flushPendingScores();
+  if(lastNotice){ add("p", lastNotice); lastNotice=""; }
+
+  var pc = document.createElement("div"); pc.className="profile-card";
+  var pct = Math.min(100, Math.round(((profile.xp % 100) / 100) * 100));
+  pc.innerHTML = '<div class="profile-top"><span>Lv ' + profile.level + ' • ' + (profile.name ? escQA(profile.name) : "Set name") + '</span><span>🔥 ' + profile.streak + ' • ' + profile.xp + ' XP</span></div>' +
+    '<div class="chart-track" style="margin-top:6px"><div class="chart-fill" style="width:' + pct + '%"></div></div>';
+  pc.onclick = editProfile;
+  app.append(pc);
+
+  var sec = function(t){ add("p", t, "section-title"); };
+
+  sec("Play");
+  btn("Daily quiz", async function(){
+    try{
+      var d = await api("/api/daily");
+      if(d.questions?.length){ start("Daily", d.questions); return; }
+      throw new Error("empty");
+    }catch(e){
+      var s = Number(new Date().toLocaleDateString("en-CA").replaceAll("-",""));
+      var rnd = function(){ return (s = (s*16807)%2147483647)/2147483647; };
+      start("Daily", mix(Object.values(bank).flat(), rnd).slice(0,5));
+    }
+  }, "main");
+
+  btn("Mixed challenge", function(){
+    var lists=[[],[],[]];
+    for(var c in bank) pools(c).forEach(function(l,i){ lists[i].push(...l); });
+    lists[1].push(...mine);
+    chooseLevel("Mixed", lists, home, function(l,k){ start(k, fresh(k,l)); });
+  }, "main");
+
+  btn("Study and practise", studyMenu);
+  btn("Leaderboard", function(){ leaderboardScreen("all"); });
+  if(bookmarks.length) btn("Bookmarked questions (" + bookmarks.length + ")", bookmarksMenu);
+  if(mistakes.length) btn("Retry my mistakes (" + mistakes.length + ")", function(){ start("Mistakes", mix(mistakes).slice(0,10), true); });
+
+  sec("Notebooks");
+  var totalNb = 0;
+  for(var c2 in bank) totalNb += (notebooks[c2]||[]).length;
+  btn("Open notebooks (" + totalNb + " saved)", notebooksMenu);
+
+  sec("Categories");
+  var g = document.createElement("div"); g.className="grid2"; app.append(g);
+  for(var c3 in bank){
+    var b = document.createElement("button");
+    b.textContent = c3 + " (" + bank[c3].length + ")";
+    b.onclick = (function(cat){ return function(){ chooseLevel(cat, pools(cat), home, function(l,k){ start(k, fresh(k,l)); }); }; })(c3);
+    g.append(b);
+  }
+  if(mine.length) btn("My questions (" + mine.length + ")", function(){ start("Mine", mix(mine)); });
+
+  sec("Online & settings");
+  btn(online ? "Online: update questions" : "Offline: try update questions", async function(b){
+    b.disabled=true; b.textContent="Checking server...";
+    var n = await pullRemoteQuestions();
+    lastNotice = n>0 ? ("Added " + n + " new questions.") : n===0 ? "You are already up to date." : "Server unavailable. Using offline questions.";
+    home();
+  });
+  btn("Settings & tools", toolsMenu);
+
+  var back = btn("Go back", function(){ document.getElementById("start").hidden = false; });
+  back.classList.add("foot");
+}
+
+
+home();
+document.getElementById('go').onclick=()=>{document.getElementById('start').hidden=true};
