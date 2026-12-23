@@ -2226,3 +2226,81 @@ home();
     startEl.appendChild(sb);
   }
 })();
+
+
+/* START_ANIM_V1 */
+(function(){
+  if (document.getElementById("start-anim-style")) return;
+
+  var st = document.createElement("style");
+  st.id = "start-anim-style";
+  st.textContent = `
+    @keyframes sgkFadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes sgkLogoPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(242,193,78,.45); }
+      50%      { transform: scale(1.06); box-shadow: 0 0 28px 6px rgba(242,193,78,.55); }
+    }
+    @keyframes sgkTitleFloat {
+      0%, 100% { transform: translate(-50%, -50%) translateY(0) rotate(-6deg); opacity: .09; }
+      50%      { transform: translate(-50%, -50%) translateY(-12px) rotate(-6deg); opacity: .16; }
+    }
+    @keyframes sgkGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(242,193,78,.55); }
+      50%      { box-shadow: 0 0 22px 6px rgba(242,193,78,.75); }
+    }
+    @keyframes sgkBgShift {
+      0%   { filter: brightness(1); }
+      50%  { filter: brightness(1.08); }
+      100% { filter: brightness(1); }
+    }
+
+    #start {
+      position: fixed;
+      isolation: isolate;
+      animation: sgkBgShift 6s ease-in-out infinite;
+    }
+    /* Big "Smart GK" watermark behind everything */
+    #start::before {
+      content: "Smart GK";
+      position: absolute;
+      left: 50%;
+      top: 46%;
+      transform: translate(-50%, -50%) rotate(-6deg);
+      font-family: Georgia, serif;
+      font-weight: 700;
+      font-size: clamp(56px, 18vw, 118px);
+      letter-spacing: 2px;
+      color: #f2c14e;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 0;
+      animation: sgkTitleFloat 5.5s ease-in-out infinite;
+      text-shadow: 0 0 30px rgba(0,0,0,.35);
+    }
+    #start > * {
+      position: relative;
+      z-index: 2;
+    }
+    #start .logo {
+      animation: sgkLogoPulse 2.6s ease-in-out infinite, sgkFadeUp .7s ease both;
+    }
+    #start h1 {
+      animation: sgkFadeUp .8s .12s ease both;
+    }
+    #start p {
+      animation: sgkFadeUp .8s .22s ease both;
+    }
+    #start button {
+      animation: sgkFadeUp .8s .34s ease both, sgkGlow 2.4s 1.2s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #start, #start::before, #start .logo, #start h1, #start p, #start button {
+        animation: none !important;
+      }
+    }
+  `;
+  document.head.appendChild(st);
+})();
