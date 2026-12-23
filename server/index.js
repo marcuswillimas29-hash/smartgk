@@ -597,12 +597,12 @@ app.post("/api/ai/chat", async (req, res) => {
   try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 20000);
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(key);
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + encodeURIComponent(key);
     const r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        systemInstruction: { parts: [{ text: CREATOR_SYSTEM_PROMPT }] },
+        system_instruction: { parts: [{ text: CREATOR_SYSTEM_PROMPT }] },
         contents,
         generationConfig: { maxOutputTokens: 500, temperature: 0.7 }
       }),
