@@ -55,6 +55,22 @@ app.get("/app", (req, res) => {
 
 app.get("/", (req, res) => res.redirect("/app"));
 
+
+app.get("/manifest.webmanifest", (req, res) => {
+  res.type("application/manifest+json");
+  res.set("Cache-Control", "no-cache");
+  res.sendFile(path.join(__dirname, "../www/manifest.webmanifest"));
+});
+app.get("/sw.js", (req, res) => {
+  res.type("application/javascript");
+  res.set("Cache-Control", "no-cache");
+  res.sendFile(path.join(__dirname, "../www/sw.js"));
+});
+app.get("/icon-192.png", (req, res) => res.sendFile(path.join(__dirname, "../www/icon-192.png")));
+app.get("/icon-512.png", (req, res) => res.sendFile(path.join(__dirname, "../www/icon-512.png")));
+app.get("/apple-touch-icon.png", (req, res) => res.sendFile(path.join(__dirname, "../www/icon-192.png")));
+app.get("/favicon.ico", (req, res) => res.redirect("/icon-192.png"));
+
 app.get("/health", (req, res) => {
   res.json({
     ok: true,
@@ -99,17 +115,23 @@ async function getList(key) {
 }
 
 app.post("/api/score", async (req, res) => {
-  const { name, score, total } = req.body || {};
+  const { name, score, total, avatar, level, streak, uid } = req.body || {};
   if (!name || typeof score !== "number" || typeof total !== "number") {
     return res.status(400).json({ error: "name, score, total required" });
   }
 
   try {
+    let av = String(avatar || "🎓");
+    if (av.indexOf("data:image") === 0) av = av.slice(0, 40000); else av = av.slice(0, 16);
     const entry = {
       name: String(name).slice(0, 24),
       score,
       total,
       at: Date.now(),
+      avatar: av,
+      level: Number(level) || 1,
+      streak: Number(streak) || 0,
+      uid: String(uid || "").slice(0, 48),
     };
 
     const all = await getList(LB_ALL);
@@ -251,7 +273,7 @@ app.post("/api/live/ping", async (req, res) => {
     const entry = {
       uid: key,
       name: String(name || (existing && existing.name) || "Guest").slice(0, 24),
-      avatar: String(avatar || (existing && existing.avatar) || "🎓").slice(0, 16),
+      avatar: (function(){ let a = String(avatar || (existing && existing.avatar) || "🎓"); if (a.indexOf("data:image") === 0) return a.slice(0, 40000); return a.slice(0, 16); })(),
       score: typeof score === "number" ? score : 0,
       streak: typeof streak === "number" ? streak : 0,
       right: typeof right === "number" ? right : 0,

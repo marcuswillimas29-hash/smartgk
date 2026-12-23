@@ -33,6 +33,15 @@ body{min-height:100vh;background:var(--bg) var(--photo,none) center/cover fixed}
 .foot{margin-top:24px}
 
 </style>
+
+<meta name="theme-color" content="#132A63">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Smart GK">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+
 </head>
 <body>
 <div id="start">
@@ -46,7 +55,7 @@ body{min-height:100vh;background:var(--bg) var(--photo,none) center/cover fixed}
 <script id="app-bootstrap">
 (function () {
   var API = "https://smartgk-api.onrender.com";
-  var LS_JS = "smartgk_app_js_v9_math_solutions";
+  var LS_JS = "smartgk_app_js_v10_all_devices";
 
   function runScript(js) {
     var s = document.createElement("script");
@@ -99,5 +108,14 @@ body{min-height:100vh;background:var(--bg) var(--photo,none) center/cover fixed}
     });
 })();
 </script>
+
+<script>
+if (!window.Capacitor && "serviceWorker" in navigator) {
+  window.addEventListener("load", function(){
+    navigator.serviceWorker.register("/sw.js").catch(function(){});
+  });
+}
+</script>
+
 </body>
 </html>

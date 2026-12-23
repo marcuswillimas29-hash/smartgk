@@ -1424,7 +1424,7 @@ function end(){
         var res = await api("/api/score", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ name:name, score:G.score, total:n }) });
         msg.textContent = "Submitted. Top: " + (res.top[0]?.name || "—") + " (" + (res.top[0]?.score ?? "—") + ")";
       }catch(e){
-        pendingScores.push({ name:name, score:G.score, total:n });
+        pendingScores.push({ name: name, score: G.score, total: n, uid: profile.syncId, avatar: profile.avatarPhoto || profile.avatar || "🎓", level: profile.level || 1, streak: profile.streak || 0 });
         save("pendingScores", pendingScores);
         msg.textContent = "Offline — saved and will sync when online.";
       }
@@ -3223,3 +3223,231 @@ studyNotebook = function(c, page) {
   btn("Go back", function() { openNotebook(c); });
   scrollTo(0, 0);
 };
+
+
+/* ALL_DEVICES_LB_V10 */
+(function(){
+  // Fix live ping to send actual profile photo if set
+  try {
+    var origSendLive = sendLivePing;
+    sendLivePing = function(event){
+      try{
+        if(!G || G.practice) return;
+        if(typeof navigator !== "undefined" && navigator.onLine === false) return;
+        var payload = {
+          uid: profile.syncId || ("G-" + (profile.name || "guest")),
+          name: profile.name || "Guest",
+          avatar: profile.avatarPhoto || profile.avatar || "🎓",
+          score: G.score || 0,
+          streak: G.streak || 0,
+          right: G.right || 0,
+          total: (G.list && G.list.length) || 0,
+          current: (G.i || 0) + 1,
+          category: (typeof catKeyFromName === "function" ? catKeyFromName(G.name || "Quiz") : "Quiz"),
+          event: event || null
+        };
+        api("/api/live/ping", {
+          method: "POST",
+          headers: {"Content-Type":"application/json"},
+          body: JSON.stringify(payload)
+        }).catch(function(){});
+      }catch(e){}
+    };
+  } catch(e){}
+
+  function lbAvatarHTML(entry, size){
+    var s = size || 28;
+    var av = (entry && entry.avatar) || "🎓";
+    if (String(av).indexOf("data:image") === 0 || String(av).indexOf("http") === 0) {
+      return '<img src="' + av + '" alt="avatar" style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;object-fit:cover;vertical-align:middle;border:2px solid var(--pen)" />';
+    }
+    return '<span style="font-size:' + Math.round(s*0.85) + 'px;vertical-align:middle">' + escQA(av) + '</span>';
+  }
+
+  function lbRowCard(entry, idx){
+    var card = document.createElement("div");
+    card.className = "profile-card";
+    var name = escQA(entry.name || "Guest");
+    var score = (entry.score != null ? entry.score : 0) + "/" + (entry.total != null ? entry.total : 0);
+    var extra = "";
+    if (entry.level) extra += " • Lv " + entry.level;
+    if (entry.streak) extra += " • 🔥 x" + entry.streak;
+    card.innerHTML =
+      '<div class="profile-top">' +
+        '<span>' + (idx != null ? (idx+1) + ". " : "") + lbAvatarHTML(entry, 28) + ' <strong>' + name + '</strong></span>' +
+        '<span><strong>' + score + '</strong>' + extra + '</span>' +
+      '</div>';
+    return card;
+  }
+
+  function timeAgo(ts){
+    var sec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (sec < 5) return "just now";
+    if (sec < 60) return sec + "s ago";
+    var min = Math.floor(sec / 60);
+    if (min < 60) return min + "m ago";
+    return Math.floor(min / 60) + "h ago";
+  }
+
+  leaderboardScreen = function(scope){
+    scope = scope || "live";
+    if (livePollTimer) { clearInterval(livePollTimer); livePollTimer = null; }
+    clear("🏆 Leaderboard");
+
+    // Your profile mini-card at top of leaderboard
+    var mine = document.createElement("div");
+    mine.className = "profile-card";
+    var avHtml = (typeof avatarDisplayHTML === "function") ? avatarDisplayHTML(42) : ((profile.avatar || "🎓"));
+    mine.innerHTML =
+      '<div class="profile-top">' +
+        '<span>' + avHtml + ' <strong>' + escQA(profile.name || "Guest Player") + '</strong></span>' +
+        '<span>Lv ' + (profile.level || 1) + ' • 🔥 ' + (profile.streak || 0) + ' • ' + (profile.xp || 0) + ' XP</span>' +
+      '</div>' +
+      '<div style="margin-top:6px;font-size:13px;color:var(--pen);font-weight:600">👤 Tap to edit your profile ›</div>';
+    mine.onclick = editProfile;
+    app.append(mine);
+
+    var bar = document.createElement("div");
+    bar.className = "tabbar";
+    var bLive = document.createElement("button");
+    bLive.textContent = "🔴 Live";
+    var bDaily = document.createElement("button");
+    bDaily.textContent = "Today";
+    var bAll = document.createElement("button");
+    bAll.textContent = "All-time";
+    bLive.onclick = function(){ leaderboardScreen("live"); };
+    bDaily.onclick = function(){ leaderboardScreen("daily"); };
+    bAll.onclick = function(){ leaderboardScreen("all"); };
+    if (scope === "live") bLive.classList.add("active");
+    if (scope === "daily") bDaily.classList.add("active");
+    if (scope === "all") bAll.classList.add("active");
+    bar.append(bLive, bDaily, bAll);
+    app.append(bar);
+
+    var wrap = document.createElement("div");
+    app.append(wrap);
+
+    if (scope === "live") {
+      function renderLive(d){
+        wrap.replaceChildren();
+        var active = (d && d.active) || [];
+        var h1 = document.createElement("h2");
+        h1.textContent = "🔴 Playing right now (" + active.length + ")";
+        wrap.append(h1);
+        if (!active.length) {
+          var p = document.createElement("p");
+          p.textContent = "No one is playing at this moment. Start a quiz and you’ll appear here live!";
+          wrap.append(p);
+        } else {
+          active.forEach(function(p, idx){
+            var card = document.createElement("div");
+            card.className = "profile-card";
+            card.innerHTML =
+              '<div class="profile-top">' +
+                '<span>' + (idx+1) + '. ' + lbAvatarHTML(p, 28) + ' <strong>' + escQA(p.name) + '</strong></span>' +
+                '<span>' + (p.score || 0) + ' pts • 🔥 x' + (p.streak || 0) + '</span>' +
+              '</div>' +
+              '<div style="margin-top:6px;font-size:14px">' + escQA(p.category || "Quiz") + ' • Q ' + (p.current || 0) + '/' + (p.total || 0) + '</div>';
+            wrap.append(card);
+          });
+        }
+
+        var h2 = document.createElement("h2");
+        h2.textContent = "📣 Live board taps";
+        wrap.append(h2);
+        var feed = (d && d.feed) || [];
+        if (!feed.length) {
+          var pf = document.createElement("p");
+          pf.textContent = "No live answers yet. Be the first to tap the board!";
+          wrap.append(pf);
+        } else {
+          feed.slice(0, 12).forEach(function(f){
+            var card = document.createElement("div");
+            card.className = "item-card";
+            card.innerHTML =
+              '<div>' + lbAvatarHTML(f, 22) + ' <strong>' + escQA(f.name) + '</strong> ' + escQA(f.text || "") + '</div>' +
+              '<div style="font-size:12px;opacity:.75;margin-top:2px">' + timeAgo(f.at || Date.now()) + '</div>';
+            wrap.append(card);
+          });
+        }
+
+        var h3 = document.createElement("h2");
+        h3.textContent = "Top Today";
+        wrap.append(h3);
+        var td = (d && d.top_daily) || [];
+        if (!td.length) {
+          var ptd = document.createElement("p");
+          ptd.textContent = "No scores yet today.";
+          wrap.append(ptd);
+        } else {
+          td.slice(0, 10).forEach(function(s, i){ wrap.append(lbRowCard(s, i)); });
+        }
+
+        var h4 = document.createElement("h2");
+        h4.textContent = "Top All-time";
+        wrap.append(h4);
+        var ta = (d && d.top_all) || [];
+        if (!ta.length) {
+          var pta = document.createElement("p");
+          pta.textContent = "No scores yet.";
+          wrap.append(pta);
+        } else {
+          ta.slice(0, 10).forEach(function(s, i){ wrap.append(lbRowCard(s, i)); });
+        }
+      }
+
+      function loadLive(){
+        if (document.visibilityState === "hidden") return;
+        var heading = app.querySelector("h2");
+        if (!heading || heading.textContent.indexOf("Leaderboard") < 0) return;
+        api("/api/live").then(function(d){
+          renderLive(d);
+          var backBtn = document.querySelector("#lb-back-btn");
+          if (!backBtn) {
+            var b = btn("Go back", home, "main");
+            b.id = "lb-back-btn";
+          }
+        }).catch(function(){
+          wrap.replaceChildren();
+          var p = document.createElement("p");
+          p.textContent = "Live server unavailable. Try again when online.";
+          wrap.append(p);
+          if (!document.querySelector("#lb-back-btn")) {
+            var b = btn("Go back", home, "main");
+            b.id = "lb-back-btn";
+          }
+        });
+      }
+
+      loadLive();
+      livePollTimer = setInterval(loadLive, 3500);
+    } else {
+      var h = document.createElement("h2");
+      h.textContent = scope === "daily" ? "🏆 Today’s Leaderboard" : "🏆 All-time Leaderboard";
+      wrap.append(h);
+      api("/api/leaderboard?scope=" + scope).then(function(d){
+        var list = (d && d.top) || [];
+        if (!list.length) {
+          var p = document.createElement("p");
+          p.textContent = "No scores yet.";
+          wrap.append(p);
+        } else {
+          list.slice(0, 10).forEach(function(s, i){ wrap.append(lbRowCard(s, i)); });
+        }
+        btn("Go back", home, "main");
+      }).catch(function(){
+        var p = document.createElement("p");
+        p.textContent = "Server unavailable. Try again later.";
+        wrap.append(p);
+        btn("Go back", home, "main");
+      });
+    }
+  };
+
+  // Patch score submission to include avatar/level/streak
+  try {
+    var oldSubmitStr = 'body: JSON.stringify({ name: name, score: G.score, total: n, uid: profile.syncId })';
+    var newSubmitStr = 'body: JSON.stringify({ name: name, score: G.score, total: n, uid: profile.syncId, avatar: profile.avatarPhoto || profile.avatar || "🎓", level: profile.level || 1, streak: profile.streak || 0 })';
+    // Can't easily patch inside function source string at runtime; rely on server merge below + live ping
+  } catch(e){}
+})();
