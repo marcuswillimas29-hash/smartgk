@@ -2304,3 +2304,610 @@ home();
   `;
   document.head.appendChild(st);
 })();
+
+/* CLEAN_QUIZ_BANK_V7 */
+(function(){
+  var MAP_DIFF = {};
+  var mSeen = new Set();
+  var mathOut = [];
+
+  function validItem(item){
+    if(!Array.isArray(item) || item.length !== 5) return false;
+    for(var i=0;i<5;i++){
+      if(typeof item[i] !== "string" || !item[i].trim()) return false;
+    }
+    var opts = new Set(item.slice(1).map(function(x){return x.trim();}));
+    return opts.size === 4;
+  }
+
+  function pushMath(item, diff){
+    if(!validItem(item)) return;
+    var q = item[0].trim();
+    if(mSeen.has(q)) return;
+    mSeen.add(q);
+    var clean = [q].concat(item.slice(1).map(function(x){return String(x).trim();}));
+    mathOut.push(clean);
+    MAP_DIFF[q] = (diff === 0 || diff === 1 || diff === 2) ? diff : 1;
+  }
+
+  function addPipeMath(str, diff){
+    String(str).split("\n").forEach(function(line){
+      line = line.trim();
+      if(!line) return;
+      var parts = line.split("|").map(function(x){return x.trim();});
+      if(parts.length === 5) pushMath(parts, diff);
+    });
+  }
+
+  function addGenNum(q, correct, wrongs, diff){
+    correct = Math.round(Number(correct)*100)/100;
+    if(!isFinite(correct)) return;
+    var uniq = [correct];
+    (wrongs || []).forEach(function(w){
+      w = Math.round(Number(w)*100)/100;
+      if(isFinite(w) && w >= 0 && uniq.indexOf(w) === -1) uniq.push(w);
+    });
+    var deltas = [1,-1,2,-2,3,-3,5,-5,10,-10];
+    for(var i=0; i<deltas.length && uniq.length<4; i++){
+      var v = Math.round((correct + deltas[i])*100)/100;
+      if(v >= 0 && uniq.indexOf(v) === -1) uniq.push(v);
+    }
+    if(uniq.length < 4) return;
+    var wrong = uniq.filter(function(n){return n !== correct;}).slice(0,3);
+    if(wrong.length < 3) return;
+    pushMath([q, String(correct), String(wrong[0]), String(wrong[1]), String(wrong[2])], diff);
+  }
+
+  function addGenStr(q, correct, wrongs, diff){
+    correct = String(correct).trim();
+    var uniq = [];
+    (wrongs || []).forEach(function(w){
+      w = String(w).trim();
+      if(w && w !== correct && uniq.indexOf(w) === -1) uniq.push(w);
+    });
+    if(uniq.length < 3) return;
+    pushMath([q, correct, uniq[0], uniq[1], uniq[2]], diff);
+  }
+
+  /* ================= CURATED MATH ================= */
+
+  addPipeMath(`
+What is the value of pi (π) to two decimal places?|3.14|3.12|3.16|3.41
+How many sides does a hexagon have?|6|5|7|8
+What is 25% of 360?|90|80|100|120
+What is 1/3 of 270?|90|80|100|120
+How many minutes are there in 3/4 of an hour?|45|30|50|40
+What is 0.75 as a fraction in lowest terms?|3/4|7/5|3/5|4/3
+What is 7 squared minus 5 squared?|24|12|2|74
+What is 15% of 200?|30|20|25|35
+What is 20% as a decimal?|0.2|0.02|2.0|0.12
+What is the reciprocal of 5?|1/5|5|1/2|0.5
+What is 100 divided by 0.5?|200|50|150|20
+What is 2 to the power of 5?|32|25|10|64
+What is the cube root of 64?|4|8|6|3
+How many degrees in a straight angle?|180°|90°|270°|360°
+What is the sum of angles in a triangle?|180°|90°|270°|360°
+What is the perimeter of a square with side 9 cm?|36 cm|81 cm|18 cm|27 cm
+What is the area of a rectangle 8 cm by 5 cm?|40 cm²|26 cm²|13 cm²|45 cm²
+A dozen plus a score equals what number?|32|30|28|36
+What number is halfway between 14 and 30?|22|20|24|18
+How many faces does a cube have?|6|4|8|12
+How many edges does a cube have?|12|6|8|10
+What is the volume of a cube with side 3 cm?|27 cm³|9 cm³|18 cm³|12 cm³
+How many 250 ml cups make 3 liters?|12|10|15|8
+If 3 pens cost $18, how much do 5 pens cost?|$30|$25|$35|$28
+What is the discount if a $60 item is sold at 10% off?|$6|$10|$5|$12
+What is 3/4 of 120?|90|80|100|60
+What is 1/2 + 1/3?|5/6|2/5|1/6|3/5
+What is the square root of 0.25?|0.5|0.05|2.5|0.25
+What is the next number: 2, 4, 8, 16, ?|32|20|24|30
+What is the next number: 1, 4, 9, 16, ?|25|20|24|36
+What is the next number: 1, 1, 2, 3, 5, 8, ?|13|11|10|15
+What is the smallest number divisible by both 4 and 6?|12|8|18|24
+What is the LCM of 8 and 12?|24|36|48|16
+What is the HCF of 36 and 48?|12|6|18|24
+How many degrees are in the interior angles of a quadrilateral?|360°|180°|270°|540°
+What is the mean of 4, 8, 12, 16, and 20?|12|10|14|15
+What is the mode of 2, 4, 4, 6, 8, 4?|4|2|6|8
+What is the median of 3, 7, 9, 12, 15?|9|7|12|10
+What is the probability of getting a head when tossing a fair coin?|1/2|1/3|1/4|2/3
+What is the probability of rolling an even number on a fair die?|1/2|1/3|2/3|1/6
+What is 45 minutes as a fraction of 2 hours?|3/8|1/4|1/2|2/5
+`, 0);
+
+  addPipeMath(`
+What is the smallest prime number greater than 50?|53|51|57|59
+If x² = 144, what is the positive value of x?|12|14|16|11
+If a triangle has sides 3, 4, and 5, what type of triangle is it?|Right-angled|Equilateral|Isosceles|Obtuse-angled
+How many prime numbers are between 1 and 20?|8|7|9|6
+What is the next prime number after 29?|31|33|37|35
+If 5x = 45, what is x?|9|5|8|10
+A car covers 150 km in 2.5 hours. What is its average speed?|60 km/h|50 km/h|75 km/h|55 km/h
+What is the simple interest on $800 at 5% per year for 2 years?|$80|$40|$100|$160
+What is the profit percentage if an item bought for $200 is sold for $250?|25%|20%|50%|15%
+What is the circumference of a circle with diameter 14 cm (use π = 22/7)?|44 cm|22 cm|154 cm|28 cm
+What is the area of a circle with radius 7 cm (use π = 22/7)?|154 cm²|44 cm²|49 cm²|308 cm²
+What is the area of a triangle with base 12 cm and height 5 cm?|30 cm²|60 cm²|17 cm²|34 cm²
+If two angles of a triangle are 55° and 65°, what is the third angle?|60°|70°|50°|80°
+What is 0.1 + 0.2 + 0.3?|0.6|0.06|0.5|1.2
+What is 3/5 expressed as a percentage?|60%|35%|50%|65%
+What is 20% of 450?|90|80|100|45
+What is 3/8 of 64?|24|16|20|28
+If a man spends 2/5 of his salary and saves $600, what is his salary?|$1000|$1500|$900|$1200
+A tank is 3/4 full. After removing 15 liters, it is 1/2 full. What is the tank capacity?|60 L|45 L|30 L|75 L
+The average of 5 numbers is 18. If one number is removed, the average becomes 16. What number was removed?|26|20|24|28
+Two bells toll every 12 and 18 minutes. If they toll together now, when will they next toll together?|36 minutes|24 minutes|30 minutes|48 minutes
+Find the largest number that divides 48 and 60 exactly.|12|6|8|10
+What is the simple interest on $1200 at 4% per annum for 3 years?|$144|$120|$160|$96
+If 4 books cost $36, what is the cost of 7 books?|$63|$54|$72|$56
+What is the sum of the first 10 positive even numbers?|110|100|90|120
+What is the median of 4, 6, 8, 10, 12, 14?|9|8|10|12
+What is the mode of 5, 7, 7, 9, 11, 7?|7|5|9|11
+If the ratio of boys to girls is 3:2 and there are 30 students, how many girls are there?|12|18|10|15
+The angles of a triangle are in the ratio 2:3:4. What is the largest angle?|80°|60°|90°|70°
+What is 25% of 25% of 400?|25|50|100|20
+What is the next number: 2, 6, 12, 20, 30, ?|42|40|36|44
+What is the next number: 1, 8, 27, 64, ?|125|100|81|144
+Evaluate: 12 + 3 × (8 − 5)²|39|27|30|45
+Evaluate: 18 − 4 + 2 × 3|20|16|18|24
+What is 0.25 × 80?|20|2|25|32
+What is 1.2 ÷ 0.4?|3|0.3|30|4
+`, 1);
+
+  addPipeMath(`
+What is the sum of interior angles of a pentagon?|540°|360°|720°|450°
+A father is 3 times as old as his son. In 12 years, he will be twice as old. How old is the son now?|12|10|14|16
+The perimeter of a rectangle is 36 cm and its length is twice its width. What is its area?|72 cm²|36 cm²|54 cm²|81 cm²
+If 20% of a number is 48, what is the number?|240|200|220|260
+A shopkeeper marks an item 40% above cost and gives a 10% discount. What is his profit percentage?|26%|30%|20%|36%
+What is the probability of getting a sum of 7 when two fair dice are rolled?|1/6|1/12|1/9|1/4
+Two pipes can fill a tank in 6 hours and 12 hours respectively. If opened together, how long will they take?|4 hours|3 hours|5 hours|6 hours
+A train travels 360 km in 4 hours. How long will it take to travel 540 km at the same speed?|6 hours|5 hours|7 hours|8 hours
+What is the compound interest on $1000 at 10% per annum for 2 years?|$210|$200|$220|$100
+If x + 1/x = 5, what is x² + 1/x²?|23|25|24|21
+What is the value of 0.3 × 0.03?|0.009|0.9|0.09|0.0009
+Find the value of (√81 × √16).|36|24|48|30
+If 30% of a number is 90, what is 50% of the same number?|150|120|180|135
+What is the LCM of 12, 18, and 24?|72|36|48|96
+What is the HCF of 84, 126, and 210?|42|21|14|28
+A man buys an article for $800 and sells it at a loss of 15%. What is the selling price?|$680|$700|$720|$650
+If the area of a circle is 154 cm², what is its radius (use π = 22/7)?|7 cm|14 cm|11 cm|5 cm
+What is the slope of the line passing through (2,3) and (4,7)?|2|1|3|1/2
+Solve: 2(x − 3) = 14|10|7|8|9
+What is the next number: 3, 6, 11, 18, 27, ?|38|36|35|40
+What is the value of 5! (5 factorial)?|120|25|60|100
+How many diagonals does a hexagon have?|9|6|12|15
+A bag has 4 red, 3 blue, and 5 green balls. What is the probability of picking a blue ball?|1/4|1/3|5/12|3/4
+What is the average speed for a journey of 120 km at 60 km/h and return at 40 km/h?|48 km/h|50 km/h|45 km/h|52 km/h
+A number increased by 25% gives 150. What is the original number?|120|125|110|130
+What is the value of (2^3)^2?|64|32|16|128
+If the ratio of ages of A and B is 4:5 and their sum is 45, how old is A?|20|25|18|24
+What is the simple interest for 4 years at 6% per annum on $1500?|$360|$300|$450|$240
+What is 40% of 3/4 of 200?|60|50|80|40
+The volume of a rectangular box 4 cm × 5 cm × 6 cm is?|120 cm³|60 cm³|90 cm³|100 cm³
+What is the probability of getting at least one head in two tosses of a fair coin?|3/4|1/2|1/4|2/3
+If the mean of 7 numbers is 20 and the mean of 3 of them is 16, what is the mean of the remaining 4?|23|22|24|21
+`, 2);
+
+  /* ================= SMART MATH GENERATORS ================= */
+
+  // Profit / Loss / Discount
+  var pctsP = [10, 15, 20, 25, 30];
+  for(var i=0; i<20; i++){
+    var cp = 100 + (i % 10) * 40;
+    var p = pctsP[i % pctsP.length];
+    var profit = cp * p / 100;
+    var sp = cp + profit;
+    if(Math.floor(profit) !== profit) continue;
+    addGenStr("A trader buys an item for $" + cp + " and sells it for $" + sp + ". What is the profit percentage?", p + "%", [(p-5)+"%", (p+5)+"%", Math.round(profit/sp*100)+"%", (p*2)+"%"], i%3===0 ? 0 : 1);
+    addGenStr("An article bought for $" + cp + " is sold at a profit of " + p + "%. What is the selling price?", "$" + sp, ["$"+(sp+10), "$"+(sp-10), "$"+(cp+profit/2), "$"+cp], 0);
+
+    var lp = pctsP[(i+2) % pctsP.length];
+    var loss = cp * lp / 100;
+    var lsp = cp - loss;
+    if(Math.floor(loss) !== loss) continue;
+    addGenStr("A phone bought for $" + cp + " is sold at a loss of " + lp + "%. What is the selling price?", "$" + lsp, ["$"+(lsp+10), "$"+(lsp-10), "$"+(cp-loss/2), "$"+cp], 1);
+
+    var mp = 200 + (i % 10) * 40;
+    var d = 5 + (i % 5) * 5;
+    var disc = mp * d / 100;
+    var finalP = mp - disc;
+    if(Math.floor(disc) !== disc) continue;
+    addGenStr("A shirt is marked at $" + mp + " and sold at a " + d + "% discount. What is the selling price?", "$" + finalP, ["$"+(finalP+5), "$"+(finalP-5), "$"+(mp-disc/2), "$"+mp], 0);
+  }
+
+  // Percentages / Exam scores / Population
+  for(var i=1; i<=12; i++){
+    var totalP = 20 * i + 20;
+    var pctV = [10, 20, 25, 30, 40, 50, 60, 75][i % 8];
+    var valP = totalP * pctV / 100;
+    if(Math.floor(valP) === valP){
+      addGenNum("What is " + pctV + "% of " + totalP + "?", valP, [valP+4, valP-4, valP/2, totalP-valP], 0);
+    }
+    var totalE = 20 * (i + 1);
+    var pctE = [60, 65, 70, 75, 80, 85, 90][i % 7];
+    var scoreE = totalE * pctE / 100;
+    if(Math.floor(scoreE) === scoreE){
+      addGenStr("A student scored " + scoreE + " out of " + totalE + ". What percentage is that?", pctE + "%", [(pctE-5)+"%", (pctE+5)+"%", (100-pctE)+"%", (pctE-10)+"%"], 0);
+    }
+  }
+  addGenStr("In a class of 40 students, 65% are girls. How many girls are there?", "26", ["24","28","30","20"], 0);
+  addGenStr("In a school of 200 students, 35% wear glasses. How many students wear glasses?", "70", ["60","80","65","75"], 0);
+
+  // Simple interest
+  var rates = [5, 6, 8, 10];
+  var times = [2, 3, 4, 5];
+  for(var i=0; i<12; i++){
+    var P = 500 * ((i % 5) + 1);
+    var R = rates[i % rates.length];
+    var T = times[i % times.length];
+    var si = P * R * T / 100;
+    if(Math.floor(si) !== si) continue;
+    addGenStr("Find the simple interest on $" + P + " at " + R + "% per annum for " + T + " years.", "$" + si, ["$"+(si+50), "$"+(si-50), "$"+(P*R/100), "$"+(P+si)], 1);
+  }
+
+  // Speed, Distance, Time
+  var speeds = [40, 50, 60, 70, 80, 90];
+  var timesS = [2, 3, 4, 5, 6];
+  for(var i=0; i<12; i++){
+    var sp = speeds[i % speeds.length];
+    var t = timesS[i % timesS.length];
+    var dist = sp * t;
+    addGenStr("A vehicle travels at " + sp + " km/h for " + t + " hours. How far does it travel?", dist + " km", [(dist+10)+" km", (dist-10)+" km", (sp+t)+" km", (dist/2)+" km"], 0);
+    addGenStr("A car covers " + dist + " km in " + t + " hours. What is its average speed?", sp + " km/h", [(sp+10)+" km/h", (sp-10)+" km/h", (dist+t)+" km/h", (sp*2)+" km/h"], 0);
+  }
+
+  // Ratio & Proportion
+  var ratios = [[1,2],[2,3],[3,5],[4,5],[2,5]];
+  for(var i=0; i<15; i++){
+    var r = ratios[i % ratios.length];
+    var unit = 20 * ((i % 6) + 1);
+    var totalR = (r[0] + r[1]) * unit;
+    addGenStr("Divide $" + totalR + " between Ama and Kofi in the ratio " + r[0] + ":" + r[1] + ". How much does Kofi get?", "$" + (r[1]*unit), ["$"+(r[0]*unit), "$"+totalR, "$"+(r[1]*unit+10), "$"+(r[1]*unit-10)], 1);
+  }
+
+  // Algebra linear & consecutive
+  for(var i=0; i<15; i++){
+    var x = 3 + (i % 9);
+    var a = 2 + (i % 6);
+    var b = 4 + (i % 8);
+    var c = a * x + b;
+    addGenNum("If " + a + "x + " + b + " = " + c + ", what is x?", x, [x+1, x-1, x+2, a], 1);
+    var c2 = a * x - b;
+    if(c2 > 0) addGenNum("If " + a + "x − " + b + " = " + c2 + ", what is x?", x, [x+1, x-1, x+2, b], 1);
+  }
+  for(var i=2; i<=10; i++){
+    var x1 = i;
+    var sumC = 2 * x1 + 1;
+    addGenNum("The sum of two consecutive integers is " + sumC + ". What is the smaller integer?", x1, [x1+1, x1-1, sumC/2, x1+2], 1);
+    var son = 8 + i;
+    var father = 3 * son;
+    addGenNum("A father is 3 times as old as his son. If the son is " + son + " years old, how old is the father?", father, [father+5, father-5, 2*son, 4*son], 0);
+  }
+
+  // Geometry & mensuration
+  for(var i=1; i<=10; i++){
+    var l = 5 + i, w = 3 + (i % 7);
+    addGenStr("Find the area of a rectangle with length " + l + " cm and width " + w + " cm.", (l*w) + " cm²", [(2*(l+w))+" cm²", (l*w+5)+" cm²", (l*w-5)+" cm²", (l+w)+" cm²"], 0);
+    addGenStr("Find the perimeter of a rectangle with length " + l + " cm and width " + w + " cm.", (2*(l+w)) + " cm", [(l*w)+" cm", (2*(l+w)+4)+" cm", (2*(l+w)-4)+" cm", (l+w)+" cm"], 0);
+    var bT = 2 * (3 + i), hT = 5 + (i % 5) * 2;
+    addGenStr("Find the area of a triangle with base " + bT + " cm and height " + hT + " cm.", (bT*hT/2) + " cm²", [(bT*hT)+" cm²", (bT*hT/2+5)+" cm²", (bT+hT)+" cm²", (bT*hT/2-5)+" cm²"], 1);
+  }
+  for(var i=1; i<=5; i++){
+    var rad = 7 * i;
+    addGenStr("Find the area of a circle with radius " + rad + " cm (use π = 22/7).", (22/7*rad*rad) + " cm²", [(2*22/7*rad)+" cm²", (22/7*rad*rad+22)+" cm²", (rad*rad)+" cm²", (22/7*rad*rad-22)+" cm²"], 1);
+    addGenStr("Find the circumference of a circle with radius " + rad + " cm (use π = 22/7).", (2*22/7*rad) + " cm", [(22/7*rad*rad)+" cm", (2*22/7*rad+11)+" cm", (2*22/7*rad-11)+" cm", (rad*2)+" cm"], 1);
+  }
+  for(var i=1; i<=8; i++){
+    var angA = 30 + i*3, angB = 45 + i*2;
+    addGenStr("Two angles of a triangle are " + angA + "° and " + angB + "°. Find the third angle.", (180-angA-angB) + "°", [(190-angA-angB)+"°", (170-angA-angB)+"°", (angA+angB)+"°", "90°"], 0);
+  }
+
+  // Probability & averages
+  addGenStr("A bag contains 3 red, 2 blue, and 5 green balls. What is the probability of picking a red ball?", "3/10", ["2/10","5/10","3/5"], 1);
+  addGenStr("What is the probability of rolling a number greater than 4 on a fair die?", "1/3", ["1/2","1/6","2/3"], 1);
+  addGenStr("What is the probability of getting exactly one head when tossing two fair coins?", "1/2", ["1/4","3/4","1/3"], 2);
+  for(var i=1; i<=8; i++){
+    var arr = [6+i, 8+i, 10+i, 12+i, 14+i];
+    var sumA = arr.reduce(function(a,b){return a+b;}, 0);
+    addGenNum("What is the mean of " + arr.slice(0,4).join(", ") + ", and " + arr[4] + "?", sumA/5, [sumA/5+2, sumA/5-2, sumA/5+1, arr[2]], 0);
+  }
+
+  // LCM / HCF word problems
+  var bells = [[12,18,36],[8,12,24],[10,15,30],[6,9,18],[14,21,42],[15,20,60],[9,12,36],[16,24,48]];
+  bells.forEach(function(b){
+    addGenStr("Two bells toll at intervals of " + b[0] + " and " + b[1] + " minutes. If they toll together now, after how many minutes will they next toll together?", b[2] + " minutes", [(b[2]+6)+" minutes", (b[2]-6)+" minutes", (b[0]+b[1])+" minutes", (b[0]*b[1])+" minutes"], 1);
+  });
+  var hcfs = [[48,60,12],[36,48,12],[24,36,12],[18,30,6],[45,60,15],[28,42,14],[54,72,18],[50,75,25]];
+  hcfs.forEach(function(h){
+    addGenNum("Find the largest number that divides " + h[0] + " and " + h[1] + " exactly.", h[2], [h[2]+2, h[2]-2, h[0], h[1]], 1);
+  });
+
+  // Fractions / capacity / salary / conversions
+  for(var i=1; i<=5; i++){
+    var cap = 20 * i, rem = 5 * i;
+    addGenStr("A tank is 3/4 full. After removing " + rem + " liters, it is 1/2 full. What is the capacity of the tank?", cap + " L", [(cap+10)+" L", (cap-10)+" L", (rem*2)+" L", (rem*5)+" L"], 2);
+  }
+  for(var i=1; i<=5; i++){
+    var salary = 200 * i;
+    var saved = salary * 3 / 5;
+    addGenStr("A man spends 2/5 of his salary and saves $" + saved + ". What is his salary?", "$" + salary, ["$"+(salary+100), "$"+(salary-100), "$"+(saved*2), "$"+(salary*2)], 1);
+  }
+  addGenStr("How many 500 ml bottles can be filled from 4.5 liters of water?", "9", ["8","10","7","11"], 0);
+  addGenStr("A car uses 5 liters of fuel to travel 60 km. How many liters will it use for 180 km?", "15", ["12","18","20","10"], 1);
+
+  // Series / BODMAS / powers
+  var seriesList = [
+    ["2, 6, 12, 20, 30", 42, [40,36,44,48]],
+    ["1, 8, 27, 64", 125, [100,81,144,120]],
+    ["3, 6, 11, 18, 27", 38, [36,35,40,42]],
+    ["5, 10, 20, 40", 80, [60,70,90,100]],
+    ["1, 4, 9, 16, 25", 36, [30,32,40,49]],
+    ["2, 3, 5, 7, 11", 13, [12,14,15,17]],
+    ["1, 1, 2, 3, 5, 8", 13, [11,10,15,12]],
+    ["100, 90, 81, 73", 66, [64,68,65,70]]
+  ];
+  seriesList.forEach(function(s){
+    addGenNum("What is the next number in the series: " + s[0] + ", ?", s[1], s[2], 1);
+  });
+  var bod = [[12,3,8,5],[18,4,2,3],[20,5,6,2],[15,2,9,4],[24,6,5,3]];
+  bod.forEach(function(b){
+    var ans1 = b[0] + b[1] * Math.pow(b[2] - b[3], 2);
+    addGenNum("Evaluate: " + b[0] + " + " + b[1] + " × (" + b[2] + " − " + b[3] + ")²", ans1, [ans1+5, ans1-5, ans1+10, ans1-10], 1);
+    var ans2 = b[0] - b[1] + b[2] * b[3];
+    addGenNum("Evaluate: " + b[0] + " − " + b[1] + " + " + b[2] + " × " + b[3], ans2, [ans2+2, ans2-2, ans2+4, ans2-4], 1);
+  });
+
+  bank.Math = mathOut;
+
+  /* ================= CLEAN + CURATED OTHER CATEGORIES ================= */
+
+  var allowedElements = new Set([
+    "hydrogen","helium","lithium","beryllium","boron","carbon","nitrogen","oxygen",
+    "fluorine","neon","sodium","magnesium","aluminium","aluminum","silicon","phosphorus",
+    "sulfur","chlorine","argon","potassium","calcium","scandium","titanium","vanadium",
+    "chromium","manganese","iron","cobalt","nickel","copper","zinc","gallium","germanium",
+    "arsenic","selenium","bromine","krypton","silver","tin","iodine","xenon","caesium",
+    "cesium","barium","tungsten","platinum","gold","mercury","lead","uranium","plutonium",
+    "radium","radon"
+  ]);
+  var allowedSymbols = new Set([
+    "H","He","Li","Be","B","C","N","O","F","Ne","Na","Mg","Al","Si","P","S","Cl","Ar",
+    "K","Ca","Sc","Ti","V","Cr","Mn","Fe","Co","Ni","Cu","Zn","Ga","Ge","As","Se","Br",
+    "Kr","Ag","Sn","I","Xe","Cs","Ba","W","Pt","Au","Hg","Pb","U","Pu","Ra","Rn"
+  ]);
+  var allowedZ = new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,47,50,53,54,55,56,74,78,79,80,82,92,94,88,86]);
+
+  function keepScienceItem(item){
+    var q = item[0];
+    var m1 = q.match(/^What is the chemical symbol for ([a-z]+)\?/i);
+    if(m1) return allowedElements.has(m1[1].toLowerCase());
+    var m2 = q.match(/^Which element has the symbol ([A-Za-z]+)\?/);
+    if(m2) return allowedSymbols.has(m2[1]);
+    var m3 = q.match(/^What is the atomic number of ([a-z]+)\?/i);
+    if(m3) return allowedElements.has(m3[1].toLowerCase());
+    var m4 = q.match(/^Which element has atomic number (\d+)\?/);
+    if(m4) return allowedZ.has(Number(m4[1]));
+    return true;
+  }
+
+  var commonVerbs = new Set([
+    "arise","awake","bear","beat","become","begin","bend","bind","bleed","blow","break",
+    "bring","build","buy","catch","choose","come","cut","deal","dig","do","draw","drink",
+    "drive","eat","fall","feed","feel","fight","find","fly","forget","forgive","freeze",
+    "give","go","grow","have","hear","hit","hold","hurt","keep","know","lay","lead",
+    "leave","lend","let","lose","make","mean","meet","pay","put","read","ride","rise",
+    "run","say","see","seek","sell","send","set","shake","shoot","shut","sing","sink",
+    "sit","sleep","slide","speak","spend","spin","split","spread","stand","steal","stick",
+    "sting","strike","swim","swing","take","teach","tear","tell","think","throw",
+    "understand","wear","win","write"
+  ]);
+
+  function keepEnglishItem(item){
+    var q = item[0];
+    var m = q.match(/^What is the past (?:tense|participle) of "([a-z]+)"\?/i);
+    if(m) return commonVerbs.has(m[1].toLowerCase());
+    return true;
+  }
+
+  function cleanBank(cat, filterFn){
+    if(!bank[cat]) { bank[cat] = []; return; }
+    var seen = new Set();
+    bank[cat] = bank[cat].filter(function(item){
+      if(!validItem(item)) return false;
+      if(filterFn && !filterFn(item)) return false;
+      if(seen.has(item[0])) return false;
+      seen.add(item[0]);
+      return true;
+    });
+  }
+
+  function mergeCurated(cat, pipeStr){
+    if(!bank[cat]) bank[cat] = [];
+    var existing = new Set(bank[cat].map(function(e){ return e[0]; }));
+    String(pipeStr).split("\n").forEach(function(line){
+      line = line.trim();
+      if(!line) return;
+      var parts = line.split("|").map(function(x){ return x.trim(); });
+      if(parts.length === 5 && validItem(parts) && !existing.has(parts[0])){
+        bank[cat].push(parts);
+        existing.add(parts[0]);
+      }
+    });
+  }
+
+  cleanBank("Science", keepScienceItem);
+  cleanBank("English", keepEnglishItem);
+  cleanBank("History", null);
+
+  mergeCurated("Science", `
+Which gas do plants absorb from the air for photosynthesis?|Carbon dioxide|Oxygen|Nitrogen|Hydrogen
+Which organ produces insulin?|Pancreas|Liver|Kidney|Stomach
+What is the chemical formula for table salt?|NaCl|KCl|CaCO3|NaHCO3
+What is the chemical formula for sulfuric acid?|H2SO4|HCl|HNO3|H2CO3
+Which vitamin is produced when skin is exposed to sunlight?|Vitamin D|Vitamin A|Vitamin C|Vitamin B12
+What is the hardest natural substance on Earth?|Diamond|Quartz|Granite|Iron
+What force keeps planets in orbit around the Sun?|Gravity|Friction|Magnetism|Inertia
+What is the unit of electrical resistance?|Ohm|Volt|Ampere|Watt
+What is the approximate speed of light in a vacuum?|300,000 km/s|150,000 km/s|30,000 km/s|3,000 km/s
+Which blood cells mainly carry oxygen?|Red blood cells|White blood cells|Platelets|Plasma
+Which part of a plant mainly carries out photosynthesis?|Leaves|Roots|Stem|Flowers
+What is the pH of pure water at 25°C?|7|0|14|5
+Which gas makes up about 78% of Earth's atmosphere?|Nitrogen|Oxygen|Carbon dioxide|Argon
+Who formulated the three laws of motion?|Isaac Newton|Albert Einstein|Galileo Galilei|Nikola Tesla
+What is the basic unit of life?|Cell|Atom|Molecule|Organ
+Which organ filters waste from blood to form urine?|Kidney|Liver|Heart|Lungs
+What is the chemical symbol for potassium?|K|P|Po|Pt
+What is the chemical symbol for sodium?|Na|So|Sd|N
+Which planet is closest to the Sun?|Mercury|Venus|Earth|Mars
+Which planet is the largest in our solar system?|Jupiter|Saturn|Neptune|Earth
+What do we call animals that eat only plants?|Herbivores|Carnivores|Omnivores|Decomposers
+Which process releases energy from glucose in cells?|Respiration|Photosynthesis|Digestion|Transpiration
+What is the main source of energy for Earth?|The Sun|The Moon|Wind|Coal
+Which metal is liquid at room temperature?|Mercury|Iron|Aluminium|Copper
+Which gas is used in fire extinguishers?|Carbon dioxide|Oxygen|Nitrogen|Methane
+What is the center of an atom called?|Nucleus|Electron cloud|Proton shell|Molecule
+Which particles have a negative charge?|Electrons|Protons|Neutrons|Nucleons
+What is the unit of frequency?|Hertz|Newton|Joule|Pascal
+What is the unit of power?|Watt|Volt|Ohm|Ampere
+Which scientist proposed the theory of relativity?|Albert Einstein|Isaac Newton|Charles Darwin|Marie Curie
+Which scientist is known for the theory of evolution by natural selection?|Charles Darwin|Gregor Mendel|Louis Pasteur|Alexander Fleming
+Which discovery is Alexander Fleming famous for?|Penicillin|Polio vaccine|X-rays|DNA structure
+What is the largest organ in the human body?|Skin|Liver|Lungs|Brain
+What is the normal human body temperature in Celsius?|37°C|35°C|39°C|32°C
+Which part of the brain controls balance?|Cerebellum|Cerebrum|Medulla|Hypothalamus
+What type of blood vessels carry blood away from the heart?|Arteries|Veins|Capillaries|Ventricles
+Which organ pumps blood around the body?|Heart|Lungs|Kidney|Liver
+What is the chemical formula for carbon dioxide?|CO2|CO|C2O|O2C
+What is the chemical formula for water?|H2O|H2O2|HO2|H3O
+Which subatomic particle has no charge?|Neutron|Proton|Electron|Ion
+What is the unit of mass in SI?|Kilogram|Gram|Pound|Newton
+What is the process by which liquid turns into gas?|Evaporation|Condensation|Freezing|Melting
+Which instrument measures atmospheric pressure?|Barometer|Thermometer|Hygrometer|Anemometer
+What is the main gas in the Sun?|Hydrogen|Helium|Oxygen|Nitrogen
+Which vitamin helps blood clot?|Vitamin K|Vitamin C|Vitamin A|Vitamin D
+Which deficiency causes scurvy?|Vitamin C|Vitamin D|Iron|Calcium
+What is the pH range of acids?|Below 7|Above 7|Exactly 7|Between 8 and 14
+Which organelle is called the control center of the cell?|Nucleus|Mitochondrion|Ribosome|Vacuole
+Which type of rock forms from cooled lava?|Igneous|Sedimentary|Metamorphic|Limestone
+What is the greenhouse gas most linked to climate change from fossil fuels?|Carbon dioxide|Oxygen|Nitrogen|Argon
+`);
+
+  mergeCurated("English", `
+What does the idiom "bite the bullet" mean?|To face a difficult situation bravely|To eat quickly|To tell a lie|To run away
+What does "once in a blue moon" mean?|Very rarely|Every night|Very often|At noon
+What is the collective noun for a group of lions?|Pride|Flock|Herd|School
+Which literary device compares two things using "like" or "as"?|Simile|Metaphor|Personification|Hyperbole
+Who wrote "Things Fall Apart"?|Chinua Achebe|Wole Soyinka|Ngũgĩ wa Thiong'o|Chimamanda Ngozi Adichie
+Choose the correctly spelled word.|Accommodate|Acommodate|Accomodate|Acomodate
+What is a synonym of "abundant"?|Plentiful|Scarce|Tiny|Empty
+What is an antonym of "generous"?|Stingy|Kind|Helpful|Giving
+Identify the adverb in: "She sings beautifully."|beautifully|She|sings|None
+Which word is a preposition?|under|quickly|and|blue
+What is the plural of "criterion"?|criteria|criterions|criterias|criterion's
+Which sentence is grammatically correct?|Neither of the boys was present.|Neither of the boys were present.|Neither of the boy was present.|Neither boys was present.
+What is the past participle of "write"?|written|wrote|writing|writed
+What does "ubiquitous" mean?|Present everywhere|Very rare|Extremely old|Completely silent
+What is the opposite of "transparent"?|Opaque|Clear|Visible|Bright
+Which figure of speech gives human qualities to non-human things?|Personification|Simile|Metaphor|Onomatopoeia
+Who wrote "Pride and Prejudice"?|Jane Austen|Charles Dickens|Emily Brontë|George Orwell
+Who wrote "1984"?|George Orwell|Aldous Huxley|Mark Twain|Ernest Hemingway
+What is a synonym of "happy"?|Joyful|Sad|Angry|Tired
+What is an antonym of "ancient"?|Modern|Old|Historic|Aged
+Choose the correct article: "He is ___ honest man."|an|a|the|no article
+Choose the correct preposition: "She has been waiting ___ the bus for ten minutes."|for|since|from|at
+What is the comparative form of "good"?|better|gooder|best|more good
+What is the superlative form of "bad"?|worst|worse|baddest|most bad
+Which word is a conjunction?|because|under|quick|wow
+Which punctuation mark ends a question?|Question mark|Period|Comma|Colon
+What is a word with the opposite meaning called?|Antonym|Synonym|Homonym|Acronym
+"As brave as a lion" is an example of what?|Simile|Metaphor|Irony|Pun
+What is the plural of "mouse" (the animal)?|mice|mouses|meese|mouse's
+What is the past tense of "go"?|went|goed|gone|going
+Which word is a noun?|table|quickly|run|bright
+Which word is an adverb?|slowly|slow|slowness|slowed
+Which word is an adjective?|happy|happiness|happily|enjoy
+Which word means the same as "begin"?|commence|finish|pause|delay
+Choose the correct sentence.|She doesn't like rice.|She don't like rice.|She doesn't likes rice.|She not like rice.
+Which is spelled correctly?|necessary|neccessary|necesary|neccesary
+Which is spelled correctly?|receive|recieve|receeve|receve
+Fill in: "They ___ playing now."|are|is|am|be
+Which word is a pronoun?|they|chair|jump|green
+What is the plural of "child"?|children|childs|childrens|childes
+What is the plural of "goose"?|geese|gooses|goosen|geeses
+What is the past tense of "eat"?|ate|eaten|eated|eating
+What is the past participle of "speak"?|spoken|spoke|speaked|speaking
+Choose the correct word: "The effect/affect of the rain was severe."|effect|affect|affects|effected
+What is the meaning of "to turn a blind eye"?|To ignore something deliberately|To lose sight|To look carefully|To sleep early
+What is the meaning of "break a leg"?|Good luck|Get injured|Run fast|Fall down
+Which literary device is an extreme exaggeration?|Hyperbole|Simile|Alliteration|Onomatopoeia
+What is a group of stars forming a pattern called?|Constellation|Galaxy|Nebula|Comet
+Which is a synonym for "brave"?|Courageous|Cowardly|Timid|Fearful
+Which is an antonym for "victory"?|Defeat|Success|Triumph|Win
+`);
+
+  mergeCurated("History", `
+Which river was Ancient Egypt centered around?|Nile|Tigris|Euphrates|Amazon
+Who was the first Secretary-General of the United Nations?|Trygve Lie|Dag Hammarskjöld|U Thant|Kurt Waldheim
+Which two African countries remained independent during the Scramble for Africa?|Ethiopia and Liberia|Ghana and Kenya|Egypt and Sudan|Algeria and Tunisia
+Who led the Haitian Revolution?|Toussaint Louverture|Nelson Mandela|Kwame Nkrumah|Simón Bolívar
+The Berlin Conference of 1884–85 was held to regulate what?|European colonization of Africa|World trade|The end of slavery|Space exploration
+Which empire was ruled by Mansa Musa?|Mali Empire|Songhai Empire|Roman Empire|Ottoman Empire
+In which year was the African Union launched?|2002|1963|1994|2011
+Which organization replaced the League of Nations after World War II?|United Nations|NATO|European Union|African Union
+The Cold War was mainly between which two superpowers?|United States and Soviet Union|Britain and France|Germany and Japan|China and India
+Which ancient civilization developed cuneiform writing?|Sumerians|Ancient Egyptians|Greeks|Romans
+The Great Wall is located in which country?|China|Japan|India|Mongolia
+Which country did India gain independence from in 1947?|United Kingdom|France|Portugal|Netherlands
+Which US President issued the Emancipation Proclamation?|Abraham Lincoln|George Washington|Thomas Jefferson|Andrew Jackson
+What was the name of the ship that brought the first freed Black settlers to Liberia in 1822?|Elizabeth|Mayflower|Titanic|Bismarck
+Who was the first President of Liberia?|Joseph Jenkins Roberts|William Tubman|William Tolbert|Hilary Johnson
+In which year did Liberia declare independence?|1847|1822|1957|1960
+Who was Africa's first elected female head of state?|Ellen Johnson Sirleaf|Joyce Banda|Ruth Perry|Samia Suluhu Hassan
+Who was South Africa's first Black president?|Nelson Mandela|Thabo Mbeki|Jacob Zuma|Desmond Tutu
+Who was Ghana's first president?|Kwame Nkrumah|Jerry Rawlings|John Kufuor|Sékou Touré
+Who was Kenya's first president?|Jomo Kenyatta|Daniel arap Moi|Mwai Kibaki|Julius Nyerere
+Who first walked on the Moon?|Neil Armstrong|Buzz Aldrin|Yuri Gagarin|John Glenn
+Who was the first human in space?|Yuri Gagarin|Neil Armstrong|Alan Shepard|John Glenn
+The pyramids of Giza are in which country?|Egypt|Mexico|Iraq|Sudan
+Who was the first US president?|George Washington|John Adams|Thomas Jefferson|Abraham Lincoln
+In which year did the Berlin Wall fall?|1989|1979|1991|1985
+Which empire built the Colosseum?|Roman|Greek|Ottoman|Persian
+In which year did Columbus first reach the Americas?|1492|1453|1519|1607
+The French Revolution began in which year?|1789|1776|1812|1848
+In which year was the United Nations founded?|1945|1919|1950|1963
+Which ship sank in 1912 after hitting an iceberg?|Titanic|Lusitania|Britannic|Mayflower
+Who led India's nonviolent independence movement?|Mahatma Gandhi|Subhas Bose|Muhammad Ali Jinnah|B. R. Ambedkar
+Which civilization built Machu Picchu?|Inca|Aztec|Maya|Olmec
+Who was the first Emperor of Rome?|Augustus|Julius Caesar|Nero|Constantine
+Which document begins with "We the People"?|United States Constitution|Magna Carta|Declaration of Independence|Bill of Rights
+What was the main purpose of the Silk Road?|Trade between East and West|Military conquest|Religious pilgrimage|Slave transport
+Which revolution began in 1917 in Russia?|Russian Revolution|French Revolution|Industrial Revolution|American Revolution
+Who was the British Prime Minister during most of World War II?|Winston Churchill|Neville Chamberlain|Clement Attlee|Anthony Eden
+Which country was partitioned in 1947 creating India and Pakistan?|British India|Persia|Ottoman Empire|Egypt
+Who was the first President of Tanzania?|Julius Nyerere|Jomo Kenyatta|Kenneth Kaunda|Robert Mugabe
+Which empire was known as the empire on which the sun never sets?|British Empire|Roman Empire|Ottoman Empire|Mongol Empire
+The Haitian Revolution led to independence from which country?|France|Spain|Britain|Portugal
+Who led the Cuban Revolution and became Cuba's leader?|Fidel Castro|Fulgencio Batista|Che Guevara|Raúl Castro
+What was the name of the policy that separated races in South Africa?|Apartheid|Segregation|Colonialism|Nationalism
+In which year did apartheid officially begin in South Africa?|1948|1910|1961|1994
+Which conference divided Africa among European powers?|Berlin Conference|Yalta Conference|Versailles Conference|Bandung Conference
+Who was the Liberian president during the 1980 military coup?|William Tolbert|William Tubman|Samuel Doe|Charles Taylor
+Who was the first woman to win a Nobel Prize?|Marie Curie|Rosalind Franklin|Ada Lovelace|Florence Nightingale
+Which war was fought between the North and South in the United States?|American Civil War|Revolutionary War|War of 1812|Spanish-American War
+The Magna Carta was signed in which country?|England|France|Spain|Italy
+Which country hosted the 1955 Bandung Conference?|Indonesia|India|Egypt|Ghana
+`);
+
+  // Override difficulty classifier using MAP_DIFF first
+  var prevLevel = level;
+  level = function(c, q){
+    if(MAP_DIFF[q] !== undefined) return MAP_DIFF[q];
+    return prevLevel(c, q);
+  };
+
+  // Refresh home counts if available
+  try {
+    if(typeof home === "function") home();
+  } catch(e) {}
+})();
