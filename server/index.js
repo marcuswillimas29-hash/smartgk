@@ -266,7 +266,7 @@ app.post("/api/live/ping", async (req, res) => {
   try {
     const now = Date.now();
     let live = await getList(LIVE_PLAYERS);
-    live = live.filter((p) => now - (p.lastSeen || 0) < 120000);
+    live = live.filter((p) => now - (p.lastSeen || 0) < 145000);
 
     const key = String(uid || name).slice(0, 48);
     const existing = live.find((p) => p.uid === key);
@@ -327,7 +327,7 @@ app.get("/api/live", async (req, res) => {
     ]);
 
     const active = liveRaw
-      .filter((p) => now - (p.lastSeen || 0) < 120000)
+      .filter((p) => now - (p.lastSeen || 0) < 145000)
       .sort((a, b) => (b.score - a.score) || (b.streak - a.streak) || (b.lastSeen - a.lastSeen))
       .slice(0, 20);
 
@@ -596,19 +596,20 @@ app.post("/api/ai/chat", async (req, res) => {
 
   try {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 20000);
+    const timeout = setTimeout(() => controller.abort(), 45000);
     const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + encodeURIComponent(key);
     const r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: CREATOR_SYSTEM_PROMPT }] },
+        systemInstruction: { parts: [{ text: CREATOR_SYSTEM_PROMPT }] },
         contents,
         generationConfig: { maxOutputTokens: 500, temperature: 0.7 }
       }),
       signal: controller.signal
     });
     clearTimeout(timeout);
+    console.log("Gemini HTTP", r.status);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
       console.error("Gemini error:", r.status, data);
