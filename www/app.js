@@ -2912,7 +2912,6 @@ Which country hosted the 1955 Bandung Conference?|Indonesia|India|Egypt|Ghana
   } catch(e) {}
 })();
 
-
 /* CLEAN_UI_V8 */
 if (typeof settings !== "undefined") {
   settings.lives = false;
