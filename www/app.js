@@ -3451,3 +3451,197 @@ studyNotebook = function(c, page) {
     // Can't easily patch inside function source string at runtime; rely on server merge below + live ping
   } catch(e){}
 })();
+
+
+/* AI_CHAT_V12 */
+var aiHistory = [];
+var aiBusy = false;
+
+function renderAiChat(){
+  var wrap = document.getElementById("ai-chat-wrap");
+  if(!wrap) return;
+  wrap.replaceChildren();
+  if(!aiHistory.length){
+    var p = document.createElement("p");
+    p.textContent = "No messages yet. Ask me anything — GK, homework, or about Smart GK!";
+    wrap.append(p);
+    return;
+  }
+  aiHistory.forEach(function(m){
+    var d = document.createElement("div");
+    d.className = "profile-card";
+    d.style.marginTop = "8px";
+    var who = m.role === "user" ? "🧑 You" : "🤖 Smart GK AI";
+    var color = m.role === "user" ? "var(--pen)" : "var(--ok)";
+    d.innerHTML = '<div style="font-size:12px;color:' + color + ';font-weight:700">' + who + '</div>' +
+      '<div style="margin-top:4px;white-space:pre-wrap">' + escQA(m.text) + '</div>';
+    wrap.append(d);
+  });
+  if(aiBusy){
+    var t = document.createElement("div");
+    t.className = "profile-card";
+    t.style.marginTop = "8px";
+    t.textContent = "🤖 Thinking...";
+    wrap.append(t);
+  }
+}
+
+function aiSend(text){
+  if(!text || aiBusy) return;
+  aiBusy = true;
+  aiHistory.push({ role: "user", text: text });
+  renderAiChat();
+  var inp = document.getElementById("ai-input");
+  if(inp) inp.value = "";
+
+  var historyPayload = aiHistory.slice(0, -1).slice(-10);
+  var ctrl = new AbortController();
+  var tm = setTimeout(function(){ ctrl.abort(); }, 25000);
+
+  fetch(API_BASE + "/api/ai/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      uid: (profile && profile.syncId) || "guest",
+      message: text,
+      history: historyPayload
+    }),
+    signal: ctrl.signal
+  }).then(function(r){
+    clearTimeout(tm);
+    return r.json().then(function(d){ return { ok: r.ok, status: r.status, data: d }; });
+  }).then(function(res){
+    aiBusy = false;
+    if(res.ok && res.data && res.data.reply){
+      aiHistory.push({ role: "assistant", text: res.data.reply });
+    } else {
+      var em = (res.data && res.data.error) ? res.data.error : ("HTTP " + res.status);
+      aiHistory.push({ role: "assistant", text: "AI error: " + em });
+    }
+    renderAiChat();
+    var wrap = document.getElementById("ai-chat-wrap");
+    if(wrap && wrap.lastElementChild) wrap.lastElementChild.scrollIntoView();
+  }).catch(function(e){
+    clearTimeout(tm);
+    aiBusy = false;
+    aiHistory.push({ role: "assistant", text: "AI error: " + (e.message || "network / offline") });
+    renderAiChat();
+  });
+}
+
+function aiChatScreen(){
+  clear("🤖 Smart GK AI");
+  add("p", "Ask anything — general knowledge, homework help, or about Smart GK and its creator.");
+
+  var wrap = document.createElement("div");
+  wrap.id = "ai-chat-wrap";
+  app.append(wrap);
+
+  var chips = ["Who created Smart GK?", "Tell me about Marcus", "Ask me a GK question", "Explain photosynthesis"];
+  var chipBar = document.createElement("div");
+  chipBar.className = "small-actions";
+  chipBar.style.flexWrap = "wrap";
+  chips.forEach(function(c){
+    var b = document.createElement("button");
+    b.textContent = c;
+    b.style.flex = "1 1 45%";
+    b.onclick = function(){ aiSend(c); };
+    chipBar.append(b);
+  });
+  app.append(chipBar);
+
+  var inp = add("input");
+  inp.id = "ai-input";
+  inp.placeholder = "Type your question...";
+  inp.addEventListener("keydown", function(e){
+    if(e.key === "Enter"){ aiSend(inp.value.trim()); }
+  });
+
+  btn("Send", function(){ aiSend(inp.value.trim()); }, "main");
+  btn("Clear chat", function(){ aiHistory = []; renderAiChat(); });
+  btn("Go back", home, "main");
+
+  renderAiChat();
+}
+
+home = function(){
+  if (typeof stopMpPoll === "function") stopMpPoll();
+  clear("Pick a quiz");
+  if (typeof online !== "undefined" && online && typeof flushPendingScores === "function") flushPendingScores();
+  if (typeof lastNotice !== "undefined" && lastNotice) { add("p", lastNotice); lastNotice = ""; }
+
+  var pc = document.createElement("div");
+  pc.className = "profile-card";
+  var pct = Math.min(100, Math.round((((profile.xp || 0) % 100) / 100) * 100));
+  var avHtml = (typeof avatarDisplayHTML === "function") ? avatarDisplayHTML(26) : ((profile.avatar || "🎓"));
+  pc.innerHTML = '<div class="profile-top"><span>' + avHtml + ' Lv ' + (profile.level || 1) + ' • ' + (profile.name ? escQA(profile.name) : "Guest Player") + '</span><span>🔥 ' + (profile.streak || 0) + ' • ' + (profile.xp || 0) + ' XP</span></div>' +
+    '<div class="chart-track" style="margin-top:6px"><div class="chart-fill" style="width:' + pct + '%"></div></div>' +
+    '<div style="margin-top:6px;font-size:13px;color:var(--pen);font-weight:600">👤 Tap to open Profile ›</div>';
+  pc.onclick = editProfile;
+  app.append(pc);
+
+  btn("👤 Open my profile" + (profile.name ? " — " + profile.name : ""), editProfile);
+  btn("🎮 Play with Friends (2-4 players)", multiplayerMenu, "main");
+  btn("🤖 Ask Smart GK AI", aiChatScreen, "main");
+
+  var sec = function(t) { add("p", t, "section-title"); };
+
+  sec("Play");
+  btn("Daily quiz", async function(){
+    try{
+      var d = await api("/api/daily");
+      if(d.questions && d.questions.length){ start("Daily", d.questions); return; }
+      throw new Error("empty");
+    }catch(e){
+      var s = Number(new Date().toLocaleDateString("en-CA").replaceAll("-",""));
+      var rnd = function(){ return (s = (s*16807)%2147483647)/2147483647; };
+      start("Daily", mix(Object.values(bank).flat(), rnd).slice(0,5));
+    }
+  }, "main");
+
+  btn("Mixed challenge", function(){
+    var lists=[[],[],[]];
+    for(var c in bank) pools(c).forEach(function(l,i){ lists[i].push(...l); });
+    lists[1].push(...mine);
+    chooseLevel("Mixed", lists, home, function(l,k){ start(k, fresh(k,l)); });
+  }, "main");
+
+  btn("Study and practise", studyMenu);
+  btn("🏆 Leaderboard", function(){ leaderboardScreen("live"); }, "main");
+
+  if(bookmarks.length) btn("⭐ Bookmarked questions (" + bookmarks.length + ")", bookmarksMenu);
+  if(mistakes.length) btn("Retry my mistakes (" + mistakes.length + ")", function(){ start("Mistakes", mix(mistakes).slice(0,10), true); });
+
+  sec("Notebooks");
+  var totalNb = 0;
+  for(var c2 in bank) totalNb += (notebooks[c2]||[]).length;
+  btn("📘 Open notebooks (" + totalNb + " saved)", notebooksMenu);
+
+  sec("Categories");
+  var g = document.createElement("div");
+  g.className = "grid2";
+  app.append(g);
+  for(var c3 in bank){
+    var b = document.createElement("button");
+    b.textContent = c3 + " (" + bank[c3].length + ")";
+    b.onclick = (function(cat){
+      return function(){ chooseLevel(cat, pools(cat), home, function(l,k){ start(k, fresh(k,l)); }); };
+    })(c3);
+    g.append(b);
+  }
+
+  sec("Online & settings");
+  btn(online ? "Online: update questions" : "Offline: try update questions", async function(b){
+    b.disabled = true;
+    b.textContent = "Checking server...";
+    var n = await pullRemoteQuestions();
+    lastNotice = n > 0 ? ("Added " + n + " new questions.") : n === 0 ? "You are already up to date." : "Server unavailable. Using offline questions.";
+    home();
+  });
+  btn("⚙️ Settings & tools", toolsMenu);
+
+  var back = btn("Go back", function(){ document.getElementById("start").hidden = false; });
+  back.classList.add("foot");
+};
+
+home();

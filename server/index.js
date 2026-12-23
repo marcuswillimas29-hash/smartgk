@@ -543,5 +543,87 @@ app.post("/api/room/:code/answer", async (req, res) => {
   }
 });
 
+
+/* AI_CHAT_V12 */
+const AI_RATE = new Map();
+const CREATOR_SYSTEM_PROMPT = [
+  "You are Smart GK AI, the friendly assistant built into the Smart GK quiz app.",
+  "",
+  "ABOUT THE CREATOR:",
+  "- Name: Marcus Williams",
+  "- Career: App developer and creator of Smart GK",
+  "- Interests: Technology, education, quizzes, and helping people learn",
+  "- GitHub: marcuswillimas29-hash",
+  "",
+  "ABOUT THE APP:",
+  "- Smart GK is a quiz app with Science, English, Math, History categories, study mode, notebooks, bookmarks, live leaderboard, 2-4 player multiplayer rooms, profile pictures, XP/level/streak, and cloud sync.",
+  "- Created by Marcus Williams.",
+  "",
+  "RULES:",
+  "- Answer any general knowledge question clearly and accurately.",
+  "- When asked about the creator, the app, or yourself, use the info above.",
+  "- If asked something you do not know, be honest.",
+  "- Keep answers concise (under ~120 words) unless asked to explain in detail.",
+  "- Do not claim to have created the app yourself — credit Marcus Williams."
+].join("\n");
+
+app.post("/api/ai/chat", async (req, res) => {
+  const { uid, message, history } = req.body || {};
+  if (!message || typeof message !== "string" || !message.trim()) {
+    return res.status(400).json({ error: "message required" });
+  }
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(503).json({ error: "AI not configured. Add GEMINI_API_KEY on Render." });
+
+  const id = String(uid || req.ip || "anon").slice(0, 64);
+  const now = Date.now();
+  let rl = AI_RATE.get(id);
+  if (!rl || now > rl.resetAt) { rl = { count: 0, resetAt: now + 60000 }; AI_RATE.set(id, rl); }
+  if (rl.count >= 20) return res.status(429).json({ error: "Slow down — max 20 AI messages per minute" });
+  rl.count++;
+
+  const contents = [];
+  if (Array.isArray(history)) {
+    history.slice(-10).forEach((h) => {
+      if (!h || !h.text) return;
+      contents.push({
+        role: h.role === "assistant" ? "model" : "user",
+        parts: [{ text: String(h.text).slice(0, 2000) }]
+      });
+    });
+  }
+  contents.push({ role: "user", parts: [{ text: message.slice(0, 2000) }] });
+
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 20000);
+    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=" + encodeURIComponent(key);
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: CREATOR_SYSTEM_PROMPT }] },
+        contents,
+        generationConfig: { maxOutputTokens: 500, temperature: 0.7 }
+      }),
+      signal: controller.signal
+    });
+    clearTimeout(timeout);
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      console.error("Gemini error:", r.status, data);
+      return res.status(502).json({ error: (data && data.error && data.error.message) || "AI service error" });
+    }
+    const reply = ((data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
+      .map((p) => p.text || "").join("").trim();
+    if (!reply) return res.status(502).json({ error: "AI returned empty reply" });
+    res.json({ ok: true, reply });
+  } catch (e) {
+    console.error("AI chat error:", e);
+    res.status(502).json({ error: "AI request failed: " + (e.message || "network") });
+  }
+});
+
 const port = process.env.PORT || 3000;
+
 app.listen(port, () => console.log("SmartGK API v2 on", port));
