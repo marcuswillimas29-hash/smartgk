@@ -3032,3 +3032,194 @@ toolsMenu = function(){
 };
 
 home();
+
+
+/* MATH_WORKING_V9 */
+function getMathWorking(q, ans) {
+  q = String(q || "");
+  ans = String(ans || "");
+
+  // Basic arithmetic
+  var m = q.match(/^What is (\d+(?:\.\d+)?) \+ (\d+(?:\.\d+)?)\?$/);
+  if (m) return m[1] + " + " + m[2] + " = " + ans;
+
+  m = q.match(/^What is (\d+(?:\.\d+)?) [−-] (\d+(?:\.\d+)?)\?$/);
+  if (m) return m[1] + " − " + m[2] + " = " + ans;
+
+  m = q.match(/^What is (\d+(?:\.\d+)?) [×x*] (\d+(?:\.\d+)?)\?$/);
+  if (m) return m[1] + " × " + m[2] + " = " + ans;
+
+  m = q.match(/^What is (\d+(?:\.\d+)?) ÷ (\d+(?:\.\d+)?)\?$/);
+  if (m) return m[1] + " ÷ " + m[2] + " = " + ans;
+
+  // BODMAS: a + b × c
+  m = q.match(/^What is (\d+) \+ (\d+) × (\d+)\?$/);
+  if (m) return "Multiply first: " + m[2] + " × " + m[3] + " = " + (m[2]*m[3]) + ", then " + m[1] + " + " + (m[2]*m[3]) + " = " + ans;
+
+  // (a + b) × c
+  m = q.match(/^What is \((\d+) \+ (\d+)\) × (\d+)\?$/);
+  if (m) return "Brackets first: (" + m[1] + " + " + m[2] + ") = " + (Number(m[1])+Number(m[2])) + ", then × " + m[3] + " = " + ans;
+
+  // Percentage
+  m = q.match(/^What is (\d+)% of (\d+)\?$/);
+  if (m) return "(" + m[1] + " ÷ 100) × " + m[2] + " = " + ans;
+
+  m = q.match(/^If (\d+)% of a number is (\d+), what is the number\?$/);
+  if (m) return "Number = " + m[2] + " ÷ (" + m[1] + "/100) = " + ans;
+
+  // Algebra
+  m = q.match(/^If x \+ (\d+) = (\d+), what is x\?$/);
+  if (m) return "x = " + m[2] + " − " + m[1] + " = " + ans;
+
+  m = q.match(/^If x [−-] (\d+) = (\d+), what is x\?$/);
+  if (m) return "x = " + m[2] + " + " + m[1] + " = " + ans;
+
+  m = q.match(/^Solve: (\d+)x = (\d+) — what is x\?$/);
+  if (m) return "x = " + m[2] + " ÷ " + m[1] + " = " + ans;
+
+  m = q.match(/^If (\d+)x \+ (\d+) = (\d+), what is x\?$/);
+  if (m) return m[1] + "x = " + m[3] + " − " + m[2] + " = " + (m[3]-m[2]) + "; x = " + (m[3]-m[2]) + " ÷ " + m[1] + " = " + ans;
+
+  m = q.match(/^If (\d+)x [−-] (\d+) = (\d+), what is x\?$/);
+  if (m) return m[1] + "x = " + m[3] + " + " + m[2] + " = " + (Number(m[3])+Number(m[2])) + "; x = " + (Number(m[3])+Number(m[2])) + " ÷ " + m[1] + " = " + ans;
+
+  // Geometry
+  m = q.match(/area of a rectangle with length (\d+) cm and width (\d+) cm/i);
+  if (m) return "Area = length × width = " + m[1] + " × " + m[2] + " = " + ans;
+
+  m = q.match(/perimeter of a rectangle with length (\d+) cm and width (\d+) cm/i);
+  if (m) return "Perimeter = 2 × (length + width) = 2 × (" + m[1] + " + " + m[2] + ") = " + ans;
+
+  m = q.match(/area of a square with side (\d+) cm/i);
+  if (m) return "Area = side × side = " + m[1] + " × " + m[1] + " = " + ans;
+
+  m = q.match(/perimeter of a square with side (\d+) cm/i);
+  if (m) return "Perimeter = 4 × side = 4 × " + m[1] + " = " + ans;
+
+  m = q.match(/area of a triangle with base (\d+) cm and height (\d+) cm/i);
+  if (m) return "Area = (base × height) ÷ 2 = (" + m[1] + " × " + m[2] + ") ÷ 2 = " + ans;
+
+  m = q.match(/circle has radius (\d+) cm.*diameter/i);
+  if (m) return "Diameter = 2 × radius = 2 × " + m[1] + " = " + ans;
+
+  m = q.match(/two angles of a triangle are (\d+)° and (\d+)°/i);
+  if (m) return "Third angle = 180° − (" + m[1] + "° + " + m[2] + "°) = " + ans;
+
+  m = q.match(/angles on a straight line.*one angle is (\d+)°/i);
+  if (m) return "Other angle = 180° − " + m[1] + "° = " + ans;
+
+  // Average
+  m = q.match(/average of ([\d,\s]+(?:and\s+\d+)?)/i);
+  if (m) return "Add all numbers and divide by how many numbers there are = " + ans;
+
+  // Speed / Distance / Time
+  m = q.match(/travels at (\d+) km\/h for (\d+) hours/i);
+  if (m) return "Distance = speed × time = " + m[1] + " × " + m[2] + " = " + ans + " km";
+
+  m = q.match(/covers (\d+) km in (\d+) hours.*speed/i);
+  if (m) return "Speed = distance ÷ time = " + m[1] + " ÷ " + m[2] + " = " + ans + " km/h";
+
+  // Simple interest
+  m = q.match(/simple interest on \$?(\d+) at (\d+)%.*for (\d+) years/i);
+  if (m) return "SI = (P × R × T) ÷ 100 = (" + m[1] + " × " + m[2] + " × " + m[3] + ") ÷ 100 = $" + ans;
+
+  // LCM / HCF
+  m = q.match(/LCM of (\d+) and (\d+)/i);
+  if (m) return "LCM(" + m[1] + ", " + m[2] + ") = " + ans;
+
+  m = q.match(/HCF.*of (\d+) and (\d+)/i);
+  if (m) return "HCF(" + m[1] + ", " + m[2] + ") = " + ans;
+
+  // Exponents & roots
+  if (/√/.test(q)) return "Square root equals " + ans;
+  if (/\^/.test(q)) return "Evaluate the power = " + ans;
+
+  // Sequences
+  if (/comes next/i.test(q)) return "Follow the pattern/rule in the sequence; next term = " + ans;
+
+  // Fractions / Decimals
+  if (/fraction|decimal|percentage/i.test(q)) return "Convert/simplify to get " + ans;
+
+  return "Correct answer: " + ans;
+}
+
+function qaBlockHTML(q, a, cat) {
+  var base = qaHTML(q, a);
+  if (cat === "Math") {
+    var work = getMathWorking(q, a);
+    base += '<div class="mwork" style="margin-top:6px;padding:8px;border-radius:6px;background:rgba(23,115,74,.08);border-left:3px solid var(--ok);font-size:14px"><strong>Solution:</strong> ' + escQA(work) + '</div>';
+  }
+  return base;
+}
+
+study = function(c, page, list) {
+  var size = 20;
+  var pages = Math.max(1, Math.ceil(list.length / size));
+  clear(c + ": page " + (page + 1) + " of " + pages);
+  add("p", "Think of the answer, then tap the question to check.");
+
+  list.slice(page * size, (page + 1) * size).forEach(function(item) {
+    var q = item[0], a = item[1];
+    var card = document.createElement("div");
+    card.className = "item-card";
+    var b = document.createElement("button");
+    b.innerHTML = '<span class="qtext">Q: ' + escQA(q) + '</span>';
+    b.onclick = function() {
+      if (b.dataset.shown === "1") {
+        b.innerHTML = '<span class="qtext">Q: ' + escQA(q) + '</span>';
+        b.dataset.shown = "0";
+      } else {
+        b.innerHTML = qaBlockHTML(q, a, c);
+        b.dataset.shown = "1";
+      }
+    };
+    var acts = document.createElement("div");
+    acts.className = "small-actions";
+    var bmB = document.createElement("button");
+    bmB.textContent = isBookmarked(q) ? "★ Bookmarked" : "☆ Bookmark";
+    bmB.onclick = function() {
+      toggleBookmark(c, item);
+      bmB.textContent = isBookmarked(q) ? "★ Bookmarked" : "☆ Bookmark";
+    };
+    acts.append(bmB);
+    card.append(b, acts);
+    app.append(card);
+  });
+
+  if (page + 1 < pages) btn("Next page", function() { study(c, page + 1, list); }, "main");
+  if (page > 0) btn("Previous page", function() { study(c, page - 1, list); });
+  btn("Go back", function() { subject(c); });
+  scrollTo(0, 0);
+};
+
+studyNotebook = function(c, page) {
+  var list = notebooks[c] || [];
+  var size = 20;
+  var pages = Math.max(1, Math.ceil(list.length / size));
+  clear(c + " notebook study: page " + (page + 1) + " of " + pages);
+  add("p", "Think of the answer, then tap the question to check.");
+
+  list.slice(page * size, (page + 1) * size).forEach(function(item) {
+    var q = item[0], a = item[1];
+    var card = document.createElement("div");
+    card.className = "item-card";
+    var b = document.createElement("button");
+    b.innerHTML = '<span class="qtext">Q: ' + escQA(q) + '</span>';
+    b.onclick = function() {
+      if (b.dataset.shown === "1") {
+        b.innerHTML = '<span class="qtext">Q: ' + escQA(q) + '</span>';
+        b.dataset.shown = "0";
+      } else {
+        b.innerHTML = qaBlockHTML(q, a, c);
+        b.dataset.shown = "1";
+      }
+    };
+    card.append(b);
+    app.append(card);
+  });
+
+  if (page + 1 < pages) btn("Next page", function() { studyNotebook(c, page + 1); }, "main");
+  if (page > 0) btn("Previous page", function() { studyNotebook(c, page - 1); });
+  btn("Go back", function() { openNotebook(c); });
+  scrollTo(0, 0);
+};
