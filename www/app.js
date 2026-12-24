@@ -4922,3 +4922,796 @@ home();
   setTimeout(removeStartShare, 300);
   setTimeout(removeStartShare, 1200);
 })();
+
+
+/* ROBOT_MODE_V20 */
+(function(){
+  var ROBOT_CSS = `
+  body.robot-mode { padding: 0 !important; overflow: hidden !important; background: var(--bg); }
+  body.robot-mode main { max-width: 760px; width: 100%; margin: 0 auto; padding: 0 !important; height: 100dvh; height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: 0 !important; }
+  body.robot-mode main > h1 { display: none !important; }
+  body.robot-mode #app { flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; }
+  .rb-root { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, sans-serif; overflow: hidden; }
+  .rb-root button { width: auto; margin-top: 0; font: inherit; }
+  .rb-topbar { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; background: #132A63; color: #fff; border-bottom: 2px solid #F2C14E; flex-shrink: 0; }
+  .rb-back { width: auto !important; margin: 0 !important; padding: 7px 11px !important; border-radius: 10px !important; background: rgba(255,255,255,.12) !important; border: 1px solid rgba(242,193,78,.65) !important; color: #F2C14E !important; font-size: 13px !important; font-weight: 700; cursor: pointer; text-align: center !important; }
+  .rb-top-title { flex: 1; font-weight: 700; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rb-top-pill { background: #F2C14E; color: #132A63; font-weight: 800; font-size: 12px; padding: 5px 9px; border-radius: 999px; flex-shrink: 0; }
+  .rb-scroll { flex: 1; overflow-y: auto; padding: 14px 14px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; -webkit-overflow-scrolling: touch; }
+  .rb-hero { background: linear-gradient(145deg, #132A63, #1c3d8a); color: #fff; border: 2px solid #F2C14E; border-radius: 16px; padding: 16px 14px; text-align: center; box-shadow: 0 6px 20px rgba(19,42,99,.25); }
+  .rb-hero-row { display: flex; align-items: center; justify-content: center; gap: 14px; }
+  .rb-hero-side { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 70px; }
+  .rb-av-wrap { width: 52px; height: 52px; border-radius: 50%; border: 2.5px solid #F2C14E; background: #132A63; display: grid; place-items: center; overflow: hidden; }
+  .rb-av-wrap img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .rb-hero-vs { width: 44px; height: 44px; border-radius: 50%; background: #F2C14E; color: #132A63; font: 900 16px/1 system-ui, sans-serif; display: grid; place-items: center; box-shadow: 0 0 16px rgba(242,193,78,.55); animation: rbVsPulse 1.8s ease-in-out infinite; }
+  @keyframes rbVsPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+  .rb-small-label { font-size: 11.5px; color: rgba(255,255,255,.85); font-weight: 600; }
+  .rb-level-title { margin-top: 10px; font: 700 20px/1.2 Georgia, serif; color: #F2C14E; }
+  .rb-progress-track { height: 9px; border-radius: 999px; background: rgba(255,255,255,.2); overflow: hidden; margin: 8px auto 6px; max-width: 320px; }
+  .rb-progress-fill { height: 100%; background: #F2C14E; border-radius: 999px; transition: width .4s ease; }
+  .rb-hero-note { font-size: 12.5px; color: rgba(255,255,255,.88); }
+  .rb-stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .rb-stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 8px; text-align: center; }
+  .rb-stat-num { font: 800 20px/1.1 Georgia, serif; color: var(--pen); }
+  .rb-stat-lbl { font-size: 11px; opacity: .7; margin-top: 2px; text-transform: uppercase; letter-spacing: .05em; }
+  .rb-sec-title { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--pen); margin: 6px 2px 0; }
+  .rb-cat-row { display: flex; flex-wrap: wrap; gap: 7px; }
+  .rb-cat-btn { padding: 8px 12px !important; border-radius: 999px !important; border: 1.5px solid var(--line) !important; background: var(--card) !important; color: var(--ink) !important; font-size: 13.5px !important; font-weight: 600; cursor: pointer; text-align: center !important; }
+  .rb-cat-btn.active { background: #132A63 !important; color: #F2C14E !important; border-color: #F2C14E !important; }
+  .rb-start-btn { width: 100% !important; margin-top: 6px !important; padding: 16px 14px !important; border-radius: 14px !important; border: 2px solid #F2C14E !important; background: #132A63 !important; color: #F2C14E !important; font-size: 18px !important; font-weight: 800; text-align: center !important; cursor: pointer; box-shadow: 0 4px 16px rgba(19,42,99,.22); }
+  .rb-start-btn:active { transform: scale(.99); }
+  .rb-start-sub { font-size: 13px; font-weight: 600; opacity: .85; }
+  .rb-note { font-size: 12.5px; opacity: .72; line-height: 1.4; margin: 4px 2px 0; }
+  .rb-vs-board { display: flex; align-items: stretch; gap: 8px; }
+  .rb-player { flex: 1; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 8px 6px; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .rb-player.me { border-color: var(--pen); }
+  .rb-player.bot { border-color: #F2C14E; }
+  .rb-pname { font-size: 12px; font-weight: 700; }
+  .rb-pscore { font: 800 22px/1.1 Georgia, serif; color: var(--pen); }
+  .rb-player.bot .rb-pscore { color: #132A63; }
+  :root.dark .rb-player.bot .rb-pscore { color: #F2C14E; }
+  .rb-vs { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 58px; }
+  .rb-vs span:first-child { width: 42px; height: 42px; border-radius: 50%; background: #132A63; color: #F2C14E; border: 2px solid #F2C14E; font: 900 14px/1 system-ui, sans-serif; display: grid; place-items: center; }
+  .rb-round { font-size: 11px; font-weight: 700; margin-top: 4px; opacity: .8; white-space: nowrap; }
+  .rb-timer-row { display: flex; align-items: center; gap: 8px; }
+  .rb-timer-track { flex: 1; height: 9px; border-radius: 999px; background: var(--line); overflow: hidden; }
+  .rb-timer-fill { height: 100%; width: 100%; background: #F2C14E; border-radius: 999px; transition: width .12s linear; }
+  .rb-time-text { font-weight: 800; font-size: 14px; min-width: 36px; text-align: right; color: var(--pen); }
+  .rb-qcard { background: var(--card); border: 1px solid var(--line); border-left: 4px solid #F2C14E; border-radius: 14px; padding: 14px; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+  .rb-cat-tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--pen); opacity: .85; margin-bottom: 6px; }
+  .rb-question { font: 700 19px/1.35 Georgia, serif; color: var(--pen); }
+  .rb-bot-status { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); font-size: 13.5px; font-weight: 600; }
+  .rb-bot-status.thinking { border-color: #F2C14E; }
+  .rb-bot-status.correct { border-color: var(--ok); color: var(--ok); background: rgba(23,115,74,.08); }
+  .rb-bot-status.wrong { border-color: var(--no); color: var(--no); background: rgba(179,38,30,.08); }
+  .rb-bot-mini { width: 26px; height: 26px; border-radius: 50%; border: 2px solid #F2C14E; background: #132A63; display: inline-grid; place-items: center; font-size: 14px; flex-shrink: 0; }
+  .rb-dots i { font-style: normal; animation: rbDots 1.2s infinite; display: inline-block; }
+  .rb-dots i:nth-child(2) { animation-delay: .2s; }
+  .rb-dots i:nth-child(3) { animation-delay: .4s; }
+  @keyframes rbDots { 0%, 60%, 100% { opacity: .25; } 30% { opacity: 1; } }
+  .rb-options { display: flex; flex-direction: column; gap: 8px; }
+  .rb-opt { width: 100% !important; margin: 0 !important; padding: 13px 14px !important; border-radius: 12px !important; border: 1.5px solid var(--line) !important; background: var(--card) !important; color: var(--ink) !important; text-align: left !important; font-size: 15.5px !important; font-weight: 500; cursor: pointer; line-height: 1.35; }
+  .rb-opt:disabled { cursor: default; opacity: .92; }
+  .rb-opt.correct { border: 2.5px solid var(--ok) !important; background: rgba(23,115,74,.12) !important; color: var(--ok) !important; font-weight: 700; }
+  .rb-opt.wrong { border: 2.5px solid var(--no) !important; background: rgba(179,38,30,.1) !important; color: var(--no) !important; }
+  .rb-banner { padding: 11px 13px; border-radius: 12px; font-weight: 700; font-size: 14.5px; text-align: center; }
+  .rb-banner.ok { background: rgba(23,115,74,.12); border: 1.5px solid var(--ok); color: var(--ok); }
+  .rb-banner.no { background: rgba(179,38,30,.1); border: 1.5px solid var(--no); color: var(--no); }
+  .rb-next-btn { width: 100% !important; margin-top: 4px !important; padding: 14px !important; border-radius: 12px !important; border: 2px solid #F2C14E !important; background: #132A63 !important; color: #F2C14E !important; font-weight: 800; font-size: 16px !important; text-align: center !important; cursor: pointer; }
+  .rb-end-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px 18px calc(24px + env(safe-area-inset-bottom)); gap: 6px; }
+  .rb-end-emoji { font-size: 64px; line-height: 1.1; animation: rbBounce .7s ease both; }
+  @keyframes rbBounce { 0% { transform: scale(.5); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+  .rb-end-title { font: 700 25px/1.25 Georgia, serif; color: var(--pen); }
+  .rb-end-sub { font-size: 14px; opacity: .82; max-width: 320px; }
+  .rb-end-score { margin-top: 10px; display: flex; align-items: center; gap: 10px; background: var(--card); border: 1.5px solid #F2C14E; border-radius: 14px; padding: 12px 18px; font-weight: 800; font-size: 18px; }
+  .rb-end-me { color: var(--pen); }
+  .rb-end-bot { color: #132A63; }
+  :root.dark .rb-end-bot { color: #F2C14E; }
+  .rb-end-xp { margin-top: 6px; font-weight: 800; color: var(--ok); font-size: 15px; }
+  .rb-end-btn { width: min(320px, 100%) !important; margin-top: 8px !important; padding: 13px 14px !important; border-radius: 12px !important; border: 1.5px solid var(--line) !important; background: var(--card) !important; color: var(--ink) !important; font-weight: 700; font-size: 15px !important; text-align: center !important; cursor: pointer; }
+  .rb-end-btn.main { background: #132A63 !important; color: #F2C14E !important; border-color: #F2C14E !important; }
+  `;
+
+  var st = document.getElementById("robot-mode-style");
+  if (!st) { st = document.createElement("style"); st.id = "robot-mode-style"; document.head.appendChild(st); }
+  st.textContent = ROBOT_CSS;
+
+  var robotState = load("robotMode", { level: 1, best: 1, wins: 0, losses: 0, category: "Mixed", champion: false });
+  if (!robotState || typeof robotState !== "object") robotState = { level: 1, best: 1, wins: 0, losses: 0, category: "Mixed", champion: false };
+  robotState.level = Math.max(1, Math.min(100, Number(robotState.level) || 1));
+  robotState.best = Math.max(robotState.level, Number(robotState.best) || 1);
+  robotState.wins = Number(robotState.wins) || 0;
+  robotState.losses = Number(robotState.losses) || 0;
+  if (!robotState.category) robotState.category = "Mixed";
+
+  var robotTimer = null;
+  var robotMatch = null;
+
+  function saveRobotState(){ try { save("robotMode", robotState); } catch(e){} }
+  function stopRobotTimer(){ if (robotTimer) { clearInterval(robotTimer); robotTimer = null; } }
+
+  function robotDifficulty(level){
+    var t = (Math.max(1, Math.min(100, level)) - 1) / 99;
+    return {
+      t: t,
+      accuracy: 0.35 + 0.58 * Math.pow(t, 0.85),
+      baseTime: 12.5 - 9.5 * Math.pow(t, 0.8),
+      jitter: 1.2 - 0.7 * t,
+      playerTime: Math.round(20 - 6 * t)
+    };
+  }
+  function robotTier(level){
+    if (level <= 10) return "Rookie Bot";
+    if (level <= 25) return "Trainee Bot";
+    if (level <= 45) return "Challenger Bot";
+    if (level <= 65) return "Smart Bot";
+    if (level <= 85) return "Master Bot";
+    if (level < 100) return "Boss Bot";
+    return "Legendary Boss Bot";
+  }
+  function robotBadgeHTML(size){
+    var s = size || 44;
+    return '<span class="rb-bot-badge" style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;border:2.5px solid #F2C14E;background:#132A63;display:inline-grid;place-items:center;font-size:' + Math.round(s * 0.55) + 'px;line-height:1">🤖</span>';
+  }
+
+  function collectRobotPool(cat){
+    var cats = (cat === "Mixed" || !bank[cat]) ? Object.keys(bank) : [cat];
+    var out = [];
+    cats.forEach(function(c){
+      if (!bank[c]) return;
+      bank[c].forEach(function(item){ if (Array.isArray(item) && item.length === 5) out.push(item); });
+    });
+    return out;
+  }
+  function shuffleArr(a){
+    var arr = a.slice();
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+  function pickRobotQuestions(cat, level){
+    var cats = (cat === "Mixed" || !bank[cat]) ? Object.keys(bank) : [cat];
+    var easy = [], med = [], hard = [];
+    cats.forEach(function(c){
+      if (!bank[c]) return;
+      var p = (typeof pools === "function") ? pools(c) : [bank[c], [], []];
+      easy.push.apply(easy, p[0] || []);
+      med.push.apply(med, p[1] || []);
+      hard.push.apply(hard, p[2] || []);
+    });
+    easy = easy.filter(function(e){ return Array.isArray(e) && e.length === 5; });
+    med = med.filter(function(e){ return Array.isArray(e) && e.length === 5; });
+    hard = hard.filter(function(e){ return Array.isArray(e) && e.length === 5; });
+    var t = (level - 1) / 99;
+    var picks = [];
+    var used = new Set();
+    function draw(list, n){
+      var pool = shuffleArr(list);
+      var got = 0;
+      for (var i = 0; i < pool.length && got < n; i++) {
+        var q = pool[i];
+        if (used.has(q[0])) continue;
+        used.add(q[0]); picks.push(q); got++;
+      }
+    }
+    if (t < 0.25) { draw(easy, 3); draw(med, 2); }
+    else if (t < 0.55) { draw(easy, 1); draw(med, 2); draw(hard, 2); }
+    else if (t < 0.8) { draw(med, 2); draw(hard, 3); }
+    else { draw(hard, 4); draw(med, 1); }
+    if (picks.length < 5) {
+      var all = shuffleArr(easy.concat(med, hard));
+      for (var k = 0; k < all.length && picks.length < 5; k++) {
+        if (!used.has(all[k][0])) { used.add(all[k][0]); picks.push(all[k]); }
+      }
+    }
+    return picks;
+  }
+  function buildRobotRound(item){
+    var correct = item[1];
+    var opts = [item[1], item[2], item[3], item[4]];
+    var mapped = opts.map(function(t, i){ return { t: t, correct: i === 0 }; });
+    for (var i = mapped.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = mapped[i]; mapped[i] = mapped[j]; mapped[j] = tmp;
+    }
+    return {
+      q: item[0],
+      correctText: correct,
+      opts: mapped.map(function(x){ return x.t; }),
+      correctIdx: mapped.findIndex(function(x){ return x.correct; })
+    };
+  }
+  function getExtraRobotRound(cat, usedSet){
+    var pool = collectRobotPool(cat);
+    var fresh = pool.filter(function(e){ return !usedSet.has(e[0]); });
+    var src = fresh.length ? fresh : pool;
+    if (!src.length) return null;
+    var item = src[Math.floor(Math.random() * src.length)];
+    usedSet.add(item[0]);
+    return buildRobotRound(item);
+  }
+
+  function leaveRobotToHome(){
+    stopRobotTimer();
+    robotMatch = null;
+    document.body.classList.remove("robot-mode");
+    if (typeof home === "function") home();
+  }
+
+  function robotMenuScreen(){
+    stopRobotTimer();
+    robotMatch = null;
+    document.body.classList.remove("ai-chat-mode");
+    if (typeof clear === "function") clear("Play with Robot");
+    app.replaceChildren();
+    document.body.classList.add("robot-mode");
+
+    var root = document.createElement("div");
+    root.id = "robot-root";
+    root.className = "rb-root";
+
+    var top = document.createElement("div");
+    top.className = "rb-topbar";
+    top.innerHTML =
+      '<button type="button" class="rb-back" id="rb-menu-back">Go back</button>' +
+      '<div class="rb-top-title">🤖 Robot Challenge</div>' +
+      '<div class="rb-top-pill">Lv ' + robotState.level + '/100</div>';
+    root.appendChild(top);
+
+    var scroll = document.createElement("div");
+    scroll.className = "rb-scroll";
+    root.appendChild(scroll);
+
+    var level = robotState.level;
+    var tier = robotTier(level);
+    var pct = Math.round((level / 100) * 100);
+    var meAv = (typeof avatarDisplayHTML === "function") ? avatarDisplayHTML(48) : ((profile && profile.avatar) || "🎓");
+
+    var hero = document.createElement("div");
+    hero.className = "rb-hero";
+    hero.innerHTML =
+      '<div class="rb-hero-row">' +
+        '<div class="rb-hero-side"><div class="rb-av-wrap">' + meAv + '</div><div class="rb-small-label">You</div></div>' +
+        '<div class="rb-hero-vs">VS</div>' +
+        '<div class="rb-hero-side"><div class="rb-av-wrap">' + robotBadgeHTML(48) + '</div><div class="rb-small-label">' + tier + '</div></div>' +
+      '</div>' +
+      '<div class="rb-level-title">Level ' + level + ' of 100</div>' +
+      '<div class="rb-progress-track"><div class="rb-progress-fill" style="width:' + pct + '%"></div></div>' +
+      '<div class="rb-hero-note">' + (robotState.champion ? '👑 You beat all 100 Robot Levels!' : ('Win Level ' + level + ' to unlock ' + (level < 100 ? ('Level ' + (level + 1)) : 'Champion status'))) + '</div>';
+    scroll.appendChild(hero);
+
+    var statsRow = document.createElement("div");
+    statsRow.className = "rb-stats-row";
+    statsRow.innerHTML =
+      '<div class="rb-stat"><div class="rb-stat-num">' + robotState.wins + '</div><div class="rb-stat-lbl">Wins</div></div>' +
+      '<div class="rb-stat"><div class="rb-stat-num">' + robotState.losses + '</div><div class="rb-stat-lbl">Losses</div></div>' +
+      '<div class="rb-stat"><div class="rb-stat-num">' + robotState.best + '</div><div class="rb-stat-lbl">Best Lv</div></div>';
+    scroll.appendChild(statsRow);
+
+    var catTitle = document.createElement("div");
+    catTitle.className = "rb-sec-title";
+    catTitle.textContent = "Category";
+    scroll.appendChild(catTitle);
+
+    var catRow = document.createElement("div");
+    catRow.className = "rb-cat-row";
+    ["Mixed"].concat(Object.keys(bank)).forEach(function(cat, i, arr){
+      if (arr.indexOf(cat) !== i) return;
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "rb-cat-btn" + (robotState.category === cat ? " active" : "");
+      b.textContent = cat;
+      b.onclick = function(){
+        robotState.category = cat;
+        saveRobotState();
+        robotMenuScreen();
+      };
+      catRow.appendChild(b);
+    });
+    scroll.appendChild(catRow);
+
+    var startBtn = document.createElement("button");
+    startBtn.type = "button";
+    startBtn.className = "rb-start-btn";
+    startBtn.innerHTML = '▶️ Start Level ' + level + ' <span class="rb-start-sub">(' + escQA(robotState.category) + ')</span>';
+    startBtn.onclick = function(){ robotStartMatch(robotState.category, level); };
+    scroll.appendChild(startBtn);
+
+    var note = document.createElement("p");
+    note.className = "rb-note";
+    note.textContent = "Each level has 5 questions. Every level makes the Robot faster and smarter. Beat it to reach Level 100 and become Champion!";
+    scroll.appendChild(note);
+
+    root.querySelector("#rb-menu-back").onclick = function(){ leaveRobotToHome(); };
+    app.appendChild(root);
+  }
+
+  function robotStartMatch(cat, level){
+    stopRobotTimer();
+    document.body.classList.remove("ai-chat-mode");
+    if (typeof clear === "function") clear("Robot Match");
+    app.replaceChildren();
+    document.body.classList.add("robot-mode");
+
+    var items = pickRobotQuestions(cat, level);
+    var rounds = [];
+    var used = new Set();
+    items.slice(0, 5).forEach(function(item){
+      rounds.push(buildRobotRound(item));
+      used.add(item[0]);
+    });
+    while (rounds.length < 5) {
+      var extra = getExtraRobotRound(cat, used);
+      if (!extra) break;
+      rounds.push(extra);
+    }
+    if (!rounds.length) {
+      alert("Not enough questions for Robot Mode.");
+      robotMenuScreen();
+      return;
+    }
+
+    robotMatch = {
+      cat: cat,
+      level: level,
+      diff: robotDifficulty(level),
+      rounds: rounds,
+      idx: 0,
+      totalNormal: rounds.length,
+      playerScore: 0,
+      botScore: 0,
+      playerCorrect: 0,
+      botCorrect: 0,
+      sudden: false,
+      suddenRoundsPlayed: 0,
+      lastSuddenDecided: false,
+      usedQuestions: used
+    };
+    renderMatchRound();
+  }
+
+  function renderMatchRound(){
+    stopRobotTimer();
+    var M = robotMatch;
+    if (!M) return;
+    var round = M.rounds[M.idx];
+    if (!round) { finishMatch(M.playerScore > M.botScore); return; }
+
+    app.replaceChildren();
+    var root = document.createElement("div");
+    root.id = "rb-match-root";
+    root.className = "rb-root";
+
+    var top = document.createElement("div");
+    top.className = "rb-topbar";
+    top.innerHTML =
+      '<button type="button" class="rb-back" id="rb-exit-btn">✕ Exit</button>' +
+      '<div class="rb-top-title">🤖 Robot Match</div>' +
+      '<div class="rb-top-pill">Lv ' + M.level + '</div>';
+    root.appendChild(top);
+
+    var scroll = document.createElement("div");
+    scroll.className = "rb-scroll";
+    root.appendChild(scroll);
+
+    var meAv = (typeof avatarDisplayHTML === "function") ? avatarDisplayHTML(40) : ((profile && profile.avatar) || "🎓");
+    var vs = document.createElement("div");
+    vs.className = "rb-vs-board";
+    vs.innerHTML =
+      '<div class="rb-player me"><div class="rb-av-wrap">' + meAv + '</div><div class="rb-pname">You</div><div class="rb-pscore" id="rb-my-score">' + M.playerScore + '</div></div>' +
+      '<div class="rb-vs"><span>VS</span><div class="rb-round">Q ' + (M.idx + 1) + (M.sudden ? ' · SD' : ' / ' + M.totalNormal) + '</div></div>' +
+      '<div class="rb-player bot"><div class="rb-av-wrap">' + robotBadgeHTML(40) + '</div><div class="rb-pname">Bot Lv ' + M.level + '</div><div class="rb-pscore" id="rb-bot-score">' + M.botScore + '</div></div>';
+    scroll.appendChild(vs);
+
+    var diff = M.diff;
+    var playerTime = diff.playerTime;
+
+    var timerRow = document.createElement("div");
+    timerRow.className = "rb-timer-row";
+    timerRow.innerHTML =
+      '<div class="rb-timer-track"><div class="rb-timer-fill" id="rb-timer-fill" style="width:100%"></div></div>' +
+      '<div class="rb-time-text" id="rb-time-text">' + playerTime + 's</div>';
+    scroll.appendChild(timerRow);
+
+    var qcard = document.createElement("div");
+    qcard.className = "rb-qcard";
+    qcard.innerHTML =
+      '<div class="rb-cat-tag">' + escQA(M.cat) + ' • Level ' + M.level + '</div>' +
+      '<div class="rb-question">' + escQA(round.q) + '</div>';
+    scroll.appendChild(qcard);
+
+    var botStatus = document.createElement("div");
+    botStatus.id = "rb-bot-status";
+    botStatus.className = "rb-bot-status thinking";
+    botStatus.innerHTML = '<span class="rb-bot-mini">🤖</span><span class="rb-bot-text">Robot is thinking<span class="rb-dots"><i>.</i><i>.</i><i>.</i></span></span>';
+    scroll.appendChild(botStatus);
+
+    var optsWrap = document.createElement("div");
+    optsWrap.className = "rb-options";
+    var optionButtons = [];
+    round.opts.forEach(function(opt, i){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "rb-opt";
+      b.textContent = opt;
+      b.onclick = function(){ onPlayerPick(i, b); };
+      optionButtons.push(b);
+      optsWrap.appendChild(b);
+    });
+    scroll.appendChild(optsWrap);
+
+    var banner = document.createElement("div");
+    banner.id = "rb-result-banner";
+    banner.className = "rb-banner";
+    banner.style.display = "none";
+    scroll.appendChild(banner);
+
+    var nextWrap = document.createElement("div");
+    nextWrap.id = "rb-next-wrap";
+    nextWrap.style.display = "none";
+    scroll.appendChild(nextWrap);
+
+    var myScoreEl = root.querySelector("#rb-my-score");
+    var botScoreEl = root.querySelector("#rb-bot-score");
+    var timerFillEl = root.querySelector("#rb-timer-fill");
+    var timeTextEl = root.querySelector("#rb-time-text");
+
+    var startTs = Date.now();
+    var rawBotTime = diff.baseTime + (Math.random() * 2 - 1) * diff.jitter;
+    var botDueAt = Math.max(1.8, Math.min(playerTime - 0.5, rawBotTime));
+
+    var qState = {
+      playerAnswered: false,
+      playerCorrect: false,
+      pickedIdx: null,
+      botAnswered: false,
+      botCorrect: false,
+      botPoints: 0,
+      botWillBeCorrect: Math.random() < diff.accuracy,
+      botDueAt: botDueAt,
+      timeLeft: playerTime,
+      frozenTime: null,
+      finalized: false,
+      playerPoints: 0
+    };
+
+    function disableOptions(){
+      optionButtons.forEach(function(b){ b.disabled = true; });
+    }
+    function highlightCorrect(){
+      if (optionButtons[round.correctIdx]) optionButtons[round.correctIdx].classList.add("correct");
+    }
+    function showBanner(text, tone){
+      banner.style.display = "block";
+      banner.className = "rb-banner " + (tone === "ok" ? "ok" : "no");
+      banner.textContent = text;
+    }
+
+    function botAnswerNow(){
+      if (qState.botAnswered) return;
+      qState.botAnswered = true;
+      qState.botCorrect = qState.botWillBeCorrect;
+      var bonus = qState.botCorrect ? Math.max(0, Math.min(5, Math.round((playerTime - qState.botDueAt) / 2.4))) : 0;
+      qState.botPoints = qState.botCorrect ? 10 + bonus : 0;
+      M.botScore += qState.botPoints;
+      if (qState.botCorrect) M.botCorrect++;
+      if (botScoreEl) botScoreEl.textContent = M.botScore;
+      botStatus.className = "rb-bot-status " + (qState.botCorrect ? "correct" : "wrong");
+      botStatus.innerHTML = '<span class="rb-bot-mini">🤖</span><span class="rb-bot-text">' +
+        (qState.botCorrect ? ('Robot answered ✅ (+' + qState.botPoints + ' pts)') : 'Robot missed ❌') + '</span>';
+      if (qState.playerAnswered) finalizeRound();
+    }
+
+    function onPlayerPick(idx, btnEl){
+      if (qState.playerAnswered || qState.finalized) return;
+      qState.playerAnswered = true;
+      qState.pickedIdx = idx;
+      qState.frozenTime = qState.timeLeft;
+      var isCorrect = idx === round.correctIdx;
+      qState.playerCorrect = isCorrect;
+      var bonus = isCorrect ? Math.max(0, Math.min(5, Math.floor(qState.timeLeft / 3))) : 0;
+      qState.playerPoints = isCorrect ? 10 + bonus : 0;
+      M.playerScore += qState.playerPoints;
+      if (isCorrect) M.playerCorrect++;
+      if (myScoreEl) myScoreEl.textContent = M.playerScore;
+      if (typeof feedback === "function") feedback(isCorrect);
+      disableOptions();
+      highlightCorrect();
+      if (!isCorrect && btnEl) btnEl.classList.add("wrong");
+      showBanner(isCorrect ? ('✅ Correct! +' + qState.playerPoints + ' pts') : ('❌ Wrong. Answer: ' + round.correctText), isCorrect ? "ok" : "no");
+
+      if (!qState.botAnswered) {
+        var nowSec = (Date.now() - startTs) / 1000;
+        qState.botDueAt = Math.min(qState.botDueAt, nowSec + 1.2);
+        if (nowSec >= qState.botDueAt) botAnswerNow();
+      } else {
+        finalizeRound();
+      }
+    }
+
+    function playerTimeUp(){
+      if (qState.playerAnswered || qState.finalized) return;
+      qState.playerAnswered = true;
+      qState.playerCorrect = false;
+      qState.pickedIdx = null;
+      qState.frozenTime = 0;
+      disableOptions();
+      highlightCorrect();
+      showBanner("⏱ Time is up! Answer: " + round.correctText, "no");
+      if (!qState.botAnswered) botAnswerNow();
+      finalizeRound();
+    }
+
+    function finalizeRound(){
+      if (qState.finalized) return;
+      qState.finalized = true;
+      stopRobotTimer();
+      var label = "Next Question ▶";
+      if (M.sudden) {
+        M.suddenRoundsPlayed = (M.suddenRoundsPlayed || 0) + 1;
+        M.lastSuddenDecided = (qState.playerCorrect !== qState.botCorrect);
+        label = M.lastSuddenDecided ? "See Final Result 🏁" : "Next Sudden Death ⚡";
+      } else if (M.idx + 1 >= M.totalNormal) {
+        label = (M.playerScore === M.botScore) ? "Sudden Death ⚡" : "See Final Result 🏁";
+      }
+      var nb = document.createElement("button");
+      nb.type = "button";
+      nb.className = "rb-next-btn";
+      nb.textContent = label;
+      nb.onclick = function(){ goNextRound(); };
+      nextWrap.innerHTML = "";
+      nextWrap.appendChild(nb);
+      nextWrap.style.display = "block";
+      nb.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function goNextRound(){
+      if (M.sudden) {
+        if (M.lastSuddenDecided) { finishMatch(M.playerScore > M.botScore); return; }
+        if (M.suddenRoundsPlayed >= 5) { finishMatch(true); return; }
+        var ex = getExtraRobotRound(M.cat, M.usedQuestions);
+        if (!ex) { finishMatch(M.playerScore > M.botScore); return; }
+        M.rounds.push(ex);
+        M.idx = M.rounds.length - 1;
+        renderMatchRound();
+        return;
+      }
+      M.idx++;
+      if (M.idx >= M.totalNormal) {
+        if (M.playerScore === M.botScore) {
+          M.sudden = true;
+          M.suddenRoundsPlayed = 0;
+          var ex2 = getExtraRobotRound(M.cat, M.usedQuestions);
+          if (!ex2) { finishMatch(true); return; }
+          M.rounds.push(ex2);
+          M.idx = M.rounds.length - 1;
+          renderMatchRound();
+          return;
+        }
+        finishMatch(M.playerScore > M.botScore);
+        return;
+      }
+      renderMatchRound();
+    }
+
+    robotTimer = setInterval(function(){
+      if (!document.getElementById("rb-match-root")) { stopRobotTimer(); return; }
+      if (qState.finalized) { stopRobotTimer(); return; }
+      var elapsed = (Date.now() - startTs) / 1000;
+      var remain = qState.playerAnswered
+        ? (qState.frozenTime != null ? qState.frozenTime : qState.timeLeft)
+        : Math.max(0, playerTime - elapsed);
+      qState.timeLeft = remain;
+      if (timerFillEl) timerFillEl.style.width = Math.max(0, (remain / playerTime) * 100) + "%";
+      if (timeTextEl) timeTextEl.textContent = Math.ceil(remain) + "s";
+      if (!qState.botAnswered && elapsed >= qState.botDueAt) botAnswerNow();
+      if (!qState.playerAnswered && remain <= 0) playerTimeUp();
+      if (qState.playerAnswered && qState.botAnswered && !qState.finalized) finalizeRound();
+    }, 100);
+
+    root.querySelector("#rb-exit-btn").onclick = function(){
+      if (confirm("Exit this match?")) robotMenuScreen();
+    };
+
+    app.appendChild(root);
+  }
+
+  function finishMatch(playerWon){
+    stopRobotTimer();
+    var M = robotMatch;
+    if (!M) return;
+    robotEndMatch(M, playerWon);
+  }
+
+  function robotEndMatch(M, playerWon){
+    robotMatch = null;
+    if (typeof clear === "function") clear("Match Result");
+    app.replaceChildren();
+    document.body.classList.add("robot-mode");
+
+    var clearedLevel = M.level;
+    var xpGain = 0;
+
+    if (playerWon) {
+      robotState.wins++;
+      if (clearedLevel < 100) {
+        robotState.level = clearedLevel + 1;
+        robotState.best = Math.max(robotState.best, robotState.level);
+      } else {
+        robotState.champion = true;
+        robotState.best = 100;
+      }
+      saveRobotState();
+
+      xpGain = 25 + Math.floor(clearedLevel / 2);
+      profile.xp = (profile.xp || 0) + xpGain;
+      profile.level = Math.floor(profile.xp / 100) + 1;
+      try { save("profile", profile); } catch(e){}
+
+      try {
+        if (typeof stats !== "undefined") {
+          stats.games = (stats.games || 0) + 1;
+          stats.right = (stats.right || 0) + (M.playerCorrect || 0);
+          stats.total = (stats.total || 0) + M.totalNormal;
+          save("stats", stats);
+        }
+      } catch(e){}
+
+      if (typeof unlockBadge === "function") {
+        unlockBadge("robot_first", "Robot Slayer");
+        if (clearedLevel >= 10) unlockBadge("robot_10", "Beat Level 10 Bot");
+        if (clearedLevel >= 25) unlockBadge("robot_25", "Beat Level 25 Bot");
+        if (clearedLevel >= 50) unlockBadge("robot_50", "Beat Level 50 Bot");
+        if (clearedLevel >= 100) unlockBadge("robot_100", "Robot Champion");
+      }
+    } else {
+      robotState.losses++;
+      saveRobotState();
+    }
+
+    var root = document.createElement("div");
+    root.id = "rb-end-root";
+    root.className = "rb-root";
+    root.innerHTML =
+      '<div class="rb-topbar">' +
+        '<button type="button" class="rb-back" id="rb-end-menu-btn">Robot Menu</button>' +
+        '<div class="rb-top-title">' + (playerWon ? "🏆 Victory" : "💀 Defeat") + '</div>' +
+        '<div class="rb-top-pill">Lv ' + M.level + '</div>' +
+      '</div>';
+
+    var wrap = document.createElement("div");
+    wrap.className = "rb-end-wrap";
+    var emoji = playerWon ? (clearedLevel >= 100 ? "👑" : "🏆") : "💀";
+    var title = playerWon
+      ? (clearedLevel >= 100 ? "CHAMPION!" : ("Victory! Level " + clearedLevel + " Cleared!"))
+      : "Defeated by Robot";
+    var subtitle = playerWon
+      ? (clearedLevel < 100
+          ? ("Next: Level " + robotState.level + " (" + robotTier(robotState.level) + ")")
+          : "You beat all 100 Robot Levels!")
+      : "The Robot won this round. Try again to advance!";
+
+    wrap.innerHTML =
+      '<div class="rb-end-emoji">' + emoji + '</div>' +
+      '<div class="rb-end-title">' + title + '</div>' +
+      '<div class="rb-end-sub">' + subtitle + '</div>' +
+      '<div class="rb-end-score">' +
+        '<span class="rb-end-me">You ' + M.playerScore + '</span>' +
+        '<span>—</span>' +
+        '<span class="rb-end-bot">' + M.botScore + ' Bot</span>' +
+      '</div>' +
+      (playerWon ? ('<div class="rb-end-xp">+' + xpGain + ' XP earned!</div>') : '');
+
+    root.appendChild(wrap);
+    app.appendChild(root);
+
+    root.querySelector("#rb-end-menu-btn").onclick = function(){ robotMenuScreen(); };
+
+    function addEndBtn(text, fn, primary){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "rb-end-btn" + (primary ? " main" : "");
+      b.textContent = text;
+      b.onclick = fn;
+      wrap.appendChild(b);
+    }
+
+    if (playerWon && clearedLevel < 100) {
+      addEndBtn("▶️ Play Level " + robotState.level + " (" + robotTier(robotState.level) + ")", function(){
+        robotStartMatch(M.cat, robotState.level);
+      }, true);
+    } else if (playerWon && clearedLevel >= 100) {
+      addEndBtn("👑 Replay Level 100", function(){ robotStartMatch(M.cat, 100); }, true);
+    } else if (!playerWon) {
+      addEndBtn("🔁 Try Again Level " + M.level, function(){ robotStartMatch(M.cat, M.level); }, true);
+    }
+
+    addEndBtn("🤖 Robot Menu", function(){ robotMenuScreen(); });
+    addEndBtn("🏠 Back to Home", function(){ leaveRobotToHome(); });
+  }
+
+  window.robotMenuScreen = robotMenuScreen;
+
+  // Add "Play with Robot" button on Home (after Ask Smart GK AI)
+  if (typeof home === "function") {
+    var prevHomeV20 = home;
+    home = function(){
+      stopRobotTimer();
+      robotMatch = null;
+      document.body.classList.remove("robot-mode");
+      var res = prevHomeV20.apply(this, arguments);
+      try {
+        var aiBtn = null;
+        app.querySelectorAll("button").forEach(function(b){
+          if (!aiBtn && /Ask Smart GK AI/i.test(b.textContent || "")) aiBtn = b;
+        });
+        var rbBtn = document.createElement("button");
+        rbBtn.id = "home-robot-btn";
+        rbBtn.className = "main";
+        rbBtn.textContent = "🤖 Play with Robot (Level " + robotState.level + "/100)";
+        rbBtn.style.textAlign = "center";
+        rbBtn.onclick = function(){ robotMenuScreen(); };
+        if (aiBtn && aiBtn.parentNode) {
+          aiBtn.parentNode.insertBefore(rbBtn, aiBtn.nextSibling);
+        } else {
+          var grid = app.querySelector(".grid2");
+          if (grid && grid.parentNode) grid.parentNode.insertBefore(rbBtn, grid);
+          else app.appendChild(rbBtn);
+        }
+      } catch(e){}
+      return res;
+    };
+  }
+
+  // Add Robot item in Home ☰ menu
+  if (typeof window.homeMenuOpen === "function") {
+    var origOpenV20 = window.homeMenuOpen;
+    window.homeMenuOpen = function(){
+      origOpenV20.apply(this, arguments);
+      setTimeout(function(){
+        var body = document.getElementById("home-drawer-body");
+        if (!body || document.getElementById("home-drawer-robot")) return;
+        var b = document.createElement("button");
+        b.id = "home-drawer-robot";
+        b.type = "button";
+        b.className = "home-drawer-btn";
+        b.innerHTML = '<span>🤖</span><span>Play with Robot (Lv ' + robotState.level + ')</span>';
+        b.onclick = function(){ if (window.homeMenuClose) window.homeMenuClose(); robotMenuScreen(); };
+        var navBtn = null;
+        body.querySelectorAll("button").forEach(function(x){
+          if (!navBtn && /Back to Start Screen/i.test(x.textContent || "")) navBtn = x;
+        });
+        if (navBtn) {
+          var sec = document.createElement("div");
+          sec.className = "home-drawer-sec";
+          sec.textContent = "Robot Mode";
+          body.insertBefore(sec, navBtn);
+          body.insertBefore(b, navBtn);
+        } else {
+          body.appendChild(b);
+        }
+      }, 20);
+    };
+  }
+
+  // Hardware back button support
+  try {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && window.Capacitor.Plugins.App.addListener) {
+      if (!window.__robotV20Back) {
+        window.__robotV20Back = true;
+        window.Capacitor.Plugins.App.addListener("backButton", function(){
+          if (!document.body.classList.contains("robot-mode")) return;
+          if (document.getElementById("rb-match-root") || document.getElementById("rb-end-root")) {
+            robotMenuScreen();
+            return;
+          }
+          leaveRobotToHome();
+        });
+      }
+    }
+  } catch(e){}
+
+  try { if (typeof home === "function") home(); } catch(e){}
+})();
