@@ -3647,7 +3647,7 @@ home = function(){
 home();
 
 
-/* AI_CHAT_UI_V14 */
+/* AI_CHAT_UI_V15 */
 (function(){
   var CSS = `
   body.ai-chat-mode { padding: 0 !important; overflow: hidden !important; background: var(--bg); }
@@ -3656,28 +3656,30 @@ home();
   body.ai-chat-mode #app { flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; }
   .ai-root { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
   .ai-root button { width: auto; margin-top: 0; font: inherit; }
-  .ai-header { display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; border-bottom: 1px solid var(--line); background: var(--card); flex-shrink: 0; }
-  .ai-back { padding: 7px 10px; border-radius: 10px; background: transparent; border: 1px solid var(--line); color: var(--ink); font-size: 14px; text-align: center; cursor: pointer; }
+  .ai-header { display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; border-bottom: 2px solid #F2C14E; background: #132A63; color: #fff; flex-shrink: 0; }
+  .ai-back { padding: 7px 11px; border-radius: 10px; background: rgba(255,255,255,.12); border: 1px solid rgba(242,193,78,.6); color: #F2C14E; font-size: 14px; text-align: center; cursor: pointer; font-weight: 600; }
   .ai-title-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
-  .ai-title { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 6px; }
-  .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); display: inline-block; }
-  .ai-sub { font-size: 11px; opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ai-new { padding: 7px 10px; border-radius: 10px; background: transparent; border: 1px solid var(--line); color: var(--ink); font-size: 13px; cursor: pointer; text-align: center; }
+  .ai-title { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 7px; color: #fff; }
+  .ai-mini-badge { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #F2C14E; background: #132A63; color: #F2C14E; display: inline-grid; place-items: center; font: 700 9px Georgia, serif; }
+  .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #F2C14E; display: inline-block; box-shadow: 0 0 6px #F2C14E; }
+  .ai-sub { font-size: 11px; color: rgba(255,255,255,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ai-new { padding: 7px 10px; border-radius: 10px; background: #F2C14E; border: none; color: #132A63; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
   .ai-messages { flex: 1; overflow-y: auto; padding: 16px 14px 12px; display: flex; flex-direction: column; gap: 12px; -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
-  .ai-welcome { margin: auto; text-align: center; max-width: 380px; padding: 16px 6px; }
-  .ai-logo { width: 70px; height: 70px; border-radius: 50%; border: 3px solid #f2c14e; color: #f2c14e; background: #132a63; display: grid; place-items: center; font: 700 26px Georgia, serif; margin: 0 auto 14px; box-shadow: 0 0 24px rgba(242,193,78,.28); }
-  .ai-welcome h2 { margin: 0 0 6px; font: 700 22px/1.25 Georgia, serif; color: var(--ink); }
-  .ai-welcome p { margin: 0; font-size: 14px; opacity: .78; }
+  .ai-welcome { margin: auto; text-align: center; max-width: 390px; padding: 16px 6px; }
+  .ai-logo { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #F2C14E; color: #F2C14E; background: #132A63; display: grid; place-items: center; font: 700 28px Georgia, serif; margin: 0 auto 14px; box-shadow: 0 0 26px rgba(242,193,78,.35); }
+  .ai-welcome h2 { margin: 0 0 6px; font: 700 22px/1.25 Georgia, serif; color: #132A63; }
+  :root.dark .ai-welcome h2 { color: #F2C14E; }
+  .ai-welcome p { margin: 0; font-size: 14px; opacity: .8; }
   .ai-suggest { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
-  .ai-suggest button { width: 100%; margin: 0; padding: 11px 10px; text-align: left; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: 13.5px; line-height: 1.25; cursor: pointer; }
+  .ai-suggest button { width: 100%; margin: 0; padding: 11px 10px; text-align: left; border-radius: 12px; border: 1px solid #F2C14E; background: var(--card); color: var(--ink); font-size: 13.5px; line-height: 1.25; cursor: pointer; font-weight: 500; }
   .ai-suggest button:active { transform: scale(.98); }
   .ai-row { display: flex; gap: 8px; align-items: flex-end; max-width: 100%; }
   .ai-row.user { justify-content: flex-end; }
   .ai-row.ai { justify-content: flex-start; }
-  .ai-avatar { width: 28px; height: 28px; border-radius: 50%; border: 2px solid #f2c14e; color: #f2c14e; background: #132a63; display: grid; place-items: center; font: 700 11px Georgia, serif; flex-shrink: 0; }
+  .ai-avatar { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #F2C14E; color: #F2C14E; background: #132A63; display: grid; place-items: center; font: 700 11px Georgia, serif; flex-shrink: 0; box-shadow: 0 0 10px rgba(242,193,78,.25); }
   .ai-bubble { max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 15.5px; line-height: 1.48; word-wrap: break-word; overflow-wrap: anywhere; }
-  .ai-row.user .ai-bubble { background: var(--pen); color: var(--on); border-bottom-right-radius: 5px; white-space: pre-wrap; }
-  .ai-row.ai .ai-bubble { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-bottom-left-radius: 5px; }
+  .ai-row.user .ai-bubble { background: #132A63; color: #fff; border: 1px solid #F2C14E; border-bottom-right-radius: 5px; white-space: pre-wrap; }
+  .ai-row.ai .ai-bubble { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-left: 3px solid #F2C14E; border-bottom-left-radius: 5px; }
   .ai-bubble p { margin: 0 0 6px; }
   .ai-bubble p:last-child { margin-bottom: 0; }
   .ai-bubble ul, .ai-bubble ol { margin: 4px 0 6px 20px; padding: 0; }
@@ -3685,16 +3687,23 @@ home();
   .ai-bubble code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; background: rgba(127,127,127,.18); padding: 1px 5px; border-radius: 5px; }
   .ai-bubble pre { background: #0f1826; color: #e6eefb; padding: 10px 12px; border-radius: 10px; overflow-x: auto; margin: 6px 0; font-size: 13px; }
   .ai-bubble pre code { background: transparent; padding: 0; color: inherit; }
+  .ai-msg-img { display: block; max-width: 220px; max-height: 240px; border-radius: 12px; margin-bottom: 6px; border: 1px solid rgba(242,193,78,.5); object-fit: cover; }
   .ai-copy { width: auto !important; margin: 6px 0 0 !important; padding: 0 !important; background: transparent !important; border: none !important; color: var(--pen); font-size: 12px !important; cursor: pointer; text-align: left; }
-  .ai-typing { display: inline-flex; gap: 4px; align-items: center; padding: 4px 2px; min-height: 20px; }
-  .ai-typing span { width: 6px; height: 6px; border-radius: 50%; background: var(--pen); opacity: .35; animation: aiDot 1.2s infinite ease-in-out; }
+  .ai-typing { display: inline-flex; gap: 5px; align-items: center; padding: 4px 2px; min-height: 20px; }
+  .ai-typing span { width: 7px; height: 7px; border-radius: 50%; background: #F2C14E; border: 1px solid #132A63; opacity: .45; animation: aiDot 1.1s infinite ease-in-out; }
   .ai-typing span:nth-child(2) { animation-delay: .15s; }
   .ai-typing span:nth-child(3) { animation-delay: .3s; }
-  @keyframes aiDot { 0%, 80%, 100% { transform: scale(.7); opacity: .35; } 40% { transform: scale(1.05); opacity: 1; } }
+  @keyframes aiDot { 0%, 80%, 100% { transform: scale(.7); opacity: .45; } 40% { transform: scale(1.1); opacity: 1; } }
   .ai-composer { flex-shrink: 0; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--bg); }
-  .ai-input-wrap { display: flex; align-items: flex-end; gap: 8px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 6px 6px 6px 14px; box-shadow: 0 2px 12px rgba(0,0,0,.07); }
+  .ai-img-preview { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; padding: 6px 8px; border: 1px solid #F2C14E; border-radius: 12px; background: var(--card); }
+  .ai-img-preview img { width: 46px; height: 46px; border-radius: 8px; object-fit: cover; }
+  .ai-img-preview span { flex: 1; font-size: 12px; opacity: .8; }
+  .ai-img-remove { width: 28px !important; height: 28px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: 1px solid var(--line) !important; background: transparent !important; color: var(--no) !important; font-weight: 700; cursor: pointer; text-align: center !important; }
+  .ai-input-wrap { display: flex; align-items: flex-end; gap: 6px; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 6px 6px 6px 8px; box-shadow: 0 2px 12px rgba(0,0,0,.07); }
+  .ai-img-btn { width: 36px !important; height: 36px !important; flex-shrink: 0; margin: 0 !important; padding: 0 !important; border-radius: 50% !important; border: 1px solid #F2C14E !important; background: rgba(242,193,78,.12) !important; color: #132A63 !important; font-size: 17px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; }
+  :root.dark .ai-img-btn { color: #F2C14E !important; }
   .ai-input { flex: 1; width: auto !important; margin: 0 !important; border: none !important; background: transparent !important; color: var(--ink) !important; padding: 8px 0 !important; font: inherit; font-size: 16px; resize: none; max-height: 110px; min-height: 22px; line-height: 1.35; outline: none; }
-  .ai-send { width: 38px !important; height: 38px !important; flex-shrink: 0; margin: 0 !important; padding: 0 !important; border-radius: 50% !important; border: none !important; background: var(--pen) !important; color: var(--on) !important; display: grid; place-items: center; font-size: 18px; cursor: pointer; text-align: center !important; }
+  .ai-send { width: 38px !important; height: 38px !important; flex-shrink: 0; margin: 0 !important; padding: 0 !important; border-radius: 50% !important; border: 2px solid #F2C14E !important; background: #132A63 !important; color: #F2C14E !important; display: grid; place-items: center; font-size: 18px; font-weight: 700; cursor: pointer; text-align: center !important; }
   .ai-send:disabled { opacity: .35; cursor: default; }
   .ai-foot { text-align: center; font-size: 11px; opacity: .6; margin-top: 6px; }
   `;
@@ -3710,6 +3719,7 @@ home();
   if (typeof window.aiBusy === "undefined") window.aiBusy = false;
 
   var messagesEl = null, inputEl = null, sendBtnEl = null;
+  var pendingImage = null;
 
   function mdEscape(s){ return escQA(s); }
 
@@ -3787,8 +3797,8 @@ home();
     w.className = "ai-welcome";
     w.innerHTML =
       '<div class="ai-logo">GK</div>' +
-      '<h2>Hi, I\'m Smart GK AI</h2>' +
-      '<p>Ask me anything about GK, schoolwork, science, history, math, or Smart GK.</p>' +
+      '<h2>Smart GK AI</h2>' +
+      '<p>Ask me anything, or upload a photo of a question to solve.</p>' +
       '<div class="ai-suggest">' +
         '<button type="button" data-p="Tell me about the creator">Tell me about the creator</button>' +
         '<button type="button" data-p="Ask me a GK question">Ask me a GK question</button>' +
@@ -3796,19 +3806,30 @@ home();
         '<button type="button" data-p="Solve a math problem">Solve a math problem</button>' +
       '</div>';
     w.querySelectorAll("button").forEach(function(b){
-      b.onclick = function(){ aiSendImpl(b.getAttribute("data-p")); };
+      b.onclick = function(){ aiSendImpl(b.getAttribute("data-p"), null); };
     });
     messagesEl.appendChild(w);
   }
 
-  function appendMessage(role, text, isTyping){
+  function appendMessage(role, text, isTyping, imageData){
     removeWelcome();
     var row = document.createElement("div");
     row.className = "ai-row " + (role === "user" ? "user" : "ai");
     if (role === "user") {
       var b = document.createElement("div");
       b.className = "ai-bubble";
-      b.textContent = text;
+      if (imageData) {
+        var img = document.createElement("img");
+        img.className = "ai-msg-img";
+        img.src = imageData;
+        img.alt = "uploaded image";
+        b.appendChild(img);
+      }
+      if (text) {
+        var span = document.createElement("div");
+        span.textContent = text;
+        b.appendChild(span);
+      }
       row.appendChild(b);
     } else {
       var av = document.createElement("div");
@@ -3845,34 +3866,97 @@ home();
 
   function updateSendState(){
     if (!inputEl || !sendBtnEl) return;
-    sendBtnEl.disabled = window.aiBusy || !inputEl.value.trim();
+    var hasText = inputEl.value.trim().length > 0;
+    sendBtnEl.disabled = window.aiBusy || (!hasText && !pendingImage);
   }
 
-  function aiSendImpl(text){
+  function renderPendingPreview(){
+    var old = document.getElementById("ai-pending-preview");
+    if (old) old.remove();
+    if (!pendingImage) return;
+    var composer = document.querySelector(".ai-composer");
+    if (!composer) return;
+    var prev = document.createElement("div");
+    prev.id = "ai-pending-preview";
+    prev.className = "ai-img-preview";
+    prev.innerHTML = '<img src="' + pendingImage + '" alt="preview"><span>Image ready to send</span>';
+    var rm = document.createElement("button");
+    rm.type = "button";
+    rm.className = "ai-img-remove";
+    rm.textContent = "✕";
+    rm.onclick = function(){ pendingImage = null; renderPendingPreview(); updateSendState(); };
+    prev.appendChild(rm);
+    composer.insertBefore(prev, composer.firstChild);
+  }
+
+  function compressImageFile(file, cb){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        try {
+          var maxSide = 768;
+          var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          var cw = Math.max(1, Math.round(img.width * scale));
+          var ch = Math.max(1, Math.round(img.height * scale));
+          var c = document.createElement("canvas");
+          c.width = cw; c.height = ch;
+          c.getContext("2d").drawImage(img, 0, 0, cw, ch);
+          var url = c.toDataURL("image/jpeg", 0.72);
+          cb(null, url);
+        } catch(e) { cb(e); }
+      };
+      img.onerror = function(){ cb(new Error("Invalid image")); };
+      img.src = reader.result;
+    };
+    reader.onerror = function(){ cb(new Error("Could not read image")); };
+    reader.readAsDataURL(file);
+  }
+
+  function saveHistorySafe(){
+    try {
+      var cleaned = (window.aiHistory || []).slice(-30).map(function(m){
+        var copy = { role: m.role, text: m.text || "" };
+        if (m.hasImage) copy.hasImage = true;
+        return copy;
+      });
+      save("aiChatHistory", cleaned);
+    } catch(e){}
+  }
+
+  function aiSendImpl(text, imageOverride){
     text = (text || "").trim();
-    if (!text || window.aiBusy) return;
+    var imgToSend = imageOverride || pendingImage || null;
+    if ((!text && !imgToSend) || window.aiBusy) return;
     if (!Array.isArray(window.aiHistory)) window.aiHistory = [];
     window.aiBusy = true;
     updateSendState();
 
-    window.aiHistory.push({ role: "user", text: text });
-    try { save("aiChatHistory", window.aiHistory.slice(-40)); } catch(e){}
-    appendMessage("user", text);
+    var displayText = text || "Explain this image";
+    window.aiHistory.push({ role: "user", text: displayText, hasImage: Boolean(imgToSend) });
+    saveHistorySafe();
+
+    appendMessage("user", text, false, imgToSend);
+    pendingImage = null;
+    renderPendingPreview();
     if (inputEl) { inputEl.value = ""; inputEl.style.height = "auto"; }
     updateSendState();
 
     var typingRow = appendMessage("ai", "", true);
-    var historyPayload = window.aiHistory.slice(0, -1).slice(-10);
+    var historyPayload = window.aiHistory.slice(0, -1).slice(-6).map(function(h){
+      return { role: h.role === "assistant" ? "assistant" : "user", text: h.text || "" };
+    });
 
     var ctrl = new AbortController();
-    var tm = setTimeout(function(){ ctrl.abort(); }, 30000);
+    var tm = setTimeout(function(){ try { ctrl.abort("timeout"); } catch(e){} }, 35000);
 
     fetch(API_BASE + "/api/ai/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         uid: (profile && profile.syncId) || "guest",
-        message: text,
+        message: text || "Describe this image and answer any question in it.",
+        image: imgToSend || undefined,
         history: historyPayload
       }),
       signal: ctrl.signal
@@ -3887,10 +3971,11 @@ home();
         reply = res.data.reply;
       } else {
         var em = (res.data && res.data.error) ? res.data.error : ("HTTP " + res.status);
-        reply = "⚠️ " + em;
+        if (/abort|timeout/i.test(em)) reply = "⏱ AI took too long to respond. Please try again.";
+        else reply = "⚠️ " + em;
       }
       window.aiHistory.push({ role: "assistant", text: reply });
-      try { save("aiChatHistory", window.aiHistory.slice(-40)); } catch(e){}
+      saveHistorySafe();
       appendMessage("ai", reply, false);
       updateSendState();
       if (inputEl) inputEl.focus();
@@ -3898,9 +3983,12 @@ home();
       clearTimeout(tm);
       window.aiBusy = false;
       if (typingRow && typingRow.parentNode) typingRow.remove();
-      var msg = "Couldn't reach AI (" + (e.message || "network error") + "). Check your internet and try again.";
+      var isAbort = e && (e.name === "AbortError" || /abort|timeout/i.test(e.message || ""));
+      var msg = isAbort
+        ? "⏱ AI took too long to respond. Check connection and try again."
+        : "Couldn't reach AI (" + (e.message || "network error") + "). Check internet and try again.";
       window.aiHistory.push({ role: "assistant", text: msg });
-      try { save("aiChatHistory", window.aiHistory.slice(-40)); } catch(e){}
+      saveHistorySafe();
       appendMessage("ai", msg, false);
       updateSendState();
     });
@@ -3915,12 +4003,13 @@ home();
 
     document.body.classList.add("ai-chat-mode");
     app.replaceChildren();
+    pendingImage = null;
 
     try {
       if (!Array.isArray(window.aiHistory)) window.aiHistory = [];
       if (!window.aiHistory.length) {
         var saved = load("aiChatHistory", []);
-        if (Array.isArray(saved) && saved.length) window.aiHistory = saved.slice(-40);
+        if (Array.isArray(saved) && saved.length) window.aiHistory = saved.slice(-30);
       }
     } catch(e){}
 
@@ -3943,7 +4032,7 @@ home();
 
     var titleWrap = document.createElement("div");
     titleWrap.className = "ai-title-wrap";
-    titleWrap.innerHTML = '<div class="ai-title"><span class="ai-dot"></span>Smart GK AI</div><div class="ai-sub">AI Assistant • Created by Marcus Williams</div>';
+    titleWrap.innerHTML = '<div class="ai-title"><span class="ai-mini-badge">GK</span><span class="ai-dot"></span>Smart GK AI</div><div class="ai-sub">Fast AI Assistant • Created by Marcus Williams</div>';
 
     var newBtn = document.createElement("button");
     newBtn.type = "button";
@@ -3951,8 +4040,10 @@ home();
     newBtn.textContent = "+ New";
     newBtn.onclick = function(){
       window.aiHistory = [];
-      try { save("aiChatHistory", []); } catch(e){}
+      saveHistorySafe();
       window.aiBusy = false;
+      pendingImage = null;
+      renderPendingPreview();
       showWelcome();
       updateSendState();
       if (inputEl) inputEl.focus();
@@ -3974,6 +4065,29 @@ home();
     var wrap = document.createElement("div");
     wrap.className = "ai-input-wrap";
 
+    var fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.accept = "image/*";
+    fileInput.style.display = "none";
+    fileInput.onchange = function(){
+      var f = fileInput.files && fileInput.files[0];
+      if (!f) return;
+      compressImageFile(f, function(err, dataUrl){
+        if (err || !dataUrl) { alert("Could not process image. Try a JPG/PNG."); return; }
+        pendingImage = dataUrl;
+        renderPendingPreview();
+        updateSendState();
+        fileInput.value = "";
+      });
+    };
+
+    var imgBtn = document.createElement("button");
+    imgBtn.type = "button";
+    imgBtn.className = "ai-img-btn";
+    imgBtn.title = "Upload image";
+    imgBtn.textContent = "📷";
+    imgBtn.onclick = function(){ fileInput.click(); };
+
     inputEl = document.createElement("textarea");
     inputEl.id = "ai-input";
     inputEl.className = "ai-input";
@@ -3987,7 +4101,7 @@ home();
     inputEl.addEventListener("keydown", function(e){
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
-        aiSendImpl(inputEl.value);
+        aiSendImpl(inputEl.value, null);
       }
     });
 
@@ -3997,8 +4111,10 @@ home();
     sendBtnEl.className = "ai-send";
     sendBtnEl.innerHTML = "↑";
     sendBtnEl.disabled = true;
-    sendBtnEl.onclick = function(){ aiSendImpl(inputEl.value); };
+    sendBtnEl.onclick = function(){ aiSendImpl(inputEl.value, null); };
 
+    wrap.appendChild(fileInput);
+    wrap.appendChild(imgBtn);
     wrap.appendChild(inputEl);
     wrap.appendChild(sendBtnEl);
     composer.appendChild(wrap);
@@ -4012,7 +4128,7 @@ home();
     app.appendChild(root);
 
     if (window.aiHistory && window.aiHistory.length) {
-      window.aiHistory.slice(-40).forEach(function(m){
+      window.aiHistory.slice(-30).forEach(function(m){
         appendMessage(m.role === "user" ? "user" : "ai", m.text || "", false);
       });
     } else {
@@ -4026,14 +4142,30 @@ home();
   window.aiSend = aiSendImpl;
   try { aiChatScreen = window.aiChatScreen; aiSend = window.aiSend; } catch(e){}
 
-  if (typeof home === "function" && !home.__aiWrapped) {
+  if (typeof home === "function" && !home.__aiV15Wrapped) {
     var prevHome = home;
     home = function(){
       document.body.classList.remove("ai-chat-mode");
       return prevHome.apply(this, arguments);
     };
-    home.__aiWrapped = true;
+    home.__aiV15Wrapped = true;
   }
 
-  try { if (typeof home === "function") home(); } catch(e){}
+  try {
+    if (typeof home === "function") {
+      var origHome = home;
+      home = function(){
+        document.body.classList.remove("ai-chat-mode");
+        origHome.apply(this, arguments);
+        var btns = app.querySelectorAll("button");
+        btns.forEach(function(b){
+          if (b.textContent && /Ask Smart GK AI|🤖/.test(b.textContent)) {
+            b.textContent = "✨ Ask Smart GK AI";
+            b.onclick = function(){ aiChatScreen(); };
+          }
+        });
+      };
+      home();
+    }
+  } catch(e){}
 })();
