@@ -733,11 +733,11 @@ app.post("/api/ai/chat", async (req, res) => {
       gModels.forEach((m) => candidates.push({ provider: "gemini", model: m, timeout: 14000 }));
     }
     if (groqKey) {
-      candidates.push({ provider: "groq", model: process.env.GROQ_VISION_MODEL || "meta-llama/llama-4-scout-17b-16e-instruct", timeout: 14000 });
+      candidates.push({ provider: "groq", model: process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b", timeout: 14000 });
     }
   } else {
     if (groqKey) {
-      const gq = (process.env.GROQ_MODELS || "llama-3.1-8b-instant,compound-beta-mini,llama-3.3-70b-versatile")
+      const gq = (process.env.GROQ_MODELS || "openai/gpt-oss-20b,openai/gpt-oss-120b,qwen/qwen3.8-27b")
         .split(",").map((x) => x.trim()).filter(Boolean);
       gq.forEach((m) => candidates.push({ provider: "groq", model: m, timeout: 10000 }));
     }
