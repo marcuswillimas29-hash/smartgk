@@ -4085,7 +4085,9 @@ home();
   }
 
   function aiOpenDrawer(){
-    if (!currentRoot || !drawerEl) return;
+    if (!currentRoot) return;
+    if (drawerEl) { drawerEl.remove(); drawerEl = null; }
+    if (backdropEl) { backdropEl.remove(); backdropEl = null; }
     closeSheets();
     if (drawerEl) drawerEl.remove();
 
@@ -4635,4 +4637,279 @@ home();
   }
 
   try { if (typeof home === "function") home(); } catch(e){}
+})();
+
+
+/* CLEAN_HOME_V18 */
+(function(){
+  var CSS = `
+  .home-topbar { display: flex; align-items: center; gap: 10px; padding: 12px 14px; background: #132A63; color: #fff; border: 2px solid #F2C14E; border-radius: 14px; margin-bottom: 10px; box-shadow: 0 4px 16px rgba(19,42,99,.18); }
+  .home-menu-btn { width: 42px !important; height: 42px !important; flex-shrink: 0; margin: 0 !important; padding: 0 !important; border-radius: 12px !important; border: 1.5px solid rgba(242,193,78,.8) !important; background: rgba(255,255,255,.1) !important; display: grid; place-items: center; cursor: pointer; }
+  .home-menu-bars { display: flex; flex-direction: column; gap: 4px; width: 19px; }
+  .home-menu-bars span { display: block; height: 2.5px; width: 100%; background: #F2C14E; border-radius: 3px; }
+  .home-top-av { width: 38px !important; height: 38px !important; flex-shrink: 0; margin: 0 !important; padding: 0 !important; border-radius: 50% !important; border: 2px solid #F2C14E !important; background: #132A63 !important; display: grid; place-items: center; overflow: hidden; cursor: pointer; text-align: center !important; }
+  .home-top-av img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+  .home-top-titles { flex: 1; min-width: 0; line-height: 1.2; }
+  .home-top-title { font-weight: 700; font-size: 17px; color: #fff; }
+  .home-top-sub { font-size: 11.5px; color: rgba(255,255,255,.8); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .home-quick-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+  .home-quick-row button { margin-top: 0; text-align: center; padding: 12px 8px; font-weight: 600; }
+
+  .home-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.48); z-index: 200; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+  .home-backdrop.open { opacity: 1; pointer-events: auto; }
+  .home-drawer { position: fixed; top: 0; left: 0; bottom: 0; width: min(84%, 320px); background: var(--card); color: var(--ink); z-index: 201; transform: translateX(-105%); transition: transform .22s ease; display: flex; flex-direction: column; box-shadow: 4px 0 24px rgba(0,0,0,.3); }
+  .home-drawer.open { transform: translateX(0); }
+  .home-drawer-head { background: #132A63; color: #fff; padding: calc(14px + env(safe-area-inset-top)) 14px 14px; border-bottom: 2px solid #F2C14E; flex-shrink: 0; }
+  .home-drawer-user { display: flex; align-items: center; gap: 10px; }
+  .home-drawer-av { width: 46px; height: 46px; border-radius: 50%; border: 2px solid #F2C14E; background: #132A63; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
+  .home-drawer-av img { width: 100%; height: 100%; object-fit: cover; }
+  .home-drawer-name { font-weight: 700; font-size: 16px; line-height: 1.2; }
+  .home-drawer-sub { font-size: 12px; color: rgba(255,255,255,.8); margin-top: 2px; }
+  .home-drawer-body { flex: 1; overflow-y: auto; padding: 12px 12px calc(18px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 7px; }
+  .home-drawer-sec { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--pen); margin: 10px 4px 2px; opacity: .85; }
+  .home-drawer-btn { width: 100% !important; margin: 0 !important; padding: 12px 12px !important; border-radius: 12px !important; border: 1px solid var(--line) !important; background: var(--bg) !important; color: var(--ink) !important; text-align: left !important; font-size: 15px !important; font-weight: 500; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .home-drawer-btn.danger { color: var(--no) !important; border-color: rgba(179,38,30,.35) !important; }
+  `;
+
+  var st = document.getElementById("home-ui-style");
+  if (!st) { st = document.createElement("style"); st.id = "home-ui-style"; document.head.appendChild(st); }
+  st.textContent = CSS;
+
+  var homeDrawerEl = null, homeBackdropEl = null;
+
+  function homeAvatarInner(size){
+    if (typeof avatarDisplayHTML === "function") return avatarDisplayHTML(size);
+    var p = (typeof profile !== "undefined" && profile) ? profile : {};
+    if (p.avatarPhoto) return '<img src="' + p.avatarPhoto + '" style="width:' + size + 'px;height:' + size + 'px;border-radius:50%;object-fit:cover">';
+    return '<span style="font-size:' + Math.round(size*0.7) + 'px">' + escQA(p.avatar || "🎓") + '</span>';
+  }
+
+  window.homeMenuClose = function(){
+    if (homeBackdropEl) {
+      homeBackdropEl.classList.remove("open");
+      var b = homeBackdropEl;
+      setTimeout(function(){ if (b && b.parentNode) b.remove(); }, 220);
+      homeBackdropEl = null;
+    }
+    if (homeDrawerEl) {
+      homeDrawerEl.classList.remove("open");
+      var d = homeDrawerEl;
+      setTimeout(function(){ if (d && d.parentNode) d.remove(); }, 220);
+      homeDrawerEl = null;
+    }
+  };
+
+  window.homeMenuOpen = function(){
+    window.homeMenuClose();
+    var p = (typeof profile !== "undefined" && profile) ? profile : {};
+    homeBackdropEl = document.createElement("div");
+    homeBackdropEl.className = "home-backdrop";
+    homeBackdropEl.onclick = function(){ window.homeMenuClose(); };
+    document.body.appendChild(homeBackdropEl);
+
+    homeDrawerEl = document.createElement("div");
+    homeDrawerEl.className = "home-drawer";
+    homeDrawerEl.innerHTML =
+      '<div class="home-drawer-head">' +
+        '<div class="home-drawer-user">' +
+          '<div class="home-drawer-av">' + homeAvatarInner(42) + '</div>' +
+          '<div>' +
+            '<div class="home-drawer-name">' + escQA(p.name || "Guest Player") + '</div>' +
+            '<div class="home-drawer-sub">Level ' + (p.level || 1) + ' • 🔥 ' + (p.streak || 0) + ' • ' + (p.xp || 0) + ' XP</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="home-drawer-body" id="home-drawer-body"></div>';
+    document.body.appendChild(homeDrawerEl);
+
+    var body = homeDrawerEl.querySelector("#home-drawer-body");
+    function sec(t){ var d = document.createElement("div"); d.className = "home-drawer-sec"; d.textContent = t; body.appendChild(d); }
+    function row(icon, label, fn, cls){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "home-drawer-btn" + (cls ? " " + cls : "");
+      b.innerHTML = '<span>' + icon + '</span><span>' + label + '</span>';
+      b.onclick = function(){ window.homeMenuClose(); fn(); };
+      body.appendChild(b);
+    }
+
+    sec("Learning");
+    row("📖", "Study & Practise", function(){ if (typeof studyMenu === "function") studyMenu(); });
+    var nbCount = 0;
+    try { for (var c in (notebooks || {})) nbCount += (notebooks[c] || []).length; } catch(e){}
+    row("📘", "Notebooks (" + nbCount + " saved)", function(){ if (typeof notebooksMenu === "function") notebooksMenu(); });
+    if (typeof bookmarks !== "undefined" && bookmarks.length) {
+      row("⭐", "Bookmarked (" + bookmarks.length + ")", function(){ if (typeof bookmarksMenu === "function") bookmarksMenu(); });
+    }
+    if (typeof mistakes !== "undefined" && mistakes.length) {
+      row("🔁", "Retry My Mistakes (" + mistakes.length + ")", function(){
+        if (typeof start === "function" && typeof mix === "function") start("Mistakes", mix(mistakes).slice(0, 10), true);
+      });
+    }
+
+    sec("Account & Online");
+    row("👤", "My Profile & Picture", function(){ if (typeof editProfile === "function") editProfile(); });
+    row("☁️", "Cloud Backup / Restore", function(){ if (typeof cloudSyncMenu === "function") cloudSyncMenu(); });
+    row("🔄", (typeof online !== "undefined" && online) ? "Online: Update Questions" : "Offline: Try Update Questions", async function(){
+      if (typeof pullRemoteQuestions === "function") {
+        var n = await pullRemoteQuestions();
+        if (typeof toast === "function") toast(n > 0 ? ("Added " + n + " new questions") : (n === 0 ? "Already up to date" : "Server unavailable"));
+        if (typeof home === "function") home();
+      }
+    });
+    row("📲", "Share Smart GK with Friends", function(){ if (typeof shareAppScreen === "function") shareAppScreen(); });
+    row("⚙️", "Settings & Tools", function(){ if (typeof toolsMenu === "function") toolsMenu(); });
+
+    sec("Navigation");
+    row("🏠", "Back to Start Screen", function(){
+      var s = document.getElementById("start");
+      if (s) s.hidden = false;
+    }, "danger");
+
+    requestAnimationFrame(function(){
+      if (homeBackdropEl) homeBackdropEl.classList.add("open");
+      if (homeDrawerEl) homeDrawerEl.classList.add("open");
+    });
+  };
+
+  home = function(){
+    try { if (typeof stopMpPoll === "function") stopMpPoll(); } catch(e){}
+    clearInterval(timer);
+    if (typeof livePollTimer !== "undefined" && livePollTimer) { clearInterval(livePollTimer); livePollTimer = null; }
+    if (typeof mpPollTimer !== "undefined" && mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; }
+    document.body.classList.remove("ai-chat-mode");
+    window.homeMenuClose();
+    app.replaceChildren();
+
+    if (typeof online !== "undefined" && online && typeof flushPendingScores === "function") flushPendingScores();
+
+    // Top bar with three-lines menu
+    var top = document.createElement("div");
+    top.className = "home-topbar";
+    top.innerHTML =
+      '<button type="button" class="home-menu-btn" id="home-menu-btn" title="Menu"><span class="home-menu-bars"><span></span><span></span><span></span></span></button>' +
+      '<button type="button" class="home-top-av" id="home-top-av" title="Profile">' + homeAvatarInner(34) + '</button>' +
+      '<div class="home-top-titles">' +
+        '<div class="home-top-title">Smart GK</div>' +
+        '<div class="home-top-sub">Quiz • Multiplayer • AI Assistant</div>' +
+      '</div>';
+    top.querySelector("#home-menu-btn").onclick = function(){ window.homeMenuOpen(); };
+    top.querySelector("#home-top-av").onclick = function(){ if (typeof editProfile === "function") editProfile(); };
+    app.appendChild(top);
+
+    if (typeof lastNotice !== "undefined" && lastNotice) {
+      var nEl = document.createElement("p");
+      nEl.textContent = lastNotice;
+      lastNotice = "";
+      app.appendChild(nEl);
+    }
+
+    // Compact profile bar
+    var pc = document.createElement("div");
+    pc.className = "profile-card";
+    var pct = Math.min(100, Math.round((((profile && profile.xp) || 0) % 100) / 100 * 100));
+    pc.innerHTML =
+      '<div class="profile-top">' +
+        '<span>' + homeAvatarInner(28) + ' <strong>Lv ' + ((profile && profile.level) || 1) + '</strong> • ' + escQA((profile && profile.name) || "Guest Player") + '</span>' +
+        '<span>🔥 ' + ((profile && profile.streak) || 0) + ' • ' + ((profile && profile.xp) || 0) + ' XP</span>' +
+      '</div>' +
+      '<div class="chart-track" style="margin-top:6px"><div class="chart-fill" style="width:' + pct + '%"></div></div>';
+    pc.onclick = function(){ if (typeof editProfile === "function") editProfile(); };
+    app.appendChild(pc);
+
+    // PRIMARY IMPORTANT BUTTONS
+    btn("▶️ Daily Quiz", async function(){
+      try {
+        var d = await api("/api/daily");
+        if (d.questions && d.questions.length) { start("Daily", d.questions); return; }
+        throw new Error("empty");
+      } catch(e) {
+        var s = Number(new Date().toLocaleDateString("en-CA").replaceAll("-", ""));
+        var rnd = function(){ return (s = (s * 16807) % 2147483647) / 2147483647; };
+        start("Daily", mix(Object.values(bank).flat(), rnd).slice(0, 5));
+      }
+    }, "main");
+
+    btn("🎮 Play with Friends (2-4 players)", function(){
+      if (typeof multiplayerMenu === "function") multiplayerMenu();
+    }, "main");
+
+    btn("✨ Ask Smart GK AI", function(){
+      if (typeof window.aiChatScreen === "function") window.aiChatScreen();
+    }, "main");
+
+    // CATEGORIES (2x2 grid)
+    var secTitle = function(t){
+      var p = document.createElement("p");
+      p.className = "section-title";
+      p.textContent = t;
+      app.appendChild(p);
+    };
+    secTitle("Categories");
+    var g = document.createElement("div");
+    g.className = "grid2";
+    for (var c in bank) {
+      (function(cat){
+        var b = document.createElement("button");
+        b.textContent = cat + " (" + bank[cat].length + ")";
+        b.onclick = function(){
+          chooseLevel(cat, pools(cat), home, function(l, k){ start(k, fresh(k, l)); });
+        };
+        g.appendChild(b);
+      })(c);
+    }
+    app.appendChild(g);
+
+    // QUICK ROW: Leaderboard + Mixed
+    secTitle("Quick");
+    var qr = document.createElement("div");
+    qr.className = "home-quick-row";
+    var qb1 = document.createElement("button");
+    qb1.textContent = "🏆 Leaderboard";
+    qb1.onclick = function(){ if (typeof leaderboardScreen === "function") leaderboardScreen("live"); };
+    var qb2 = document.createElement("button");
+    qb2.textContent = "🎯 Mixed Challenge";
+    qb2.onclick = function(){
+      var lists = [[], [], []];
+      for (var cc in bank) pools(cc).forEach(function(l, i){ lists[i].push.apply(lists[i], l); });
+      if (typeof mine !== "undefined") lists[1].push.apply(lists[1], mine);
+      chooseLevel("Mixed", lists, home, function(l, k){ start(k, fresh(k, l)); });
+    };
+    qr.appendChild(qb1);
+    qr.appendChild(qb2);
+    app.appendChild(qr);
+
+    // Footer back to start
+    var back = btn("Go back to Start", function(){
+      var s = document.getElementById("start");
+      if (s) s.hidden = false;
+    });
+    back.classList.add("foot");
+  };
+
+  // Wrap AI screen to ensure Home drawer closes when opening AI
+  if (typeof window.aiChatScreen === "function" && !window.aiChatScreen.__v18Wrapped) {
+    var origAi = window.aiChatScreen;
+    window.aiChatScreen = function(){
+      window.homeMenuClose();
+      return origAi.apply(this, arguments);
+    };
+    window.aiChatScreen.__v18Wrapped = true;
+    try { aiChatScreen = window.aiChatScreen; } catch(e){}
+  }
+
+  // Hardware back button for Home drawer
+  try {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && window.Capacitor.Plugins.App.addListener) {
+      if (!window.__homeV18BackBound) {
+        window.__homeV18BackBound = true;
+        window.Capacitor.Plugins.App.addListener("backButton", function(){
+          if (document.body.classList.contains("ai-chat-mode")) return;
+          if (homeDrawerEl) { window.homeMenuClose(); return; }
+        });
+      }
+    }
+  } catch(e){}
+
+  home();
 })();
