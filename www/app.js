@@ -3647,7 +3647,7 @@ home = function(){
 home();
 
 
-/* AI_CHAT_UI_V16 */
+/* AI_CHAT_UI_V17 */
 (function(){
   var CSS = `
   body.ai-chat-mode { padding: 0 !important; overflow: hidden !important; background: var(--bg); }
@@ -3656,15 +3656,15 @@ home();
   body.ai-chat-mode #app { flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; }
   .ai-root { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; overflow: hidden; }
   .ai-root button { width: auto; margin-top: 0; font: inherit; }
-  .ai-header { display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) 10px 10px; border-bottom: 2px solid #F2C14E; background: #132A63; color: #fff; flex-shrink: 0; }
-  .ai-back { padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.12); border: 1px solid rgba(242,193,78,.6); color: #F2C14E; font-size: 13px; text-align: center; cursor: pointer; font-weight: 600; }
-  .ai-mini-badge { width: 28px !important; height: 28px !important; flex-shrink: 0; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: 2px solid #F2C14E !important; background: #132A63 !important; display: grid; place-items: center; overflow: hidden; cursor: pointer; text-align: center !important; }
-  .ai-title-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
-  .ai-title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; color: #fff; }
-  .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #F2C14E; display: inline-block; box-shadow: 0 0 6px #F2C14E; }
+  .ai-header { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; border-bottom: 2px solid #F2C14E; background: #132A63; color: #fff; flex-shrink: 0; }
+  .ai-menu-btn { width: 40px !important; height: 40px !important; flex-shrink: 0; margin: 0 !important; padding: 0 !important; border-radius: 12px !important; border: 1.5px solid rgba(242,193,78,.75) !important; background: rgba(255,255,255,.1) !important; display: grid; place-items: center; cursor: pointer; }
+  .ai-menu-bars { display: flex; flex-direction: column; gap: 4px; width: 18px; }
+  .ai-menu-bars span { display: block; height: 2.5px; width: 100%; background: #F2C14E; border-radius: 3px; }
+  .ai-mini-badge { width: 34px !important; height: 34px !important; flex-shrink: 0; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: 2px solid #F2C14E !important; background: #132A63 !important; display: grid; place-items: center; overflow: hidden; cursor: pointer; text-align: center !important; }
+  .ai-title-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.18; }
+  .ai-title { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 6px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #F2C14E; display: inline-block; box-shadow: 0 0 6px #F2C14E; flex-shrink: 0; }
   .ai-sub { font-size: 11px; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ai-hist-btn { width: 34px !important; height: 34px !important; padding: 0 !important; border-radius: 10px !important; background: rgba(255,255,255,.12) !important; border: 1px solid rgba(242,193,78,.6) !important; color: #F2C14E !important; font-size: 16px !important; cursor: pointer; display: grid; place-items: center; text-align: center !important; flex-shrink: 0; }
-  .ai-new { padding: 6px 9px; border-radius: 10px; background: #F2C14E; border: none; color: #132A63; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; flex-shrink: 0; }
   .ai-messages { flex: 1; overflow-y: auto; padding: 16px 14px 12px; display: flex; flex-direction: column; gap: 12px; -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
   .ai-welcome { margin: auto; text-align: center; max-width: 390px; padding: 16px 6px; }
   .ai-logo { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #F2C14E; color: #F2C14E; background: #132A63; display: grid; place-items: center; margin: 0 auto 14px; box-shadow: 0 0 26px rgba(242,193,78,.35); overflow: hidden; cursor: pointer; }
@@ -3709,6 +3709,27 @@ home();
   .ai-send { width: 38px !important; height: 38px !important; flex-shrink: 0; margin: 0 !important; padding: 0 !important; border-radius: 50% !important; border: 2px solid #F2C14E !important; background: #132A63 !important; color: #F2C14E !important; display: grid; place-items: center; font-size: 18px; font-weight: 700; cursor: pointer; text-align: center !important; }
   .ai-send:disabled { opacity: .35; cursor: default; }
   .ai-foot { text-align: center; font-size: 11px; opacity: .6; margin-top: 6px; }
+
+  /* Drawer menu */
+  .ai-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,.48); z-index: 60; opacity: 0; pointer-events: none; transition: opacity .2s ease; }
+  .ai-backdrop.open { opacity: 1; pointer-events: auto; }
+  .ai-drawer { position: absolute; top: 0; left: 0; bottom: 0; width: min(84%, 320px); background: var(--card); color: var(--ink); z-index: 61; transform: translateX(-105%); transition: transform .22s ease; display: flex; flex-direction: column; box-shadow: 4px 0 24px rgba(0,0,0,.3); }
+  .ai-drawer.open { transform: translateX(0); }
+  .ai-drawer-head { background: #132A63; color: #fff; padding: calc(14px + env(safe-area-inset-top)) 14px 14px; border-bottom: 2px solid #F2C14E; flex-shrink: 0; }
+  .ai-drawer-user { display: flex; align-items: center; gap: 10px; }
+  .ai-drawer-av { width: 46px; height: 46px; border-radius: 50%; border: 2px solid #F2C14E; background: #132A63; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; }
+  .ai-drawer-av img { width: 100%; height: 100%; object-fit: cover; }
+  .ai-drawer-name { font-weight: 700; font-size: 17px; line-height: 1.2; }
+  .ai-drawer-by { font-size: 12px; color: rgba(255,255,255,.78); margin-top: 2px; }
+  .ai-drawer-change { width: 100% !important; margin-top: 12px !important; padding: 9px 10px !important; border-radius: 10px !important; border: 1px solid #F2C14E !important; background: rgba(242,193,78,.15) !important; color: #F2C14E !important; font-weight: 700; font-size: 13.5px; cursor: pointer; text-align: center !important; }
+  .ai-drawer-body { flex: 1; overflow-y: auto; padding: 12px 12px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+  .ai-drawer-section { font-size: 11px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--pen); margin: 10px 4px 2px; opacity: .85; }
+  .ai-drawer-btn { width: 100% !important; margin: 0 !important; padding: 12px 12px !important; border-radius: 12px !important; border: 1px solid var(--line) !important; background: var(--bg) !important; color: var(--ink) !important; text-align: left !important; font-size: 15px !important; font-weight: 500; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .ai-drawer-btn:active { transform: scale(.99); }
+  .ai-drawer-btn.danger { color: var(--no) !important; border-color: rgba(179,38,30,.35) !important; }
+  .ai-drawer-btn.highlight { background: #132A63 !important; color: #F2C14E !important; border-color: #F2C14E !important; font-weight: 700; text-align: center !important; justify-content: center; }
+
+  /* Full sheet */
   .ai-sheet { position: absolute; inset: 0; z-index: 80; background: var(--bg); display: flex; flex-direction: column; }
   .ai-sheet-head { display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 14px 12px; background: #132A63; color: #fff; border-bottom: 2px solid #F2C14E; flex-shrink: 0; }
   .ai-sheet-title { flex: 1; font-weight: 700; font-size: 17px; }
@@ -3739,8 +3760,17 @@ home();
 
   var messagesEl = null, inputEl = null, sendBtnEl = null, pendingImage = null;
   var currentRoot = null, headerSubEl = null, headerBadgeEl = null;
+  var drawerEl = null, backdropEl = null;
 
   function mdEscape(s){ return escQA(s); }
+
+  function friendlyAiText(raw){
+    var t = String(raw || "");
+    if (/exceeded your current quota|aistudio\.google\.com|AI request failed \(gemini\//i.test(t)) {
+      return "🤖 Smart GK AI was temporarily busy (free limit reached). Please try again now — I’m back online!";
+    }
+    return t;
+  }
 
   function renderMarkdown(raw){
     var text = String(raw || "");
@@ -3827,7 +3857,7 @@ home();
     var w = document.createElement("div");
     w.className = "ai-welcome";
     w.innerHTML =
-      '<div class="ai-logo" id="ai-welcome-logo" title="Tap to change AI icon">' + aiAvatarInner(76) + '</div>' +
+      '<div class="ai-logo" id="ai-welcome-logo" title="Tap to change AI picture">' + aiAvatarInner(76) + '</div>' +
       '<h2>Smart GK AI</h2>' +
       '<p>Ask me anything, or upload a photo of a question to solve.</p>' +
       '<div class="ai-suggest">' +
@@ -3836,7 +3866,7 @@ home();
         '<button type="button" data-p="Explain photosynthesis">Explain photosynthesis</button>' +
         '<button type="button" data-p="Solve a math problem">Solve a math problem</button>' +
       '</div>' +
-      '<button type="button" class="ai-customize" id="ai-welcome-customize">🎨 Customize AI icon</button>';
+      '<button type="button" class="ai-customize" id="ai-welcome-customize">🎨 Customize AI picture</button>';
     w.querySelectorAll(".ai-suggest button").forEach(function(b){
       b.onclick = function(){ aiSendImpl(b.getAttribute("data-p"), null); };
     });
@@ -3868,6 +3898,7 @@ home();
       }
       row.appendChild(b);
     } else {
+      var cleanText = friendlyAiText(text);
       var av = document.createElement("div");
       av.className = "ai-avatar";
       av.innerHTML = aiAvatarInner(28);
@@ -3878,7 +3909,7 @@ home();
         b2.innerHTML = '<div class="ai-typing"><span></span><span></span><span></span></div>';
       } else {
         var content = document.createElement("div");
-        content.innerHTML = renderMarkdown(text);
+        content.innerHTML = renderMarkdown(cleanText);
         b2.appendChild(content);
         var copyBtn = document.createElement("button");
         copyBtn.type = "button";
@@ -3886,7 +3917,7 @@ home();
         copyBtn.textContent = "Copy";
         copyBtn.onclick = function(){
           try {
-            navigator.clipboard.writeText(text);
+            navigator.clipboard.writeText(cleanText);
             copyBtn.textContent = "Copied";
             setTimeout(function(){ copyBtn.textContent = "Copy"; }, 1500);
           } catch(e){ copyBtn.textContent = "Could not copy"; }
@@ -4028,27 +4059,23 @@ home();
     return conv;
   }
 
-  function updateHeaderSub(){
-    if (!headerSubEl) return;
-    var conv = aiActiveConv();
-    if (conv && conv.title && conv.title !== "New chat") headerSubEl.textContent = conv.title;
-    else headerSubEl.textContent = "Fast AI Assistant • Created by Marcus Williams";
-  }
-
   function aiRenderConversation(){
     if (!messagesEl) return;
     messagesEl.replaceChildren();
     var conv = aiActiveConv();
     var msgs = conv ? (conv.messages || []) : [];
-    if (!msgs.length) { showWelcome(); updateHeaderSub(); return; }
+    if (!msgs.length) { showWelcome(); return; }
     msgs.forEach(function(m){
       appendMessage(m.role === "user" ? "user" : "ai", m.text || "", false, m.imageThumb || null);
     });
-    updateHeaderSub();
   }
 
   function refreshAllAvatars(){
-    if (headerBadgeEl) headerBadgeEl.innerHTML = aiAvatarInner(24);
+    if (headerBadgeEl) headerBadgeEl.innerHTML = aiAvatarInner(26);
+    if (drawerEl) {
+      var dAv = drawerEl.querySelector(".ai-drawer-av");
+      if (dAv) dAv.innerHTML = aiAvatarInner(42);
+    }
     aiRenderConversation();
   }
 
@@ -4057,15 +4084,144 @@ home();
     currentRoot.querySelectorAll(".ai-sheet").forEach(function(s){ s.remove(); });
   }
 
+  function aiOpenDrawer(){
+    if (!currentRoot || !drawerEl) return;
+    closeSheets();
+    if (drawerEl) drawerEl.remove();
+
+    backdropEl = document.createElement("div");
+    backdropEl.className = "ai-backdrop";
+    backdropEl.onclick = function(){ aiCloseDrawer(); };
+    currentRoot.appendChild(backdropEl);
+
+    drawerEl = document.createElement("div");
+    drawerEl.className = "ai-drawer";
+    drawerEl.innerHTML =
+      '<div class="ai-drawer-head">' +
+        '<div class="ai-drawer-user">' +
+          '<div class="ai-drawer-av">' + aiAvatarInner(42) + '</div>' +
+          '<div>' +
+            '<div class="ai-drawer-name">Smart GK AI</div>' +
+            '<div class="ai-drawer-by">Created by Marcus Williams</div>' +
+          '</div>' +
+        '</div>' +
+        '<button type="button" class="ai-drawer-change" id="dr-avatar-btn">🎨 Change AI picture</button>' +
+      '</div>' +
+      '<div class="ai-drawer-body" id="ai-drawer-body"></div>';
+    currentRoot.appendChild(drawerEl);
+
+    var body = drawerEl.querySelector("#ai-drawer-body");
+    var conv = aiActiveConv();
+    var hasMsgs = conv && conv.messages && conv.messages.length > 0;
+    var convCount = (window.aiConversations || []).length;
+
+    function addSection(title){
+      var d = document.createElement("div");
+      d.className = "ai-drawer-section";
+      d.textContent = title;
+      body.appendChild(d);
+    }
+    function addRow(icon, label, onclick, cls){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "ai-drawer-btn" + (cls ? " " + cls : "");
+      b.innerHTML = '<span>' + icon + '</span><span>' + label + '</span>';
+      b.onclick = function(){ onclick(); };
+      body.appendChild(b);
+    }
+
+    addSection("Chats");
+    addRow("➕", "New Chat", function(){
+      aiCloseDrawer();
+      window.aiActiveConvId = null;
+      aiSaveConvs();
+      if (messagesEl) messagesEl.replaceChildren();
+      showWelcome();
+      updateSendState();
+      if (inputEl) inputEl.focus();
+    }, "highlight");
+
+    addRow("🕘", "Chat History (" + convCount + ")", function(){
+      aiCloseDrawer();
+      aiOpenHistorySheet();
+    });
+
+    if (hasMsgs) {
+      addRow("🗑", "Delete current chat", function(){
+        aiCloseDrawer();
+        if (!confirm("Delete this chat?")) return;
+        var id = window.aiActiveConvId;
+        window.aiConversations = (window.aiConversations || []).filter(function(x){ return x.id !== id; });
+        window.aiActiveConvId = null;
+        aiSaveConvs();
+        if (messagesEl) messagesEl.replaceChildren();
+        showWelcome();
+      }, "danger");
+    }
+
+    addSection("Quick Prompts");
+    [
+      "Tell me about the creator",
+      "Ask me a GK question",
+      "Explain photosynthesis",
+      "Solve a math problem"
+    ].forEach(function(p){
+      addRow("💬", p, function(){
+        aiCloseDrawer();
+        aiSendImpl(p, null);
+      });
+    });
+
+    addSection("App Shortcuts");
+    addRow("🏆", "Leaderboard", function(){ aiGoHome(); if (typeof leaderboardScreen === "function") leaderboardScreen("live"); });
+    addRow("🎮", "Play with Friends", function(){ aiGoHome(); if (typeof multiplayerMenu === "function") multiplayerMenu(); });
+    addRow("👤", "My Profile", function(){ aiGoHome(); if (typeof editProfile === "function") editProfile(); });
+    addRow("⚙️", "Settings & tools", function(){ aiGoHome(); if (typeof toolsMenu === "function") toolsMenu(); });
+    addRow("🏠", "Back to Home", function(){ aiGoHome(); }, "highlight");
+
+    drawerEl.querySelector("#dr-avatar-btn").onclick = function(){
+      aiOpenAvatarSheet();
+    };
+
+    requestAnimationFrame(function(){
+      if (backdropEl) backdropEl.classList.add("open");
+      if (drawerEl) drawerEl.classList.add("open");
+    });
+  }
+
+  function aiCloseDrawer(){
+    if (backdropEl) {
+      backdropEl.classList.remove("open");
+      var bd = backdropEl;
+      setTimeout(function(){ if (bd && bd.parentNode) bd.remove(); }, 220);
+      backdropEl = null;
+    }
+    if (drawerEl) {
+      drawerEl.classList.remove("open");
+      var dr = drawerEl;
+      setTimeout(function(){ if (dr && dr.parentNode) dr.remove(); }, 220);
+      drawerEl = null;
+    }
+  }
+
+  function aiGoHome(){
+    aiCloseDrawer();
+    closeSheets();
+    document.body.classList.remove("ai-chat-mode");
+    currentRoot = null;
+    if (typeof home === "function") home();
+  }
+
   function aiOpenHistorySheet(){
     if (!currentRoot) return;
     closeSheets();
+    aiCloseDrawer();
     var sheet = document.createElement("div");
     sheet.className = "ai-sheet";
     sheet.id = "ai-history-sheet";
     sheet.innerHTML =
       '<div class="ai-sheet-head">' +
-        '<div class="ai-sheet-title">Chat history</div>' +
+        '<div class="ai-sheet-title">🕘 Chat History</div>' +
         '<button type="button" class="ai-sheet-close" id="ai-hist-close">Close</button>' +
       '</div>' +
       '<div class="ai-sheet-body" id="ai-hist-body"></div>';
@@ -4134,7 +4290,7 @@ home();
     sheet.id = "ai-avatar-sheet";
     sheet.innerHTML =
       '<div class="ai-sheet-head">' +
-        '<div class="ai-sheet-title">AI avatar</div>' +
+        '<div class="ai-sheet-title">🎨 AI Picture</div>' +
         '<button type="button" class="ai-sheet-close" id="ai-av-close">Close</button>' +
       '</div>' +
       '<div class="ai-sheet-body" id="ai-av-body"></div>';
@@ -4250,7 +4406,6 @@ home();
     renderPendingPreview();
     if (inputEl) { inputEl.value = ""; inputEl.style.height = "auto"; }
     updateSendState();
-    updateHeaderSub();
 
     var convId = conv.id;
     var typingRow = appendMessage("ai", "", true);
@@ -4333,52 +4488,29 @@ home();
     var header = document.createElement("div");
     header.className = "ai-header";
 
-    var backBtn = document.createElement("button");
-    backBtn.id = "ai-back";
-    backBtn.type = "button";
-    backBtn.className = "ai-back";
-    backBtn.textContent = "Go back";
-    backBtn.onclick = function(){
-      document.body.classList.remove("ai-chat-mode");
-      home();
-    };
+    var menuBtn = document.createElement("button");
+    menuBtn.type = "button";
+    menuBtn.id = "ai-menu-btn";
+    menuBtn.className = "ai-menu-btn";
+    menuBtn.title = "Menu";
+    menuBtn.innerHTML = '<span class="ai-menu-bars"><span></span><span></span><span></span></span>';
+    menuBtn.onclick = function(){ aiOpenDrawer(); };
 
     var badgeBtn = document.createElement("button");
     badgeBtn.type = "button";
     badgeBtn.id = "ai-avatar-btn";
     badgeBtn.className = "ai-mini-badge";
-    badgeBtn.title = "Change AI avatar";
-    badgeBtn.innerHTML = aiAvatarInner(24);
+    badgeBtn.title = "Change AI picture";
+    badgeBtn.innerHTML = aiAvatarInner(26);
     badgeBtn.onclick = function(){ aiOpenAvatarSheet(); };
     headerBadgeEl = badgeBtn;
 
     var titleWrap = document.createElement("div");
     titleWrap.className = "ai-title-wrap";
-    titleWrap.innerHTML = '<div class="ai-title"><span class="ai-dot"></span>Smart GK AI</div><div class="ai-sub">Fast AI Assistant • Created by Marcus Williams</div>';
+    titleWrap.innerHTML = '<div class="ai-title"><span class="ai-dot"></span>Smart GK AI</div><div class="ai-sub">Fast AI • Created by Marcus Williams</div>';
     headerSubEl = titleWrap.querySelector(".ai-sub");
 
-    var histBtn = document.createElement("button");
-    histBtn.type = "button";
-    histBtn.className = "ai-hist-btn";
-    histBtn.title = "Chat history";
-    histBtn.textContent = "🕘";
-    histBtn.onclick = function(){ aiOpenHistorySheet(); };
-
-    var newBtn = document.createElement("button");
-    newBtn.type = "button";
-    newBtn.className = "ai-new";
-    newBtn.textContent = "+ New";
-    newBtn.onclick = function(){
-      window.aiActiveConvId = null;
-      aiSaveConvs();
-      if (messagesEl) messagesEl.replaceChildren();
-      showWelcome();
-      updateHeaderSub();
-      updateSendState();
-      if (inputEl) inputEl.focus();
-    };
-
-    header.append(backBtn, badgeBtn, titleWrap, histBtn, newBtn);
+    header.append(menuBtn, badgeBtn, titleWrap);
     root.appendChild(header);
 
     messagesEl = document.createElement("div");
@@ -4463,11 +4595,31 @@ home();
   window.aiSend = aiSendImpl;
   try { aiChatScreen = window.aiChatScreen; aiSend = window.aiSend; } catch(e){}
 
-  if (typeof home === "function" && !home.__aiV16Wrapped) {
+  // Hardware back button support in Capacitor
+  try {
+    if (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App && window.Capacitor.Plugins.App.addListener) {
+      if (!window.__aiV17BackBound) {
+        window.__aiV17BackBound = true;
+        window.Capacitor.Plugins.App.addListener("backButton", function(){
+          if (!document.body.classList.contains("ai-chat-mode")) return;
+          var sheets = document.querySelectorAll(".ai-sheet");
+          if (sheets && sheets.length) {
+            sheets[sheets.length - 1].remove();
+            return;
+          }
+          if (drawerEl) { aiCloseDrawer(); return; }
+          aiGoHome();
+        });
+      }
+    }
+  } catch(e){}
+
+  if (typeof home === "function") {
     var prevHome = home;
     home = function(){
       document.body.classList.remove("ai-chat-mode");
       currentRoot = null;
+      aiCloseDrawer();
       var r = prevHome.apply(this, arguments);
       try {
         var btns = app.querySelectorAll("button");
@@ -4480,7 +4632,6 @@ home();
       } catch(e){}
       return r;
     };
-    home.__aiV16Wrapped = true;
   }
 
   try { if (typeof home === "function") home(); } catch(e){}
