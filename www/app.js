@@ -2209,22 +2209,6 @@ home();
       if (typeof home === "function") home();
     };
   }
-
-  // Share button only on first (Start quiz) screen
-  var startEl = document.getElementById("start");
-  if (startEl && !document.getElementById("start-share-btn")) {
-    var sb = document.createElement("button");
-    sb.id = "start-share-btn";
-    sb.type = "button";
-    sb.textContent = "📲 Share app with friends";
-    sb.style.cssText = "max-width:280px;margin-top:14px;text-align:center;background:transparent;border:2px solid #f2c14e;color:#f2c14e;font-weight:700";
-    sb.onclick = function(e){
-      e.stopPropagation();
-      startEl.hidden = true;
-      if (typeof shareAppScreen === "function") shareAppScreen();
-    };
-    startEl.appendChild(sb);
-  }
 })();
 
 
@@ -4912,4 +4896,29 @@ home();
   } catch(e){}
 
   home();
+})();
+
+
+/* NO_START_SHARE_V19 */
+(function(){
+  if (!document.getElementById("no-start-share-style")) {
+    var st = document.createElement("style");
+    st.id = "no-start-share-style";
+    st.textContent = "#start-share-btn { display: none !important; }";
+    document.head.appendChild(st);
+  }
+  function removeStartShare(){
+    var sb = document.getElementById("start-share-btn");
+    if (sb) sb.remove();
+    var startEl = document.getElementById("start");
+    if (startEl) {
+      startEl.querySelectorAll("button").forEach(function(b){
+        if (b.id !== "go" && b.textContent && /Share app with friends/i.test(b.textContent)) b.remove();
+      });
+    }
+  }
+  removeStartShare();
+  document.addEventListener("DOMContentLoaded", removeStartShare);
+  setTimeout(removeStartShare, 300);
+  setTimeout(removeStartShare, 1200);
 })();
