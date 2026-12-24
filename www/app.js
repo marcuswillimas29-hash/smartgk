@@ -3537,7 +3537,7 @@ function aiChatScreen(){
   wrap.id = "ai-chat-wrap";
   app.append(wrap);
 
-  var chips = ["Who created Smart GK?", "Tell me about Marcus", "Ask me a GK question", "Explain photosynthesis"];
+  var chips = ["Who created Smart GK?", "Tell me about the creator", "Ask me a GK question", "Explain photosynthesis"];
   var chipBar = document.createElement("div");
   chipBar.className = "small-actions";
   chipBar.style.flexWrap = "wrap";
