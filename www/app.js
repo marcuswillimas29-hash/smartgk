@@ -4281,7 +4281,9 @@ home();
       if (res.ok && res.data && res.data.reply) reply = res.data.reply;
       else {
         var em = (res.data && res.data.error) ? res.data.error : ("HTTP " + res.status);
-        reply = /abort|timeout/i.test(em) ? "⏱ AI took too long to respond. Please try again." : ("⚠️ " + em);
+        if (/abort|timeout/i.test(em)) reply = "⏱ AI took too long to respond. Please try again.";
+        else if (/quota|rate.?limit|exceeded|resource.?exhausted|high demand|UNAVAILABLE/i.test(em)) reply = "🤖 Smart GK AI is busy right now (free daily limit reached). Please try again in a little while.";
+        else reply = "⚠️ " + em;
       }
       var c2 = null;
       for (var i = 0; i < window.aiConversations.length; i++) {
