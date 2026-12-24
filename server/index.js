@@ -543,7 +543,6 @@ app.post("/api/room/:code/answer", async (req, res) => {
   }
 });
 
-
 /* AI_CHAT_V13 */
 const AI_RATE = new Map();
 const CREATOR_SYSTEM_PROMPT = [
@@ -565,8 +564,7 @@ const CREATOR_SYSTEM_PROMPT = [
   "- If asked something you do not know, be honest.",
   "- Keep answers concise (under ~120 words) unless asked to explain in detail.",
   "- Do not claim to have created the app yourself — credit Marcus Williams."
-].join("
-");
+].join("\n");
 
 async function callGeminiModel(model, contents, key) {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key);
@@ -696,8 +694,7 @@ app.post("/api/ai/chat", async (req, res) => {
   });
 });
 
-const port = process.env.PORT || 3000;
-const port = process.env.PORT || 3000;
+
 const port = process.env.PORT || 3000;
 
 app.listen(port, () => console.log("SmartGK API v2 on", port));
