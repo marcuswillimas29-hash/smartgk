@@ -4104,7 +4104,7 @@ home();
           '<div class="ai-drawer-av">' + aiAvatarInner(42) + '</div>' +
           '<div>' +
             '<div class="ai-drawer-name">Smart GK AI</div>' +
-            '<div class="ai-drawer-by">Created by Marcus Williams</div>' +
+            '<div class="ai-drawer-by">Smart GK Assistant</div>' +
           '</div>' +
         '</div>' +
         '<button type="button" class="ai-drawer-change" id="dr-avatar-btn">🎨 Change AI picture</button>' +
@@ -4509,7 +4509,7 @@ home();
 
     var titleWrap = document.createElement("div");
     titleWrap.className = "ai-title-wrap";
-    titleWrap.innerHTML = '<div class="ai-title"><span class="ai-dot"></span>Smart GK AI</div><div class="ai-sub">Fast AI • Created by Marcus Williams</div>';
+    titleWrap.innerHTML = '<div class="ai-title"><span class="ai-dot"></span>Smart GK AI</div><div class="ai-sub">Fast AI Assistant</div>';
     headerSubEl = titleWrap.querySelector(".ai-sub");
 
     header.append(menuBtn, badgeBtn, titleWrap);
