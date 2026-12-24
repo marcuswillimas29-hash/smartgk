@@ -544,7 +544,7 @@ app.post("/api/room/:code/answer", async (req, res) => {
 });
 
 
-/* AI_CHAT_V12 */
+/* AI_CHAT_V13 */
 const AI_RATE = new Map();
 const CREATOR_SYSTEM_PROMPT = [
   "You are Smart GK AI, the friendly assistant built into the Smart GK quiz app.",
@@ -565,15 +565,83 @@ const CREATOR_SYSTEM_PROMPT = [
   "- If asked something you do not know, be honest.",
   "- Keep answers concise (under ~120 words) unless asked to explain in detail.",
   "- Do not claim to have created the app yourself — credit Marcus Williams."
-].join("\n");
+].join("
+");
+
+async function callGeminiModel(model, contents, key) {
+  const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 45000);
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: CREATOR_SYSTEM_PROMPT }] },
+        contents,
+        generationConfig: { maxOutputTokens: 500, temperature: 0.7 }
+      }),
+      signal: ctrl.signal
+    });
+    const data = await r.json().catch(() => ({}));
+    const reply = ((data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
+      .map((p) => p.text || "").join("").trim();
+    const errMsg = (data && data.error && data.error.message) || "";
+    if (!r.ok || !reply) {
+      return { ok: false, status: r.status, error: errMsg || ("HTTP " + r.status) };
+    }
+    return { ok: true, reply };
+  } catch (e) {
+    return { ok: false, status: 0, error: e.message || "timeout/network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callGroqModel(model, messages, key) {
+  const url = "https://api.groq.com/openai/v1/chat/completions";
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 45000);
+  try {
+    const r = await fetch(url, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + key
+      },
+      body: JSON.stringify({
+        model,
+        messages: [{ role: "system", content: CREATOR_SYSTEM_PROMPT }].concat(messages),
+        max_tokens: 500,
+        temperature: 0.7
+      }),
+      signal: ctrl.signal
+    });
+    const data = await r.json().catch(() => ({}));
+    const reply = (((data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || "") + "").trim();
+    const errMsg = (data && data.error && data.error.message) || "";
+    if (!r.ok || !reply) {
+      return { ok: false, status: r.status, error: errMsg || ("HTTP " + r.status) };
+    }
+    return { ok: true, reply };
+  } catch (e) {
+    return { ok: false, status: 0, error: e.message || "timeout/network" };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 app.post("/api/ai/chat", async (req, res) => {
   const { uid, message, history } = req.body || {};
   if (!message || typeof message !== "string" || !message.trim()) {
     return res.status(400).json({ error: "message required" });
   }
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return res.status(503).json({ error: "AI not configured. Add GEMINI_API_KEY on Render." });
+
+  const geminiKey = process.env.GEMINI_API_KEY || "";
+  const groqKey = process.env.GROQ_API_KEY || "";
+  if (!geminiKey && !groqKey) {
+    return res.status(503).json({ error: "AI not configured. Add GEMINI_API_KEY or GROQ_API_KEY on Render." });
+  }
 
   const id = String(uid || req.ip || "anon").slice(0, 64);
   const now = Date.now();
@@ -583,48 +651,52 @@ app.post("/api/ai/chat", async (req, res) => {
   rl.count++;
 
   const contents = [];
+  const messages = [];
   if (Array.isArray(history)) {
     history.slice(-10).forEach((h) => {
       if (!h || !h.text) return;
-      contents.push({
-        role: h.role === "assistant" ? "model" : "user",
-        parts: [{ text: String(h.text).slice(0, 2000) }]
-      });
+      const role = h.role === "assistant" ? "assistant" : "user";
+      const text = String(h.text).slice(0, 2000);
+      contents.push({ role: h.role === "assistant" ? "model" : "user", parts: [{ text }] });
+      messages.push({ role, content: text });
     });
   }
   contents.push({ role: "user", parts: [{ text: message.slice(0, 2000) }] });
+  messages.push({ role: "user", content: message.slice(0, 2000) });
 
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
-    const url = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + encodeURIComponent(key);
-    const r = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: CREATOR_SYSTEM_PROMPT }] },
-        contents,
-        generationConfig: { maxOutputTokens: 500, temperature: 0.7 }
-      }),
-      signal: controller.signal
-    });
-    clearTimeout(timeout);
-    console.log("Gemini HTTP", r.status);
-    const data = await r.json().catch(() => ({}));
-    if (!r.ok) {
-      console.error("Gemini error:", r.status, data);
-      return res.status(502).json({ error: (data && data.error && data.error.message) || "AI service error" });
-    }
-    const reply = ((data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [])
-      .map((p) => p.text || "").join("").trim();
-    if (!reply) return res.status(502).json({ error: "AI returned empty reply" });
-    res.json({ ok: true, reply });
-  } catch (e) {
-    console.error("AI chat error:", e);
-    res.status(502).json({ error: "AI request failed: " + (e.message || "network") });
+  const attempts = [];
+  if (geminiKey) {
+    const geminiModels = (process.env.GEMINI_MODELS || "gemini-3.8-flash,gemini-3.5-flash-lite,gemini-2.5-flash-lite")
+      .split(",").map((x) => x.trim()).filter(Boolean);
+    for (const m of geminiModels) attempts.push({ provider: "gemini", model: m });
   }
+  if (groqKey) {
+    const groqModels = (process.env.GROQ_MODELS || "llama-3.3-70b-versatile,llama-3.1-8b-instant")
+      .split(",").map((x) => x.trim()).filter(Boolean);
+    for (const m of groqModels) attempts.push({ provider: "groq", model: m });
+  }
+
+  const errors = [];
+  for (const a of attempts) {
+    const result = a.provider === "gemini"
+      ? await callGeminiModel(a.model, contents, geminiKey)
+      : await callGroqModel(a.model, messages, groqKey);
+    if (result.ok) {
+      return res.json({ ok: true, reply: result.reply, provider: a.provider, model: a.model });
+    }
+    errors.push(a.provider + "/" + a.model + ": " + result.error);
+    console.error("AI fallback fail:", a.provider, a.model, result.status, result.error);
+  }
+
+  const allBusy = errors.length > 0 && errors.every((e) => /high demand|UNAVAILABLE|503|429|quota|Resource has been exhausted/i.test(e));
+  res.status(503).json({
+    error: allBusy
+      ? "AI is temporarily busy or the free daily limit is reached. Please try again shortly."
+      : "AI request failed. " + (errors[0] || "unknown error")
+  });
 });
 
+const port = process.env.PORT || 3000;
 const port = process.env.PORT || 3000;
 
 app.listen(port, () => console.log("SmartGK API v2 on", port));
