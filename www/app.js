@@ -3647,36 +3647,39 @@ home = function(){
 home();
 
 
-/* AI_CHAT_UI_V15 */
+/* AI_CHAT_UI_V16 */
 (function(){
   var CSS = `
   body.ai-chat-mode { padding: 0 !important; overflow: hidden !important; background: var(--bg); }
   body.ai-chat-mode main { max-width: 760px; width: 100%; margin: 0 auto; padding: 0 !important; height: 100dvh; height: 100vh; display: flex; flex-direction: column; background: var(--bg); border-radius: 0 !important; }
   body.ai-chat-mode main > h1 { display: none !important; }
   body.ai-chat-mode #app { flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; }
-  .ai-root { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  .ai-root { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; overflow: hidden; }
   .ai-root button { width: auto; margin-top: 0; font: inherit; }
-  .ai-header { display: flex; align-items: center; gap: 8px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; border-bottom: 2px solid #F2C14E; background: #132A63; color: #fff; flex-shrink: 0; }
-  .ai-back { padding: 7px 11px; border-radius: 10px; background: rgba(255,255,255,.12); border: 1px solid rgba(242,193,78,.6); color: #F2C14E; font-size: 14px; text-align: center; cursor: pointer; font-weight: 600; }
+  .ai-header { display: flex; align-items: center; gap: 6px; padding: calc(10px + env(safe-area-inset-top)) 10px 10px; border-bottom: 2px solid #F2C14E; background: #132A63; color: #fff; flex-shrink: 0; }
+  .ai-back { padding: 6px 9px; border-radius: 10px; background: rgba(255,255,255,.12); border: 1px solid rgba(242,193,78,.6); color: #F2C14E; font-size: 13px; text-align: center; cursor: pointer; font-weight: 600; }
+  .ai-mini-badge { width: 28px !important; height: 28px !important; flex-shrink: 0; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: 2px solid #F2C14E !important; background: #132A63 !important; display: grid; place-items: center; overflow: hidden; cursor: pointer; text-align: center !important; }
   .ai-title-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.15; }
-  .ai-title { font-weight: 700; font-size: 16px; display: flex; align-items: center; gap: 7px; color: #fff; }
-  .ai-mini-badge { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #F2C14E; background: #132A63; color: #F2C14E; display: inline-grid; place-items: center; font: 700 9px Georgia, serif; }
+  .ai-title { font-weight: 700; font-size: 15px; display: flex; align-items: center; gap: 6px; color: #fff; }
   .ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #F2C14E; display: inline-block; box-shadow: 0 0 6px #F2C14E; }
-  .ai-sub { font-size: 11px; color: rgba(255,255,255,.75); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ai-new { padding: 7px 10px; border-radius: 10px; background: #F2C14E; border: none; color: #132A63; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; }
+  .ai-sub { font-size: 11px; color: rgba(255,255,255,.78); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ai-hist-btn { width: 34px !important; height: 34px !important; padding: 0 !important; border-radius: 10px !important; background: rgba(255,255,255,.12) !important; border: 1px solid rgba(242,193,78,.6) !important; color: #F2C14E !important; font-size: 16px !important; cursor: pointer; display: grid; place-items: center; text-align: center !important; flex-shrink: 0; }
+  .ai-new { padding: 6px 9px; border-radius: 10px; background: #F2C14E; border: none; color: #132A63; font-size: 13px; font-weight: 700; cursor: pointer; text-align: center; flex-shrink: 0; }
   .ai-messages { flex: 1; overflow-y: auto; padding: 16px 14px 12px; display: flex; flex-direction: column; gap: 12px; -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
   .ai-welcome { margin: auto; text-align: center; max-width: 390px; padding: 16px 6px; }
-  .ai-logo { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #F2C14E; color: #F2C14E; background: #132A63; display: grid; place-items: center; font: 700 28px Georgia, serif; margin: 0 auto 14px; box-shadow: 0 0 26px rgba(242,193,78,.35); }
+  .ai-logo { width: 76px; height: 76px; border-radius: 50%; border: 4px solid #F2C14E; color: #F2C14E; background: #132A63; display: grid; place-items: center; margin: 0 auto 14px; box-shadow: 0 0 26px rgba(242,193,78,.35); overflow: hidden; cursor: pointer; }
+  .ai-logo img, .ai-avatar img, .ai-mini-badge img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
   .ai-welcome h2 { margin: 0 0 6px; font: 700 22px/1.25 Georgia, serif; color: #132A63; }
   :root.dark .ai-welcome h2 { color: #F2C14E; }
   .ai-welcome p { margin: 0; font-size: 14px; opacity: .8; }
   .ai-suggest { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 18px; }
   .ai-suggest button { width: 100%; margin: 0; padding: 11px 10px; text-align: left; border-radius: 12px; border: 1px solid #F2C14E; background: var(--card); color: var(--ink); font-size: 13.5px; line-height: 1.25; cursor: pointer; font-weight: 500; }
   .ai-suggest button:active { transform: scale(.98); }
+  .ai-customize { width: 100% !important; margin-top: 12px !important; padding: 10px !important; border-radius: 12px !important; border: 1px dashed #F2C14E !important; background: transparent !important; color: var(--pen) !important; font-weight: 600; cursor: pointer; text-align: center !important; }
   .ai-row { display: flex; gap: 8px; align-items: flex-end; max-width: 100%; }
   .ai-row.user { justify-content: flex-end; }
   .ai-row.ai { justify-content: flex-start; }
-  .ai-avatar { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #F2C14E; color: #F2C14E; background: #132A63; display: grid; place-items: center; font: 700 11px Georgia, serif; flex-shrink: 0; box-shadow: 0 0 10px rgba(242,193,78,.25); }
+  .ai-avatar { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #F2C14E; color: #F2C14E; background: #132A63; display: grid; place-items: center; flex-shrink: 0; box-shadow: 0 0 10px rgba(242,193,78,.25); overflow: hidden; }
   .ai-bubble { max-width: 82%; padding: 10px 14px; border-radius: 18px; font-size: 15.5px; line-height: 1.48; word-wrap: break-word; overflow-wrap: anywhere; }
   .ai-row.user .ai-bubble { background: #132A63; color: #fff; border: 1px solid #F2C14E; border-bottom-right-radius: 5px; white-space: pre-wrap; }
   .ai-row.ai .ai-bubble { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-left: 3px solid #F2C14E; border-bottom-left-radius: 5px; }
@@ -3706,20 +3709,36 @@ home();
   .ai-send { width: 38px !important; height: 38px !important; flex-shrink: 0; margin: 0 !important; padding: 0 !important; border-radius: 50% !important; border: 2px solid #F2C14E !important; background: #132A63 !important; color: #F2C14E !important; display: grid; place-items: center; font-size: 18px; font-weight: 700; cursor: pointer; text-align: center !important; }
   .ai-send:disabled { opacity: .35; cursor: default; }
   .ai-foot { text-align: center; font-size: 11px; opacity: .6; margin-top: 6px; }
+  .ai-sheet { position: absolute; inset: 0; z-index: 80; background: var(--bg); display: flex; flex-direction: column; }
+  .ai-sheet-head { display: flex; align-items: center; gap: 8px; padding: calc(12px + env(safe-area-inset-top)) 14px 12px; background: #132A63; color: #fff; border-bottom: 2px solid #F2C14E; flex-shrink: 0; }
+  .ai-sheet-title { flex: 1; font-weight: 700; font-size: 17px; }
+  .ai-sheet-close { width: auto !important; margin: 0 !important; padding: 6px 11px !important; border-radius: 10px !important; border: 1px solid rgba(242,193,78,.6) !important; background: rgba(255,255,255,.12) !important; color: #F2C14E !important; font-weight: 700; cursor: pointer; text-align: center !important; }
+  .ai-sheet-body { flex: 1; overflow-y: auto; padding: 12px 14px calc(20px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 10px; }
+  .ai-conv-item { display: flex; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; }
+  .ai-conv-item.active { border-color: #F2C14E; box-shadow: 0 0 0 1px #F2C14E inset; }
+  .ai-conv-main { flex: 1; min-width: 0; }
+  .ai-conv-title { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ai-conv-meta { font-size: 12px; opacity: .65; margin-top: 2px; }
+  .ai-conv-del { width: 34px !important; height: 34px !important; margin: 0 !important; padding: 0 !important; border-radius: 10px !important; border: 1px solid var(--line) !important; background: transparent !important; color: var(--no) !important; font-size: 15px !important; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .ai-avatar-preview { width: 88px; height: 88px; border-radius: 50%; border: 4px solid #F2C14E; background: #132A63; display: grid; place-items: center; margin: 4px auto 10px; overflow: hidden; }
+  .ai-avatar-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .ai-upload-btn { width: 100% !important; margin: 8px 0 0 !important; padding: 12px !important; border-radius: 12px !important; border: 1px dashed #F2C14E !important; background: rgba(242,193,78,.12) !important; color: var(--ink) !important; font-weight: 700; text-align: center !important; cursor: pointer; }
+  .ai-avatar-options { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+  .ai-av-opt { width: 48px !important; height: 48px !important; margin: 0 !important; padding: 0 !important; border-radius: 50% !important; border: 2px solid var(--line) !important; background: #132A63 !important; color: #F2C14E !important; display: grid; place-items: center; font-size: 22px; cursor: pointer; text-align: center !important; }
+  .ai-av-opt.gk { font: 700 17px Georgia, serif !important; }
+  .ai-av-opt.sel { border-color: #F2C14E !important; box-shadow: 0 0 0 2px rgba(242,193,78,.35); }
   `;
 
-  if (!document.getElementById("ai-chat-ui-style")) {
-    var st = document.createElement("style");
-    st.id = "ai-chat-ui-style";
-    st.textContent = CSS;
-    document.head.appendChild(st);
-  }
+  var st = document.getElementById("ai-chat-ui-style");
+  if (!st) { st = document.createElement("style"); st.id = "ai-chat-ui-style"; document.head.appendChild(st); }
+  st.textContent = CSS;
 
-  if (typeof window.aiHistory === "undefined" || !Array.isArray(window.aiHistory)) window.aiHistory = [];
+  if (typeof window.aiConversations === "undefined") window.aiConversations = [];
+  if (typeof window.aiActiveConvId === "undefined") window.aiActiveConvId = null;
   if (typeof window.aiBusy === "undefined") window.aiBusy = false;
 
-  var messagesEl = null, inputEl = null, sendBtnEl = null;
-  var pendingImage = null;
+  var messagesEl = null, inputEl = null, sendBtnEl = null, pendingImage = null;
+  var currentRoot = null, headerSubEl = null, headerBadgeEl = null;
 
   function mdEscape(s){ return escQA(s); }
 
@@ -3777,6 +3796,18 @@ home();
     return html;
   }
 
+  function aiAvatarInner(size){
+    var p = (typeof profile !== "undefined" && profile) ? profile : {};
+    if (p.aiAvatarPhoto) {
+      return '<img src="' + p.aiAvatarPhoto + '" alt="AI avatar">';
+    }
+    var em = p.aiAvatar || "GK";
+    if (em === "GK") {
+      return '<span style="font:700 ' + Math.max(9, Math.round(size * 0.34)) + 'px Georgia,serif;color:#F2C14E;line-height:1">GK</span>';
+    }
+    return '<span style="font-size:' + Math.round(size * 0.55) + 'px;line-height:1">' + escQA(em) + '</span>';
+  }
+
   function scrollToBottom(){
     if (!messagesEl) return;
     requestAnimationFrame(function(){
@@ -3796,7 +3827,7 @@ home();
     var w = document.createElement("div");
     w.className = "ai-welcome";
     w.innerHTML =
-      '<div class="ai-logo">GK</div>' +
+      '<div class="ai-logo" id="ai-welcome-logo" title="Tap to change AI icon">' + aiAvatarInner(76) + '</div>' +
       '<h2>Smart GK AI</h2>' +
       '<p>Ask me anything, or upload a photo of a question to solve.</p>' +
       '<div class="ai-suggest">' +
@@ -3804,24 +3835,29 @@ home();
         '<button type="button" data-p="Ask me a GK question">Ask me a GK question</button>' +
         '<button type="button" data-p="Explain photosynthesis">Explain photosynthesis</button>' +
         '<button type="button" data-p="Solve a math problem">Solve a math problem</button>' +
-      '</div>';
-    w.querySelectorAll("button").forEach(function(b){
+      '</div>' +
+      '<button type="button" class="ai-customize" id="ai-welcome-customize">🎨 Customize AI icon</button>';
+    w.querySelectorAll(".ai-suggest button").forEach(function(b){
       b.onclick = function(){ aiSendImpl(b.getAttribute("data-p"), null); };
     });
+    var logo = w.querySelector("#ai-welcome-logo");
+    if (logo) logo.onclick = function(){ aiOpenAvatarSheet(); };
+    var cust = w.querySelector("#ai-welcome-customize");
+    if (cust) cust.onclick = function(){ aiOpenAvatarSheet(); };
     messagesEl.appendChild(w);
   }
 
-  function appendMessage(role, text, isTyping, imageData){
+  function appendMessage(role, text, isTyping, imageSrc){
     removeWelcome();
     var row = document.createElement("div");
     row.className = "ai-row " + (role === "user" ? "user" : "ai");
     if (role === "user") {
       var b = document.createElement("div");
       b.className = "ai-bubble";
-      if (imageData) {
+      if (imageSrc) {
         var img = document.createElement("img");
         img.className = "ai-msg-img";
-        img.src = imageData;
+        img.src = imageSrc;
         img.alt = "uploaded image";
         b.appendChild(img);
       }
@@ -3834,7 +3870,7 @@ home();
     } else {
       var av = document.createElement("div");
       av.className = "ai-avatar";
-      av.textContent = "GK";
+      av.innerHTML = aiAvatarInner(28);
       row.appendChild(av);
       var b2 = document.createElement("div");
       b2.className = "ai-bubble";
@@ -3879,7 +3915,7 @@ home();
     var prev = document.createElement("div");
     prev.id = "ai-pending-preview";
     prev.className = "ai-img-preview";
-    prev.innerHTML = '<img src="' + pendingImage + '" alt="preview"><span>Image ready to send</span>';
+    prev.innerHTML = '<img src="' + pendingImage.full + '" alt="preview"><span>Image ready to send</span>';
     var rm = document.createElement("button");
     rm.type = "button";
     rm.className = "ai-img-remove";
@@ -3895,16 +3931,17 @@ home();
       var img = new Image();
       img.onload = function(){
         try {
-          var maxSide = 768;
-          var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-          var cw = Math.max(1, Math.round(img.width * scale));
-          var ch = Math.max(1, Math.round(img.height * scale));
-          var c = document.createElement("canvas");
-          c.width = cw; c.height = ch;
-          c.getContext("2d").drawImage(img, 0, 0, cw, ch);
-          var url = c.toDataURL("image/jpeg", 0.72);
-          cb(null, url);
-        } catch(e) { cb(e); }
+          function make(maxSide, q){
+            var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+            var cw = Math.max(1, Math.round(img.width * scale));
+            var ch = Math.max(1, Math.round(img.height * scale));
+            var c = document.createElement("canvas");
+            c.width = cw; c.height = ch;
+            c.getContext("2d").drawImage(img, 0, 0, cw, ch);
+            return c.toDataURL("image/jpeg", q);
+          }
+          cb(null, { full: make(768, 0.72), thumb: make(96, 0.55) });
+        } catch(e){ cb(e); }
       };
       img.onerror = function(){ cb(new Error("Invalid image")); };
       img.src = reader.result;
@@ -3913,37 +3950,311 @@ home();
     reader.readAsDataURL(file);
   }
 
-  function saveHistorySafe(){
+  function compressSquare(file, size, q, cb){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        try {
+          var s = Math.min(img.width, img.height);
+          var sx = (img.width - s) / 2;
+          var sy = (img.height - s) / 2;
+          var c = document.createElement("canvas");
+          c.width = size; c.height = size;
+          c.getContext("2d").drawImage(img, sx, sy, s, s, 0, 0, size, size);
+          cb(null, c.toDataURL("image/jpeg", q));
+        } catch(e){ cb(e); }
+      };
+      img.onerror = function(){ cb(new Error("Invalid image")); };
+      img.src = reader.result;
+    };
+    reader.onerror = function(){ cb(new Error("Could not read image")); };
+    reader.readAsDataURL(file);
+  }
+
+  function aiLoadConvs(){
     try {
-      var cleaned = (window.aiHistory || []).slice(-30).map(function(m){
-        var copy = { role: m.role, text: m.text || "" };
-        if (m.hasImage) copy.hasImage = true;
-        return copy;
-      });
-      save("aiChatHistory", cleaned);
+      var list = load("aiConversations", []);
+      window.aiConversations = Array.isArray(list) ? list : [];
+    } catch(e){ window.aiConversations = []; }
+    try {
+      var act = load("aiActiveConvId", "");
+      window.aiActiveConvId = (act && window.aiConversations.some(function(c){ return c.id === act; })) ? act : null;
+    } catch(e){ window.aiActiveConvId = null; }
+    try {
+      var old = load("aiChatHistory", []);
+      if (Array.isArray(old) && old.length && !window.aiConversations.length) {
+        var firstU = null;
+        for (var i = 0; i < old.length; i++) { if (old[i].role === "user" && old[i].text) { firstU = old[i]; break; } }
+        var conv = { id: "c" + Date.now(), title: firstU ? String(firstU.text).slice(0, 40) : "Previous chat", createdAt: Date.now(), updatedAt: Date.now(), messages: old };
+        window.aiConversations.push(conv);
+        window.aiActiveConvId = conv.id;
+        aiSaveConvs();
+        save("aiChatHistory", []);
+      }
     } catch(e){}
   }
 
-  function aiSendImpl(text, imageOverride){
+  function aiSaveConvs(){
+    try {
+      var list = (window.aiConversations || []).slice(-50).map(function(c){
+        return {
+          id: c.id, title: c.title || "New chat",
+          createdAt: c.createdAt || Date.now(), updatedAt: c.updatedAt || Date.now(),
+          messages: (c.messages || []).slice(-60)
+        };
+      });
+      save("aiConversations", list);
+      save("aiActiveConvId", window.aiActiveConvId || "");
+    } catch(e){}
+  }
+
+  function aiActiveConv(){
+    if (!window.aiActiveConvId) return null;
+    for (var i = 0; i < (window.aiConversations || []).length; i++) {
+      if (window.aiConversations[i].id === window.aiActiveConvId) return window.aiConversations[i];
+    }
+    return null;
+  }
+
+  function aiNewConv(){
+    var conv = {
+      id: "c" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      title: "New chat", createdAt: Date.now(), updatedAt: Date.now(), messages: []
+    };
+    window.aiConversations.unshift(conv);
+    window.aiActiveConvId = conv.id;
+    aiSaveConvs();
+    return conv;
+  }
+
+  function updateHeaderSub(){
+    if (!headerSubEl) return;
+    var conv = aiActiveConv();
+    if (conv && conv.title && conv.title !== "New chat") headerSubEl.textContent = conv.title;
+    else headerSubEl.textContent = "Fast AI Assistant • Created by Marcus Williams";
+  }
+
+  function aiRenderConversation(){
+    if (!messagesEl) return;
+    messagesEl.replaceChildren();
+    var conv = aiActiveConv();
+    var msgs = conv ? (conv.messages || []) : [];
+    if (!msgs.length) { showWelcome(); updateHeaderSub(); return; }
+    msgs.forEach(function(m){
+      appendMessage(m.role === "user" ? "user" : "ai", m.text || "", false, m.imageThumb || null);
+    });
+    updateHeaderSub();
+  }
+
+  function refreshAllAvatars(){
+    if (headerBadgeEl) headerBadgeEl.innerHTML = aiAvatarInner(24);
+    aiRenderConversation();
+  }
+
+  function closeSheets(){
+    if (!currentRoot) return;
+    currentRoot.querySelectorAll(".ai-sheet").forEach(function(s){ s.remove(); });
+  }
+
+  function aiOpenHistorySheet(){
+    if (!currentRoot) return;
+    closeSheets();
+    var sheet = document.createElement("div");
+    sheet.className = "ai-sheet";
+    sheet.id = "ai-history-sheet";
+    sheet.innerHTML =
+      '<div class="ai-sheet-head">' +
+        '<div class="ai-sheet-title">Chat history</div>' +
+        '<button type="button" class="ai-sheet-close" id="ai-hist-close">Close</button>' +
+      '</div>' +
+      '<div class="ai-sheet-body" id="ai-hist-body"></div>';
+    currentRoot.appendChild(sheet);
+    sheet.querySelector("#ai-hist-close").onclick = function(){ sheet.remove(); };
+
+    function renderList(){
+      var body = sheet.querySelector("#ai-hist-body");
+      body.replaceChildren();
+      var list = (window.aiConversations || []).slice().sort(function(a, b){ return (b.updatedAt || 0) - (a.updatedAt || 0); });
+      if (!list.length) {
+        var p = document.createElement("p");
+        p.textContent = "No saved chats yet. Start a conversation and it will appear here.";
+        body.append(p);
+        return;
+      }
+      list.forEach(function(c){
+        var item = document.createElement("div");
+        item.className = "ai-conv-item" + (c.id === window.aiActiveConvId ? " active" : "");
+        var main = document.createElement("div");
+        main.className = "ai-conv-main";
+        var title = document.createElement("div");
+        title.className = "ai-conv-title";
+        title.textContent = c.title || "New chat";
+        var meta = document.createElement("div");
+        meta.className = "ai-conv-meta";
+        var d = new Date(c.updatedAt || c.createdAt || Date.now());
+        meta.textContent = d.toLocaleDateString() + " " + d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + " • " + ((c.messages || []).length) + " messages";
+        main.append(title, meta);
+
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "ai-conv-del";
+        del.title = "Delete chat";
+        del.textContent = "🗑";
+        del.onclick = function(ev){
+          ev.stopPropagation();
+          if (!confirm("Delete this chat?")) return;
+          window.aiConversations = (window.aiConversations || []).filter(function(x){ return x.id !== c.id; });
+          if (window.aiActiveConvId === c.id) {
+            window.aiActiveConvId = null;
+            aiRenderConversation();
+          }
+          aiSaveConvs();
+          renderList();
+        };
+
+        item.onclick = function(){
+          window.aiActiveConvId = c.id;
+          aiSaveConvs();
+          sheet.remove();
+          aiRenderConversation();
+        };
+        item.append(main, del);
+        body.append(item);
+      });
+    }
+    renderList();
+  }
+
+  function aiOpenAvatarSheet(){
+    if (!currentRoot) return;
+    closeSheets();
+    var sheet = document.createElement("div");
+    sheet.className = "ai-sheet";
+    sheet.id = "ai-avatar-sheet";
+    sheet.innerHTML =
+      '<div class="ai-sheet-head">' +
+        '<div class="ai-sheet-title">AI avatar</div>' +
+        '<button type="button" class="ai-sheet-close" id="ai-av-close">Close</button>' +
+      '</div>' +
+      '<div class="ai-sheet-body" id="ai-av-body"></div>';
+    currentRoot.appendChild(sheet);
+    sheet.querySelector("#ai-av-close").onclick = function(){ sheet.remove(); };
+
+    function renderBody(){
+      var body = sheet.querySelector("#ai-av-body");
+      body.replaceChildren();
+      var prev = document.createElement("div");
+      prev.className = "ai-avatar-preview";
+      prev.innerHTML = aiAvatarInner(84);
+      body.append(prev);
+
+      var note = document.createElement("p");
+      note.style.margin = "0 0 6px";
+      note.style.textAlign = "center";
+      note.textContent = "Choose how Smart GK AI looks in the chat.";
+      body.append(note);
+
+      var file = document.createElement("input");
+      file.type = "file";
+      file.accept = "image/*";
+      file.style.display = "none";
+      file.onchange = function(){
+        var f = file.files && file.files[0];
+        if (!f) return;
+        compressSquare(f, 180, 0.75, function(err, dataUrl){
+          if (err || !dataUrl) { alert("Could not process image."); return; }
+          if (typeof profile === "undefined" || !profile) window.profile = {};
+          profile.aiAvatarPhoto = dataUrl;
+          save("profile", profile);
+          refreshAllAvatars();
+          renderBody();
+        });
+        file.value = "";
+      };
+      var upBtn = document.createElement("button");
+      upBtn.type = "button";
+      upBtn.className = "ai-upload-btn";
+      upBtn.textContent = "📷 Upload custom image";
+      upBtn.onclick = function(){ file.click(); };
+      body.append(file, upBtn);
+
+      var gridTitle = document.createElement("p");
+      gridTitle.textContent = "Or choose an icon:";
+      gridTitle.style.margin = "12px 0 4px";
+      body.append(gridTitle);
+
+      var opts = ["GK", "🤖", "🧠", "✨", "🦉", "🎓", "📚", "⚡"];
+      var grid = document.createElement("div");
+      grid.className = "ai-avatar-options";
+      opts.forEach(function(em){
+        var b = document.createElement("button");
+        b.type = "button";
+        var curEm = (typeof profile !== "undefined" && profile) ? (profile.aiAvatar || "GK") : "GK";
+        var curPhoto = (typeof profile !== "undefined" && profile) ? profile.aiAvatarPhoto : null;
+        b.className = "ai-av-opt" + (em === "GK" ? " gk" : "") + ((!curPhoto && curEm === em) ? " sel" : "");
+        b.textContent = em === "GK" ? "GK" : em;
+        b.onclick = function(){
+          if (typeof profile === "undefined" || !profile) window.profile = {};
+          profile.aiAvatar = em;
+          delete profile.aiAvatarPhoto;
+          save("profile", profile);
+          refreshAllAvatars();
+          renderBody();
+        };
+        grid.append(b);
+      });
+      body.append(grid);
+
+      var resetBtn = document.createElement("button");
+      resetBtn.type = "button";
+      resetBtn.className = "ai-upload-btn";
+      resetBtn.style.borderStyle = "solid";
+      resetBtn.textContent = "♻️ Reset to default GK badge";
+      resetBtn.onclick = function(){
+        if (typeof profile === "undefined" || !profile) window.profile = {};
+        delete profile.aiAvatarPhoto;
+        profile.aiAvatar = "GK";
+        save("profile", profile);
+        refreshAllAvatars();
+        renderBody();
+      };
+      body.append(resetBtn);
+    }
+    renderBody();
+  }
+
+  function aiSendImpl(text, imageObj){
     text = (text || "").trim();
-    var imgToSend = imageOverride || pendingImage || null;
-    if ((!text && !imgToSend) || window.aiBusy) return;
-    if (!Array.isArray(window.aiHistory)) window.aiHistory = [];
+    var img = imageObj || pendingImage || null;
+    if ((!text && !img) || window.aiBusy) return;
+    if (!Array.isArray(window.aiConversations)) window.aiConversations = [];
+
+    var conv = aiActiveConv();
+    if (!conv) conv = aiNewConv();
+    var wasEmpty = (conv.messages || []).length === 0;
+
     window.aiBusy = true;
     updateSendState();
 
     var displayText = text || "Explain this image";
-    window.aiHistory.push({ role: "user", text: displayText, hasImage: Boolean(imgToSend) });
-    saveHistorySafe();
+    var msg = { role: "user", text: displayText };
+    if (img) msg.imageThumb = img.thumb || img.full;
+    conv.messages.push(msg);
+    if (wasEmpty) conv.title = text ? text.slice(0, 40) : "Image chat";
+    conv.updatedAt = Date.now();
+    aiSaveConvs();
 
-    appendMessage("user", text, false, imgToSend);
+    appendMessage("user", text, false, img ? img.full : null);
     pendingImage = null;
     renderPendingPreview();
     if (inputEl) { inputEl.value = ""; inputEl.style.height = "auto"; }
     updateSendState();
+    updateHeaderSub();
 
+    var convId = conv.id;
     var typingRow = appendMessage("ai", "", true);
-    var historyPayload = window.aiHistory.slice(0, -1).slice(-6).map(function(h){
+    var historyPayload = conv.messages.slice(0, -1).slice(-6).map(function(h){
       return { role: h.role === "assistant" ? "assistant" : "user", text: h.text || "" };
     });
 
@@ -3954,9 +4265,9 @@ home();
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        uid: (profile && profile.syncId) || "guest",
+        uid: (typeof profile !== "undefined" && profile && profile.syncId) ? profile.syncId : "guest",
         message: text || "Describe this image and answer any question in it.",
-        image: imgToSend || undefined,
+        image: img ? img.full : undefined,
         history: historyPayload
       }),
       signal: ctrl.signal
@@ -3967,30 +4278,36 @@ home();
       window.aiBusy = false;
       if (typingRow && typingRow.parentNode) typingRow.remove();
       var reply = "";
-      if (res.ok && res.data && res.data.reply) {
-        reply = res.data.reply;
-      } else {
+      if (res.ok && res.data && res.data.reply) reply = res.data.reply;
+      else {
         var em = (res.data && res.data.error) ? res.data.error : ("HTTP " + res.status);
-        if (/abort|timeout/i.test(em)) reply = "⏱ AI took too long to respond. Please try again.";
-        else reply = "⚠️ " + em;
+        reply = /abort|timeout/i.test(em) ? "⏱ AI took too long to respond. Please try again." : ("⚠️ " + em);
       }
-      window.aiHistory.push({ role: "assistant", text: reply });
-      saveHistorySafe();
-      appendMessage("ai", reply, false);
-      updateSendState();
-      if (inputEl) inputEl.focus();
+      var c2 = null;
+      for (var i = 0; i < window.aiConversations.length; i++) {
+        if (window.aiConversations[i].id === convId) { c2 = window.aiConversations[i]; break; }
+      }
+      if (c2) { c2.messages.push({ role: "assistant", text: reply }); c2.updatedAt = Date.now(); aiSaveConvs(); }
+      if (window.aiActiveConvId === convId) {
+        appendMessage("ai", reply, false);
+        updateSendState();
+        if (inputEl) inputEl.focus();
+      }
     }).catch(function(e){
       clearTimeout(tm);
       window.aiBusy = false;
       if (typingRow && typingRow.parentNode) typingRow.remove();
       var isAbort = e && (e.name === "AbortError" || /abort|timeout/i.test(e.message || ""));
-      var msg = isAbort
-        ? "⏱ AI took too long to respond. Check connection and try again."
-        : "Couldn't reach AI (" + (e.message || "network error") + "). Check internet and try again.";
-      window.aiHistory.push({ role: "assistant", text: msg });
-      saveHistorySafe();
-      appendMessage("ai", msg, false);
-      updateSendState();
+      var msg2 = isAbort ? "⏱ AI took too long to respond. Check connection and try again." : "Couldn't reach AI (" + (e.message || "network error") + "). Check internet and try again.";
+      var c2 = null;
+      for (var i = 0; i < window.aiConversations.length; i++) {
+        if (window.aiConversations[i].id === convId) { c2 = window.aiConversations[i]; break; }
+      }
+      if (c2) { c2.messages.push({ role: "assistant", text: msg2 }); c2.updatedAt = Date.now(); aiSaveConvs(); }
+      if (window.aiActiveConvId === convId) {
+        appendMessage("ai", msg2, false);
+        updateSendState();
+      }
     });
   }
 
@@ -4004,18 +4321,12 @@ home();
     document.body.classList.add("ai-chat-mode");
     app.replaceChildren();
     pendingImage = null;
-
-    try {
-      if (!Array.isArray(window.aiHistory)) window.aiHistory = [];
-      if (!window.aiHistory.length) {
-        var saved = load("aiChatHistory", []);
-        if (Array.isArray(saved) && saved.length) window.aiHistory = saved.slice(-30);
-      }
-    } catch(e){}
+    aiLoadConvs();
 
     var root = document.createElement("div");
     root.id = "ai-chat-root";
     root.className = "ai-root";
+    currentRoot = root;
 
     var header = document.createElement("div");
     header.className = "ai-header";
@@ -4030,28 +4341,42 @@ home();
       home();
     };
 
+    var badgeBtn = document.createElement("button");
+    badgeBtn.type = "button";
+    badgeBtn.id = "ai-avatar-btn";
+    badgeBtn.className = "ai-mini-badge";
+    badgeBtn.title = "Change AI avatar";
+    badgeBtn.innerHTML = aiAvatarInner(24);
+    badgeBtn.onclick = function(){ aiOpenAvatarSheet(); };
+    headerBadgeEl = badgeBtn;
+
     var titleWrap = document.createElement("div");
     titleWrap.className = "ai-title-wrap";
-    titleWrap.innerHTML = '<div class="ai-title"><span class="ai-mini-badge">GK</span><span class="ai-dot"></span>Smart GK AI</div><div class="ai-sub">Fast AI Assistant • Created by Marcus Williams</div>';
+    titleWrap.innerHTML = '<div class="ai-title"><span class="ai-dot"></span>Smart GK AI</div><div class="ai-sub">Fast AI Assistant • Created by Marcus Williams</div>';
+    headerSubEl = titleWrap.querySelector(".ai-sub");
+
+    var histBtn = document.createElement("button");
+    histBtn.type = "button";
+    histBtn.className = "ai-hist-btn";
+    histBtn.title = "Chat history";
+    histBtn.textContent = "🕘";
+    histBtn.onclick = function(){ aiOpenHistorySheet(); };
 
     var newBtn = document.createElement("button");
     newBtn.type = "button";
     newBtn.className = "ai-new";
     newBtn.textContent = "+ New";
     newBtn.onclick = function(){
-      window.aiHistory = [];
-      saveHistorySafe();
-      window.aiBusy = false;
-      pendingImage = null;
-      renderPendingPreview();
+      window.aiActiveConvId = null;
+      aiSaveConvs();
+      if (messagesEl) messagesEl.replaceChildren();
       showWelcome();
+      updateHeaderSub();
       updateSendState();
       if (inputEl) inputEl.focus();
     };
 
-    header.appendChild(backBtn);
-    header.appendChild(titleWrap);
-    header.appendChild(newBtn);
+    header.append(backBtn, badgeBtn, titleWrap, histBtn, newBtn);
     root.appendChild(header);
 
     messagesEl = document.createElement("div");
@@ -4072,9 +4397,9 @@ home();
     fileInput.onchange = function(){
       var f = fileInput.files && fileInput.files[0];
       if (!f) return;
-      compressImageFile(f, function(err, dataUrl){
-        if (err || !dataUrl) { alert("Could not process image. Try a JPG/PNG."); return; }
-        pendingImage = dataUrl;
+      compressImageFile(f, function(err, res){
+        if (err || !res) { alert("Could not process image. Try a JPG/PNG."); return; }
+        pendingImage = res;
         renderPendingPreview();
         updateSendState();
         fileInput.value = "";
@@ -4127,13 +4452,7 @@ home();
     root.appendChild(composer);
     app.appendChild(root);
 
-    if (window.aiHistory && window.aiHistory.length) {
-      window.aiHistory.slice(-30).forEach(function(m){
-        appendMessage(m.role === "user" ? "user" : "ai", m.text || "", false);
-      });
-    } else {
-      showWelcome();
-    }
+    aiRenderConversation();
     updateSendState();
     scrollToBottom();
     setTimeout(function(){ try { inputEl.focus(); } catch(e){} }, 80);
@@ -4142,30 +4461,25 @@ home();
   window.aiSend = aiSendImpl;
   try { aiChatScreen = window.aiChatScreen; aiSend = window.aiSend; } catch(e){}
 
-  if (typeof home === "function" && !home.__aiV15Wrapped) {
+  if (typeof home === "function" && !home.__aiV16Wrapped) {
     var prevHome = home;
     home = function(){
       document.body.classList.remove("ai-chat-mode");
-      return prevHome.apply(this, arguments);
-    };
-    home.__aiV15Wrapped = true;
-  }
-
-  try {
-    if (typeof home === "function") {
-      var origHome = home;
-      home = function(){
-        document.body.classList.remove("ai-chat-mode");
-        origHome.apply(this, arguments);
+      currentRoot = null;
+      var r = prevHome.apply(this, arguments);
+      try {
         var btns = app.querySelectorAll("button");
         btns.forEach(function(b){
-          if (b.textContent && /Ask Smart GK AI|🤖/.test(b.textContent)) {
+          if (b.textContent && /Ask Smart GK AI|🤖|✨ Ask Smart GK AI/.test(b.textContent)) {
             b.textContent = "✨ Ask Smart GK AI";
-            b.onclick = function(){ aiChatScreen(); };
+            b.onclick = function(){ window.aiChatScreen(); };
           }
         });
-      };
-      home();
-    }
-  } catch(e){}
+      } catch(e){}
+      return r;
+    };
+    home.__aiV16Wrapped = true;
+  }
+
+  try { if (typeof home === "function") home(); } catch(e){}
 })();

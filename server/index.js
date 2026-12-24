@@ -543,9 +543,9 @@ app.post("/api/room/:code/answer", async (req, res) => {
   }
 });
 
-/* AI_CHAT_V15 */
+/* AI_CHAT_V16 */
 const AI_RATE = new Map();
-const CREATOR_SYSTEM_PROMPT = [
+const CREATOR_BASE_PROMPT = [
   "You are Smart GK AI, the fast and friendly assistant built into the Smart GK quiz app.",
   "",
   "ABOUT THE CREATOR:",
@@ -566,28 +566,48 @@ const CREATOR_SYSTEM_PROMPT = [
   "- Never claim you created the app — credit Marcus Williams."
 ].join("\n");
 
+function getSystemPrompt() {
+  const now = new Date();
+  let dateStr = "";
+  let timeStr = "";
+  try {
+    dateStr = now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+    timeStr = now.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit", timeZone: "UTC" });
+  } catch (e) {
+    dateStr = now.toUTCString();
+  }
+  return CREATOR_BASE_PROMPT +
+    "\n\nCURRENT DATE AND TIME:\n" +
+    "- Today is " + dateStr + " (" + timeStr + " UTC).\n" +
+    "- Always use this as the real current date when asked.\n" +
+    "- You may use web search (when available) for recent news, sports, prices, weather, or current events.\n" +
+    "- If you are not sure about very recent events, say so honestly and give your best available knowledge.";
+}
+
 function parseImageData(image) {
   if (!image || typeof image !== "string") return null;
   const m = image.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/);
   if (!m) return null;
   const b64 = m[2].replace(/\s+/g, "");
   if (b64.length < 50 || b64.length > 6000000) return null;
-  return { mime: m[1], b64 };
+  return { mime: m[1], b64: b64 };
 }
 
-async function callGeminiModel(model, contents, key, timeoutMs = 12000) {
+async function geminiRequest(model, contents, key, timeoutMs, useSearch) {
   const url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent?key=" + encodeURIComponent(key);
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort("timeout"), timeoutMs);
   try {
+    const payload = {
+      systemInstruction: { parts: [{ text: getSystemPrompt() }] },
+      contents: contents,
+      generationConfig: { maxOutputTokens: 500, temperature: 0.65 }
+    };
+    if (useSearch) payload.tools = [{ google_search: {} }];
     const r = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: CREATOR_SYSTEM_PROMPT }] },
-        contents,
-        generationConfig: { maxOutputTokens: 450, temperature: 0.65 }
-      }),
+      body: JSON.stringify(payload),
       signal: ctrl.signal
     });
     const data = await r.json().catch(() => ({}));
@@ -597,7 +617,7 @@ async function callGeminiModel(model, contents, key, timeoutMs = 12000) {
     if (!r.ok || !reply) {
       return { ok: false, status: r.status, error: errMsg || ("HTTP " + r.status) };
     }
-    return { ok: true, reply };
+    return { ok: true, reply: reply };
   } catch (e) {
     return { ok: false, status: 0, error: e.name === "AbortError" ? "timeout" : (e.message || "network error") };
   } finally {
@@ -605,11 +625,21 @@ async function callGeminiModel(model, contents, key, timeoutMs = 12000) {
   }
 }
 
-async function callGroqModel(model, messages, key, timeoutMs = 12000) {
+async function callGeminiModel(model, contents, key, timeoutMs) {
+  let res = await geminiRequest(model, contents, key, timeoutMs || 12000, true);
+  if (!res.ok && (res.status === 400 || /unknown name|invalid json|not supported|tool/i.test(res.error || ""))) {
+    res = await geminiRequest(model, contents, key, Math.min(timeoutMs || 12000, 9000), false);
+  }
+  return res;
+}
+
+async function callGroqModel(model, messages, key, timeoutMs) {
   const url = "https://api.groq.com/openai/v1/chat/completions";
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort("timeout"), timeoutMs);
+  const timer = setTimeout(() => ctrl.abort("timeout"), timeoutMs || 12000);
   try {
+    const sys = getSystemPrompt();
+    const allMsgs = [{ role: "system", content: sys }].concat(messages);
     const r = await fetch(url, {
       method: "POST",
       headers: {
@@ -617,9 +647,9 @@ async function callGroqModel(model, messages, key, timeoutMs = 12000) {
         "Authorization": "Bearer " + key
       },
       body: JSON.stringify({
-        model,
-        messages: [{ role: "system", content: CREATOR_SYSTEM_PROMPT }].concat(messages),
-        max_tokens: 450,
+        model: model,
+        messages: allMsgs,
+        max_tokens: 500,
         temperature: 0.65
       }),
       signal: ctrl.signal
@@ -630,7 +660,7 @@ async function callGroqModel(model, messages, key, timeoutMs = 12000) {
     if (!r.ok || !reply) {
       return { ok: false, status: r.status, error: errMsg || ("HTTP " + r.status) };
     }
-    return { ok: true, reply };
+    return { ok: true, reply: reply };
   } catch (e) {
     return { ok: false, status: 0, error: e.name === "AbortError" ? "timeout" : (e.message || "network error") };
   } finally {
@@ -671,7 +701,7 @@ app.post("/api/ai/chat", async (req, res) => {
       const role = h.role === "assistant" ? "assistant" : "user";
       const txt = String(h.text).slice(0, 1200);
       contents.push({ role: h.role === "assistant" ? "model" : "user", parts: [{ text: txt }] });
-      messages.push({ role, content: txt });
+      messages.push({ role: role, content: txt });
     });
   }
 
@@ -695,7 +725,6 @@ app.post("/api/ai/chat", async (req, res) => {
     messages.push({ role: "user", content: userText });
   }
 
-  // Build fast parallel candidates
   const candidates = [];
   if (parsedImg) {
     if (geminiKey) {
@@ -708,14 +737,14 @@ app.post("/api/ai/chat", async (req, res) => {
     }
   } else {
     if (groqKey) {
-      const gq = (process.env.GROQ_MODELS || "llama-3.1-8b-instant,llama-3.3-70b-versatile")
+      const gq = (process.env.GROQ_MODELS || "llama-3.1-8b-instant,compound-beta-mini,llama-3.3-70b-versatile")
         .split(",").map((x) => x.trim()).filter(Boolean);
       gq.forEach((m) => candidates.push({ provider: "groq", model: m, timeout: 10000 }));
     }
     if (geminiKey) {
-      const gm = (process.env.GEMINI_MODELS || "gemini-3.5-flash-lite,gemini-2.5-flash-lite")
+      const gm = (process.env.GEMINI_MODELS || "gemini-3.5-flash-lite,gemini-2.5-flash-lite,gemini-3.8-flash")
         .split(",").map((x) => x.trim()).filter(Boolean);
-      gm.forEach((m) => candidates.push({ provider: "gemini", model: m, timeout: 11000 }));
+      gm.forEach((m) => candidates.push({ provider: "gemini", model: m, timeout: 12000 }));
     }
   }
 
@@ -727,7 +756,6 @@ app.post("/api/ai/chat", async (req, res) => {
     ? callGeminiModel(c.model, contents, geminiKey, c.timeout)
     : callGroqModel(c.model, messages, groqKey, c.timeout));
 
-  // Race candidates in parallel; take first success
   const errors = [];
   try {
     const winner = await Promise.any(candidates.map(async (c) => {
@@ -738,7 +766,6 @@ app.post("/api/ai/chat", async (req, res) => {
     }));
     return res.json(winner);
   } catch (e) {
-    // All candidates failed; optionally try high-demand flagship last if no image
     if (!parsedImg && geminiKey) {
       const last = await callGeminiModel("gemini-3.8-flash", contents, geminiKey, 12000);
       if (last.ok) return res.json({ ok: true, reply: last.reply, provider: "gemini", model: "gemini-3.8-flash" });
