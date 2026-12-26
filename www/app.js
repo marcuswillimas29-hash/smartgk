@@ -5715,3 +5715,217 @@ home();
 
   try { if (typeof home === "function") home(); } catch(e){}
 })();
+
+
+/* AI_TUTOR_VOICE_V25 */
+(function(){
+  if (window.__aiV25Loaded) return;
+  window.__aiV25Loaded = true;
+  window.aiDeepExplain = false;
+  window.aiVoiceAutoRead = false;
+
+  var st = document.createElement("style");
+  st.id = "ai-v25-style";
+  st.textContent = `
+    .ai-voice-bar{display:flex;gap:6px;margin-bottom:6px;flex-wrap:wrap}
+    .ai-tool-btn{width:auto!important;margin:0!important;padding:7px 10px!important;border-radius:10px!important;border:1px solid var(--line)!important;background:var(--card)!important;color:var(--ink)!important;font-size:12.5px!important;font-weight:700;cursor:pointer;text-align:center!important}
+    .ai-tool-btn.on{background:#132A63!important;color:#F2C14E!important;border-color:#F2C14E!important}
+    .ai-tool-btn.mic-listening{background:#b3261e!important;color:#fff!important;border-color:#b3261e!important}
+    .ai-coach-btn{width:100%!important;margin-top:10px!important;padding:11px!important;border-radius:12px!important;border:1px solid #F2C14E!important;background:rgba(242,193,78,.14)!important;color:var(--ink)!important;font-weight:700;cursor:pointer;text-align:center!important}
+  `;
+  document.head.appendChild(st);
+
+  window.sgkSpeak = function(text){
+    try{
+      if (!("speechSynthesis" in window)) { alert("Text-to-speech is not supported on this device."); return; }
+      var clean = String(text || "")
+        .replace(/```[\s\S]*?```/g, " code block ")
+        .replace(/[#*_`>]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!clean) return;
+      window.speechSynthesis.cancel();
+      var u = new SpeechSynthesisUtterance(clean.slice(0, 1200));
+      u.lang = "en-US";
+      u.rate = 1.02;
+      u.pitch = 1.0;
+      window.speechSynthesis.speak(u);
+    }catch(e){}
+  };
+
+  var origFetch = window.fetch;
+  if (!window.__aiV25FetchHooked) {
+    window.__aiV25FetchHooked = true;
+    window.fetch = function(url, opts){
+      var isAi = (typeof url === "string" && url.indexOf("/api/ai/chat") >= 0);
+      if (isAi && opts && typeof opts.body === "string") {
+        try {
+          var parsed = JSON.parse(opts.body);
+          parsed.deep = Boolean(window.aiDeepExplain);
+          opts.body = JSON.stringify(parsed);
+        } catch(e){}
+      }
+      var p = origFetch.apply(this, arguments);
+      if (isAi) {
+        p.then(function(res){
+          try{
+            res.clone().json().then(function(data){
+              if (data && data.reply && window.aiVoiceAutoRead) {
+                window.sgkSpeak(data.reply);
+              }
+            }).catch(function(){});
+          }catch(e){}
+        }).catch(function(){});
+      }
+      return p;
+    };
+  }
+
+  function buildCoachPrompt(){
+    var p = (typeof profile !== "undefined" && profile) ? profile : {};
+    var stt = (typeof stats !== "undefined" && stats) ? stats : {};
+    var cs = (typeof catStats !== "undefined" && catStats) ? catStats : {};
+    var mk = (typeof mistakes !== "undefined" && Array.isArray(mistakes)) ? mistakes.slice(0, 5).map(function(m){ return m[0]; }) : [];
+    var lines = [];
+    lines.push("Act as my Smart GK personal tutor and study coach.");
+    lines.push("Analyze my quiz performance and create a personalized adaptive practice plan.");
+    lines.push("Profile: Name=" + (p.name || "Guest") + ", Level=" + (p.level || 1) + ", XP=" + (p.xp || 0) + ", Streak=" + (p.streak || 0));
+    lines.push("Overall: Games=" + (stt.games || 0) + ", Correct=" + (stt.right || 0) + "/" + (stt.total || 0));
+    var csParts = [];
+    for (var k in cs) {
+      if (cs[k] && cs[k].total) csParts.push(k + ": " + cs[k].right + "/" + cs[k].total);
+    }
+    if (csParts.length) lines.push("By category: " + csParts.join(", "));
+    if (mk.length) lines.push("Recent tricky questions: " + mk.join(" | "));
+    lines.push("Give me: 1) my strongest and weakest areas, 2) a 5-day adaptive study plan, 3) 3 specific practice tips, 4) 2 sample questions to try next with answers.");
+    return lines.join("\n");
+  }
+
+  function startVoiceInput(micBtn){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) {
+      alert("Voice input is not available in this WebView/browser. You can still type or use Read Aloud.");
+      return;
+    }
+    try{
+      var rec = new SR();
+      rec.lang = "en-US";
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      var input = document.getElementById("ai-input");
+      var base = input ? input.value.trim() : "";
+      base = base ? (base + " ") : "";
+      micBtn.classList.add("mic-listening");
+      micBtn.textContent = "Listening...";
+      rec.onresult = function(ev){
+        var txt = "";
+        for (var i = ev.resultIndex; i < ev.results.length; i++) txt += ev.results[i][0].transcript;
+        if (input) {
+          input.value = base + txt;
+          input.dispatchEvent(new Event("input"));
+        }
+      };
+      rec.onerror = function(ev){
+        micBtn.classList.remove("mic-listening");
+        micBtn.textContent = "Mic";
+        if (ev && ev.error && ev.error !== "no-speech" && ev.error !== "aborted") {
+          alert("Voice input error: " + ev.error);
+        }
+      };
+      rec.onend = function(){
+        micBtn.classList.remove("mic-listening");
+        micBtn.textContent = "Mic";
+        if (input) input.focus();
+      };
+      rec.start();
+    }catch(e){
+      alert("Could not start voice input: " + (e.message || e));
+    }
+  }
+
+  function injectAiTools(){
+    var composer = document.querySelector(".ai-composer");
+    if (composer && !document.getElementById("ai-deep-btn")) {
+      var bar = document.createElement("div");
+      bar.className = "ai-voice-bar";
+      bar.id = "ai-voice-bar";
+
+      var deepBtn = document.createElement("button");
+      deepBtn.type = "button";
+      deepBtn.id = "ai-deep-btn";
+      deepBtn.className = "ai-tool-btn" + (window.aiDeepExplain ? " on" : "");
+      deepBtn.textContent = "Deep Explain: " + (window.aiDeepExplain ? "ON" : "OFF");
+      deepBtn.onclick = function(){
+        window.aiDeepExplain = !window.aiDeepExplain;
+        deepBtn.classList.toggle("on", window.aiDeepExplain);
+        deepBtn.textContent = "Deep Explain: " + (window.aiDeepExplain ? "ON" : "OFF");
+      };
+
+      var micBtn = document.createElement("button");
+      micBtn.type = "button";
+      micBtn.id = "ai-mic-btn";
+      micBtn.className = "ai-tool-btn";
+      micBtn.textContent = "Mic";
+      micBtn.onclick = function(){ startVoiceInput(micBtn); };
+
+      var readBtn = document.createElement("button");
+      readBtn.type = "button";
+      readBtn.id = "ai-read-btn";
+      readBtn.className = "ai-tool-btn" + (window.aiVoiceAutoRead ? " on" : "");
+      readBtn.textContent = "Read Aloud: " + (window.aiVoiceAutoRead ? "ON" : "OFF");
+      readBtn.onclick = function(){
+        window.aiVoiceAutoRead = !window.aiVoiceAutoRead;
+        readBtn.classList.toggle("on", window.aiVoiceAutoRead);
+        readBtn.textContent = "Read Aloud: " + (window.aiVoiceAutoRead ? "ON" : "OFF");
+        if (!window.aiVoiceAutoRead && "speechSynthesis" in window) window.speechSynthesis.cancel();
+      };
+
+      var stopBtn = document.createElement("button");
+      stopBtn.type = "button";
+      stopBtn.className = "ai-tool-btn";
+      stopBtn.textContent = "Stop Voice";
+      stopBtn.onclick = function(){
+        if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+        var mb = document.getElementById("ai-mic-btn");
+        if (mb) { mb.classList.remove("mic-listening"); mb.textContent = "Mic"; }
+      };
+
+      bar.appendChild(deepBtn);
+      bar.appendChild(micBtn);
+      bar.appendChild(readBtn);
+      bar.appendChild(stopBtn);
+      composer.insertBefore(bar, composer.firstChild);
+    }
+
+    var welcome = document.querySelector(".ai-welcome");
+    if (welcome && !welcome.querySelector(".ai-coach-btn")) {
+      var coachBtn = document.createElement("button");
+      coachBtn.type = "button";
+      coachBtn.className = "ai-coach-btn";
+      coachBtn.textContent = "AI Coach: Analyze My Progress & Make Study Plan";
+      coachBtn.onclick = function(){
+        window.aiDeepExplain = true;
+        if (typeof window.aiSend === "function") window.aiSend(buildCoachPrompt(), null);
+      };
+      welcome.appendChild(coachBtn);
+
+      var stepBtn = document.createElement("button");
+      stepBtn.type = "button";
+      stepBtn.className = "ai-coach-btn";
+      stepBtn.style.marginTop = "6px";
+      stepBtn.textContent = "Teach Me Step-by-Step (Deep Explainer)";
+      stepBtn.onclick = function(){
+        window.aiDeepExplain = true;
+        if (typeof window.aiSend === "function") window.aiSend("Teach me step-by-step how to solve hard quiz questions. Pick a Math or Science example and walk through every step clearly.", null);
+      };
+      welcome.appendChild(stepBtn);
+    }
+  }
+
+  if (typeof MutationObserver !== "undefined") {
+    new MutationObserver(function(){ injectAiTools(); }).observe(document.body, { childList: true, subtree: true });
+  }
+  setInterval(injectAiTools, 450);
+  document.addEventListener("DOMContentLoaded", injectAiTools);
+  setTimeout(injectAiTools, 200);
+})();
