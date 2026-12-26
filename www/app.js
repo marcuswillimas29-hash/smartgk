@@ -3893,7 +3893,7 @@ home();
         b2.innerHTML = '<div class="ai-typing"><span></span><span></span><span></span></div>';
       } else {
         var content = document.createElement("div");
-        content.innerHTML = renderMarkdown(cleanText);
+        content.innerHTML = (typeof window.renderMarkdown === 'function' ? window.renderMarkdown : renderMarkdown)(cleanText);
         b2.appendChild(content);
         var copyBtn = document.createElement("button");
         copyBtn.type = "button";
@@ -5938,6 +5938,7 @@ home();
   document.head.appendChild(st);
 })();
 
+window.mdEscape = window.mdEscape || function(v){ return (typeof escQA === 'function') ? escQA(v) : String(v); };
 window.renderMarkdown = function(raw){
   var text = String(raw || "");
   var blocks = [];
