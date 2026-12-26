@@ -905,6 +905,360 @@ app.post("/api/auth/logout", async (req, res) => {
   res.json({ ok: true });
 });
 
+/* TEAM_MODE_V1 */
+const TEAM_PREFIX = "smartgk:teamroom:";
+const TEAMCODE_PREFIX = "smartgk:teamcode:";
+
+function teamGenCode(len) {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let c = "";
+  for (let i = 0; i < (len || 4); i++) c += chars[Math.floor(Math.random() * chars.length)];
+  return c;
+}
+
+function teamSanitize(room, viewerUid) {
+  const out = {
+    code: room.code,
+    hostUid: room.hostUid,
+    hostName: room.hostName,
+    status: room.status,
+    category: room.category,
+    totalQuestions: room.totalQuestions,
+    currentIndex: room.currentIndex,
+    questionTimeLimit: room.questionTimeLimit,
+    questionStartedAt: room.questionStartedAt,
+    teamCount: room.teamCount,
+    playersPerTeam: room.playersPerTeam,
+    teams: {}
+  };
+  let viewerTeam = null;
+  for (const letter of Object.keys(room.teams || {})) {
+    const t = room.teams[letter];
+    if (viewerUid && t.members && t.members[viewerUid]) { viewerTeam = letter; break; }
+  }
+  for (const letter of Object.keys(room.teams || {})) {
+    const t = room.teams[letter];
+    out.teams[letter] = {
+      headUid: t.headUid,
+      headName: t.headName,
+      score: t.score || 0,
+      answered: t.answer !== null,
+      answerText: t.answer !== null ? t.answerText : null,
+      correct: t.correct,
+      members: Object.values(t.members || {}).map(function (m) {
+        return { uid: m.uid, name: m.name, avatar: m.avatar };
+      })
+    };
+    if (letter === viewerTeam || (viewerUid && room.hostUid === viewerUid)) {
+      out.teams[letter].code = t.code;
+    }
+  }
+  if (room.status === "playing" && room.questions && room.questions[room.currentIndex]) {
+    const q = room.questions[room.currentIndex];
+    out.currentQuestion = { q: q.q, opts: q.opts, cat: q.cat };
+  }
+  if (room.status === "finished") out.finishedAt = room.finishedAt;
+  if (viewerTeam) {
+    out.viewerTeam = viewerTeam;
+    out.chat = (room.chat && room.chat[viewerTeam]) || [];
+  }
+  return out;
+}
+
+app.post("/api/team/create", async (req, res) => {
+  const body = req.body || {};
+  const uid = body.uid, name = body.name, avatar = body.avatar;
+  if (!uid || !name) return res.status(400).json({ error: "uid and name required" });
+  const tc = Math.min(4, Math.max(2, Number(body.teamCount) || 2));
+  const ppt = Math.min(4, Math.max(1, Number(body.playersPerTeam) || 2));
+  try {
+    const pack = await getMergedPack();
+    const cats = body.category === "Mixed" ? Object.keys(pack) : [body.category];
+    let pool = [];
+    for (const c of cats) {
+      if (pack[c]) pack[c].forEach(function (it) { pool.push([it[0], it[1], it[2], it[3], it[4], c]); });
+    }
+    if (!pool.length) return res.status(400).json({ error: "No questions in that category" });
+    const n = Math.min(Math.max(Number(body.count) || 5, 3), 10);
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
+    }
+    const questions = pool.slice(0, n).map(function (q) {
+      const correct = q[1];
+      const opts = [correct, q[2], q[3], q[4]];
+      for (let i = opts.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp;
+      }
+      return { q: q[0], opts: opts, a: opts.indexOf(correct), cat: q[5] || body.category || "Quiz" };
+    });
+
+    let matchCode = null;
+    for (let i = 0; i < 12; i++) {
+      const c = teamGenCode(4);
+      const exists = await redis.get(TEAM_PREFIX + c);
+      if (!exists) { matchCode = c; break; }
+    }
+    if (!matchCode) return res.status(500).json({ error: "Could not generate code" });
+
+    const letters = ["A", "B", "C", "D"].slice(0, tc);
+    const teams = {}, chat = {};
+    for (const letter of letters) {
+      const tcode = letter + "-" + teamGenCode(4);
+      teams[letter] = {
+        code: tcode,
+        headUid: letter === "A" ? uid : null,
+        headName: letter === "A" ? name : null,
+        score: 0,
+        members: letter === "A" ? ({}[uid] = { uid: uid, name: name, avatar: avatar || "G" }, { [uid]: { uid: uid, name: name, avatar: avatar || "G", joinedAt: Date.now() } }) : {},
+        answer: null,
+        answerText: null,
+        answeredAt: null,
+        correct: null
+      };
+      chat[letter] = [];
+      await redis.set(TEAMCODE_PREFIX + tcode, { roomCode: matchCode, team: letter }, { ex: 7200 });
+    }
+
+    const room = {
+      code: matchCode,
+      hostUid: uid,
+      hostName: name,
+      status: "waiting",
+      category: body.category || "Mixed",
+      totalQuestions: n,
+      currentIndex: 0,
+      questions: questions,
+      teams: teams,
+      chat: chat,
+      teamCount: tc,
+      playersPerTeam: ppt,
+      questionStartedAt: null,
+      questionTimeLimit: 25,
+      lastAdvanceAt: 0,
+      createdAt: Date.now()
+    };
+
+    await redis.set(TEAM_PREFIX + matchCode, room, { ex: 7200 });
+    res.json({ ok: true, matchCode: matchCode, room: teamSanitize(room, uid) });
+  } catch (e) {
+    console.error("team create error:", e);
+    res.status(500).json({ error: "create failed" });
+  }
+});
+
+app.post("/api/team/join-head", async (req, res) => {
+  const body = req.body || {};
+  if (!body.matchCode || !body.uid || !body.name) return res.status(400).json({ error: "matchCode, uid, name required" });
+  try {
+    const key = TEAM_PREFIX + String(body.matchCode).toUpperCase();
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Match not found" });
+    if (room.status !== "waiting") return res.status(400).json({ error: "Game already started" });
+    let assigned = null;
+    for (const letter of Object.keys(room.teams).sort()) {
+      const t = room.teams[letter];
+      if (!t.headUid && Object.keys(t.members).length < room.playersPerTeam) { assigned = letter; break; }
+    }
+    if (!assigned) return res.status(400).json({ error: "No open team slots" });
+    room.teams[assigned].headUid = body.uid;
+    room.teams[assigned].headName = body.name;
+    room.teams[assigned].members[body.uid] = { uid: body.uid, name: body.name, avatar: body.avatar || "G", joinedAt: Date.now() };
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, team: assigned, teamCode: room.teams[assigned].code, room: teamSanitize(room, body.uid) });
+  } catch (e) {
+    console.error("team join-head error:", e);
+    res.status(500).json({ error: "join failed" });
+  }
+});
+
+app.post("/api/team/join-member", async (req, res) => {
+  const body = req.body || {};
+  if (!body.teamCode || !body.uid || !body.name) return res.status(400).json({ error: "teamCode, uid, name required" });
+  try {
+    const tc = await redis.get(TEAMCODE_PREFIX + String(body.teamCode).toUpperCase());
+    if (!tc) return res.status(404).json({ error: "Team code not found" });
+    const key = TEAM_PREFIX + tc.roomCode;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Match not found" });
+    if (room.status !== "waiting") return res.status(400).json({ error: "Game already started" });
+    const team = room.teams[tc.team];
+    if (!team) return res.status(404).json({ error: "Team not found" });
+    if (Object.keys(team.members).length >= room.playersPerTeam && !team.members[body.uid]) {
+      return res.status(400).json({ error: "Team is full" });
+    }
+    team.members[body.uid] = { uid: body.uid, name: body.name, avatar: body.avatar || "G", joinedAt: Date.now() };
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, team: tc.team, room: teamSanitize(room, body.uid) });
+  } catch (e) {
+    console.error("team join-member error:", e);
+    res.status(500).json({ error: "join failed" });
+  }
+});
+
+app.get("/api/team/:code", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const uid = String(req.query.uid || "");
+  try {
+    const key = TEAM_PREFIX + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Match not found" });
+
+    let changed = false;
+    if (room.status === "playing" && Date.now() - (room.lastAdvanceAt || 0) > 800) {
+      const teamVals = Object.values(room.teams);
+      const allAnswered = teamVals.length > 0 && teamVals.every(function (t) { return t.answer !== null; });
+      const elapsed = Date.now() - (room.questionStartedAt || 0);
+      const timeUp = elapsed > room.questionTimeLimit * 1000;
+      if (allAnswered || timeUp) {
+        const q = room.questions[room.currentIndex];
+        teamVals.forEach(function (t) {
+          if (t.answer === q.a && t.correct === null) {
+            const answeredAt = t.answeredAt || Date.now();
+            const dt = Math.max(0, answeredAt - (room.questionStartedAt || Date.now()));
+            const bonus = Math.max(0, Math.floor((room.questionTimeLimit * 1000 - dt) / 1000 / 2));
+            t.score = (t.score || 0) + 10 + Math.min(bonus, 5);
+            t.correct = true;
+          } else if (t.correct === null) {
+            t.correct = false;
+          }
+        });
+        room.currentIndex += 1;
+        room.lastAdvanceAt = Date.now();
+        if (room.currentIndex >= room.questions.length) {
+          room.status = "finished";
+          room.finishedAt = Date.now();
+        } else {
+          room.questionStartedAt = Date.now();
+          teamVals.forEach(function (t) {
+            t.answer = null; t.answerText = null; t.answeredAt = null; t.correct = null;
+          });
+        }
+        changed = true;
+      }
+    }
+
+    if (changed) await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, room: teamSanitize(room, uid) });
+  } catch (e) {
+    console.error("team get error:", e);
+    res.status(500).json({ error: "get failed" });
+  }
+});
+
+app.post("/api/team/:code/start", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const uid = (req.body || {}).uid;
+  try {
+    const key = TEAM_PREFIX + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Match not found" });
+    if (room.hostUid !== uid) return res.status(403).json({ error: "Only host can start" });
+    const active = Object.values(room.teams).filter(function (t) { return Object.keys(t.members).length > 0; });
+    if (active.length < 2) return res.status(400).json({ error: "Need at least 2 teams with players" });
+    room.status = "playing";
+    room.currentIndex = 0;
+    room.questionStartedAt = Date.now();
+    room.lastAdvanceAt = Date.now();
+    Object.values(room.teams).forEach(function (t) {
+      t.answer = null; t.answerText = null; t.answeredAt = null; t.correct = null;
+    });
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, room: teamSanitize(room, uid) });
+  } catch (e) {
+    console.error("team start error:", e);
+    res.status(500).json({ error: "start failed" });
+  }
+});
+
+app.post("/api/team/:code/answer", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const body = req.body || {};
+  if (!body.uid || !body.teamLetter || typeof body.questionIndex !== "number" || typeof body.answer !== "number") {
+    return res.status(400).json({ error: "uid, teamLetter, questionIndex, answer required" });
+  }
+  try {
+    const key = TEAM_PREFIX + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Match not found" });
+    if (room.status !== "playing") return res.status(400).json({ error: "Not playing" });
+    if (body.questionIndex !== room.currentIndex) return res.status(400).json({ error: "Wrong question" });
+    const team = room.teams[body.teamLetter];
+    if (!team) return res.status(404).json({ error: "Team not found" });
+    if (!team.members[body.uid]) return res.status(403).json({ error: "Not in team" });
+    if (team.answer !== null) return res.status(400).json({ error: "Team already answered" });
+    const q = room.questions[room.currentIndex];
+    team.answer = body.answer;
+    team.answerText = q.opts[body.answer];
+    team.answeredAt = Date.now();
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, room: teamSanitize(room, body.uid) });
+  } catch (e) {
+    console.error("team answer error:", e);
+    res.status(500).json({ error: "answer failed" });
+  }
+});
+
+app.post("/api/team/:code/chat", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const body = req.body || {};
+  if (!body.uid || !body.teamLetter || !body.text) return res.status(400).json({ error: "uid, teamLetter, text required" });
+  try {
+    const key = TEAM_PREFIX + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Match not found" });
+    const team = room.teams[body.teamLetter];
+    if (!team || !team.members[body.uid]) return res.status(403).json({ error: "Not in team" });
+    room.chat = room.chat || {};
+    room.chat[body.teamLetter] = room.chat[body.teamLetter] || [];
+    room.chat[body.teamLetter].push({ uid: body.uid, name: body.name || "?", text: String(body.text).slice(0, 200), at: Date.now() });
+    room.chat[body.teamLetter] = room.chat[body.teamLetter].slice(-50);
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("team chat error:", e);
+    res.status(500).json({ error: "chat failed" });
+  }
+});
+
+app.post("/api/team/:code/voice/signal", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const body = req.body || {};
+  if (!body.from || !body.to || !body.teamLetter || !body.data) return res.status(400).json({ error: "from, to, teamLetter, data required" });
+  try {
+    const signalKey = "smartgk:voice:" + code + ":" + body.teamLetter + ":" + body.to;
+    let list = await redis.get(signalKey);
+    if (!Array.isArray(list)) list = [];
+    list.push({ from: body.from, data: body.data, at: Date.now() });
+    await redis.set(signalKey, list.slice(-30), { ex: 90 });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("voice signal error:", e);
+    res.status(500).json({ error: "signal failed" });
+  }
+});
+
+app.get("/api/team/:code/voice/signals", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const uid = String(req.query.uid || "");
+  const teamLetter = String(req.query.teamLetter || "");
+  if (!uid || !teamLetter) return res.status(400).json({ error: "uid, teamLetter required" });
+  try {
+    const signalKey = "smartgk:voice:" + code + ":" + teamLetter + ":" + uid;
+    const list = await redis.get(signalKey);
+    if (Array.isArray(list) && list.length > 0) {
+      await redis.del(signalKey);
+      res.json({ ok: true, signals: list });
+    } else {
+      res.json({ ok: true, signals: [] });
+    }
+  } catch (e) {
+    console.error("voice poll error:", e);
+    res.status(500).json({ error: "poll failed" });
+  }
+});
+
 const port = process.env.PORT || 3000;
 
 app.listen(port, () => console.log("SmartGK API v2 on", port));
