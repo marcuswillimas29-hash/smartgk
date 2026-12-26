@@ -6000,7 +6000,7 @@ window.renderMarkdown = function(raw){
     }
     if (tr === "") { i++; continue; }
     var p = [];
-    while (i < L.length && L[i].trim() !== "" && !/^\s*([\-\*\u2022]|\d+\.|>)/.test(L[i]) && !/^__SGKC\d+__$/.test(L[i].trim())) { p.push(L[i]); i++; }
+    while (i < L.length && L[i].trim() !== "" && !/^\s*([\-\*\u2022]\s+|\d+\.\s+|>)/.test(L[i]) && !/^__SGKC\d+__$/.test(L[i].trim())) { p.push(L[i]); i++; }
     if (p.length) H += "<p>" + p.join("\n").replace(/__BR__/g, "<br>") + "</p>";
   }
   H = H.replace(/__BR__/g, "<br>");
