@@ -6911,3 +6911,149 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     };
   }
 })();
+
+
+/* IOS_PWA_GUIDE_V1 */
+(function(){
+  if (window.__sgkIosGuideV1) return;
+  window.__sgkIosGuideV1 = true;
+
+  var PWA_URL = "https://smartgk-api.onrender.com/app";
+
+  function isIOS(){
+    var ua = navigator.userAgent || "";
+    if (/iPad|iPhone|iPod/.test(ua)) return true;
+    if (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1) return true;
+    return false;
+  }
+  function isStandalone(){
+    try {
+      if (window.navigator.standalone === true) return true;
+      if (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) return true;
+    } catch(e){}
+    return false;
+  }
+  function isIOSSafari(){
+    var ua = navigator.userAgent || "";
+    if (!isIOS()) return false;
+    if (/CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo/i.test(ua)) return false;
+    return /Safari/i.test(ua);
+  }
+
+  var st = document.createElement("style");
+  st.id = "ios-guide-style";
+  st.textContent = `
+  .iosg-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:9990;display:flex;align-items:flex-end;justify-content:center;padding:12px}
+  .iosg-card{width:100%;max-width:440px;background:var(--card);color:var(--ink);border:2px solid #F2C14E;border-radius:18px;padding:16px 14px calc(16px + env(safe-area-inset-bottom));box-shadow:0 12px 40px rgba(0,0,0,.4);animation:iosgUp .25s ease both}
+  @keyframes iosgUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .iosg-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+  .iosg-badge{width:42px;height:42px;border-radius:50%;border:2.5px solid #F2C14E;background:#132A63;color:#F2C14E;display:grid;place-items:center;font:700 16px Georgia,serif;flex-shrink:0}
+  .iosg-title{font:700 18px/1.2 Georgia,serif;color:#132A63}
+  :root.dark .iosg-title{color:#F2C14E}
+  .iosg-sub{font-size:13px;opacity:.78;margin-top:2px}
+  .iosg-steps{margin:10px 0 12px;display:flex;flex-direction:column;gap:8px}
+  .iosg-step{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);font-size:14.5px;line-height:1.3}
+  .iosg-num{width:26px;height:26px;border-radius:50%;background:#132A63;color:#F2C14E;display:grid;place-items:center;font-weight:800;font-size:13px;flex-shrink:0}
+  .iosg-share-svg{display:inline-block;vertical-align:middle;margin:0 2px}
+  .iosg-btn{width:100%!important;margin-top:8px!important;padding:13px!important;border-radius:12px!important;border:2px solid #F2C14E!important;background:#132A63!important;color:#F2C14E!important;font-weight:800;font-size:15px!important;text-align:center!important;cursor:pointer}
+  .iosg-btn.secondary{background:transparent!important;color:var(--ink)!important;border:1px solid var(--line)!important;font-weight:600}
+  .iosg-link{width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font-size:13px;text-align:center;word-break:break-all}
+  `;
+  document.head.appendChild(st);
+
+  var shareSvg = '<svg class="iosg-share-svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#132A63" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>';
+
+  window.sgkShowIosGuide = function(opts){
+    opts = opts || {};
+    var old = document.getElementById("ios-guide-backdrop");
+    if (old) old.remove();
+
+    var safari = isIOSSafari();
+    var bd = document.createElement("div");
+    bd.id = "ios-guide-backdrop";
+    bd.className = "iosg-backdrop";
+
+    var stepsHTML = safari
+      ? (
+        '<div class="iosg-step"><span class="iosg-num">1</span><span>Tap the ' + shareSvg + ' <strong>Share</strong> button at the bottom of Safari.</span></div>' +
+        '<div class="iosg-step"><span class="iosg-num">2</span><span>Scroll down and tap <strong>Add to Home Screen</strong>.</span></div>' +
+        '<div class="iosg-step"><span class="iosg-num">3</span><span>Tap <strong>Add</strong> in the top-right corner. Smart GK will appear like a real app!</span></div>'
+      )
+      : (
+        '<div class="iosg-step"><span class="iosg-num">1</span><span>On iPhone, open this link in <strong>Safari</strong> browser (tap Copy Link below).</span></div>' +
+        '<div class="iosg-step"><span class="iosg-num">2</span><span>Tap the <strong>Share</strong> button, then <strong>Add to Home Screen</strong>.</span></div>' +
+        '<div class="iosg-step"><span class="iosg-num">3</span><span>Tap <strong>Add</strong>. Done!</span></div>'
+      );
+
+    bd.innerHTML =
+      '<div class="iosg-card">' +
+        '<div class="iosg-head">' +
+          '<div class="iosg-badge">GK</div>' +
+          '<div>' +
+            '<div class="iosg-title">Install Smart GK on iPhone</div>' +
+            '<div class="iosg-sub">Works like a full app — no App Store needed.</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="iosg-steps">' + stepsHTML + '</div>' +
+        '<div class="iosg-link">' + PWA_URL + '</div>' +
+        '<button type="button" class="iosg-btn" id="iosg-copy">Copy Link</button>' +
+        '<button type="button" class="iosg-btn secondary" id="iosg-close">' + (opts.alwaysClose ? "Close" : "Got it / Don't show again") + '</button>' +
+      '</div>';
+
+    document.body.appendChild(bd);
+
+    bd.querySelector("#iosg-copy").onclick = function(){
+      try {
+        navigator.clipboard.writeText(PWA_URL).then(function(){
+          var b = bd.querySelector("#iosg-copy");
+          b.textContent = "Link Copied!";
+          setTimeout(function(){ b.textContent = "Copy Link"; }, 1500);
+        }).catch(function(){});
+      } catch(e){}
+    };
+
+    function closeGuide(persist){
+      if (persist) { try { localStorage.setItem("sgkIosGuideDismissed", "1"); } catch(e){} }
+      bd.remove();
+    }
+    bd.querySelector("#iosg-close").onclick = function(){ closeGuide(!opts.alwaysClose); };
+    bd.onclick = function(ev){ if (ev.target === bd) closeGuide(!opts.alwaysClose); };
+  };
+
+  // Auto-show once on iOS if not standalone and not dismissed
+  if (isIOS() && !isStandalone()) {
+    setTimeout(function(){
+      var dismissed = false;
+      try { dismissed = localStorage.getItem("sgkIosGuideDismissed") === "1"; } catch(e){}
+      if (!dismissed && !document.getElementById("ios-guide-backdrop")) {
+        window.sgkShowIosGuide({ alwaysClose: false });
+      }
+    }, 1100);
+  }
+
+  // Add menu item inside Home ☰ drawer
+  function attachDrawerInstall(){
+    if (typeof window.homeMenuOpen !== "function") return;
+    if (window.__iosGuideDrawerWrapped) return;
+    window.__iosGuideDrawerWrapped = true;
+    var prev = window.homeMenuOpen;
+    window.homeMenuOpen = function(){
+      prev.apply(this, arguments);
+      setTimeout(function(){
+        var body = document.getElementById("home-drawer-body");
+        if (!body || document.getElementById("home-drawer-ios-install")) return;
+        var b = document.createElement("button");
+        b.id = "home-drawer-ios-install";
+        b.type = "button";
+        b.className = "home-drawer-btn";
+        b.innerHTML = "<span>&#128241;</span><span>Install on iPhone (Add to Home Screen)</span>";
+        b.onclick = function(){
+          if (window.homeMenuClose) window.homeMenuClose();
+          window.sgkShowIosGuide({ alwaysClose: true });
+        };
+        body.appendChild(b);
+      }, 40);
+    };
+  }
+  attachDrawerInstall();
+})();
