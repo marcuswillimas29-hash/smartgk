@@ -6007,3 +6007,402 @@ window.renderMarkdown = function(raw){
   return H.trim() ? H : "<p>" + mdEscape(raw) + "</p>";
 };
 try { renderMarkdown = window.renderMarkdown; } catch(e){}
+
+/* AUTH_UI_V1 */
+(function(){
+  if (window.__sgkAuthV1) return;
+  window.__sgkAuthV1 = true;
+
+  var AUTH_KEY = "sgkAuth";
+  var GUEST_KEY = "sgkGuest";
+  var origSave = save;
+  var authFlowReveal = false;
+  var saveTimer = null;
+
+  function loadAuth(){ try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch(e){ return null; } }
+  function saveAuth(a){ try { localStorage.setItem(AUTH_KEY, JSON.stringify(a)); } catch(e){} }
+  function clearAuth(){ try { localStorage.removeItem(AUTH_KEY); } catch(e){} }
+  function isGuest(){ try { return localStorage.getItem(GUEST_KEY) === "1"; } catch(e){ return false; } }
+  function setGuest(v){ try { if (v) localStorage.setItem(GUEST_KEY, "1"); else localStorage.removeItem(GUEST_KEY); } catch(e){} }
+
+  var st = document.createElement("style");
+  st.id = "sgk-auth-style";
+  st.textContent = `
+  #auth-screen{position:fixed;inset:0;z-index:70;background:linear-gradient(160deg,#0b1b40,#132A63 55%,#0b1b40);display:flex;align-items:center;justify-content:center;padding:18px;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}
+  #auth-screen.auth-hidden{display:none}
+  #auth-screen .auth-float{position:absolute;width:58px;height:58px;border-radius:50%;border:3px solid #F2C14E;color:#F2C14E;background:rgba(19,42,99,.55);display:grid;place-items:center;font:700 20px Georgia,serif;pointer-events:none;opacity:.55;z-index:1}
+  #auth-screen .auth-float.f1{left:-60px;top:16%;animation:authFloat1 12s linear infinite}
+  #auth-screen .auth-float.f2{right:-60px;top:58%;animation:authFloat2 15s linear infinite}
+  #auth-screen .auth-float.f3{left:38%;bottom:-60px;animation:authFloat3 18s linear infinite}
+  @keyframes authFloat1{0%{transform:translate(0,0)}20%{transform:translate(60vw,-3vh)}45%{transform:translate(85vw,42vh)}70%{transform:translate(35vw,72vh)}100%{transform:translate(0,0)}}
+  @keyframes authFloat2{0%{transform:translate(0,0)}25%{transform:translate(-55vw,-8vh)}50%{transform:translate(-78vw,-36vh)}75%{transform:translate(-26vw,-62vh)}100%{transform:translate(0,0)}}
+  @keyframes authFloat3{0%{transform:translate(0,0)}33%{transform:translate(-42vw,-48vh)}66%{transform:translate(42vw,-52vh)}100%{transform:translate(0,0)}}
+  #auth-screen .auth-card{position:relative;z-index:2;width:100%;max-width:380px;background:rgba(255,255,255,.08);border:1.5px solid #F2C14E;border-radius:20px;padding:22px 18px 18px;color:#fff;box-shadow:0 12px 44px rgba(0,0,0,.45)}
+  #auth-screen .auth-badge{width:64px;height:64px;border-radius:50%;border:3.5px solid #F2C14E;color:#F2C14E;background:#132A63;display:grid;place-items:center;font:700 24px Georgia,serif;margin:0 auto 8px}
+  #auth-screen .auth-badge.pulse{animation:authBadgePulse 1s ease-in-out infinite}
+  @keyframes authBadgePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  #auth-screen .auth-title{font:700 26px/1.2 Georgia,serif;color:#F2C14E;text-align:center}
+  #auth-screen .auth-sub{font-size:13px;color:rgba(255,255,255,.85);text-align:center;margin-top:4px}
+  #auth-screen .auth-tabs{display:flex;gap:6px;margin-top:16px;background:rgba(0,0,0,.25);padding:4px;border-radius:12px}
+  #auth-screen .auth-tabs button{flex:1;margin:0;padding:10px 8px;border-radius:9px;border:none;background:transparent;color:rgba(255,255,255,.85);font:600 13.5px system-ui,sans-serif;text-align:center;cursor:pointer;width:auto}
+  #auth-screen .auth-tabs button.active{background:#F2C14E;color:#132A63;font-weight:800}
+  #auth-screen .auth-fields{margin-top:14px;display:flex;flex-direction:column;gap:10px}
+  #auth-screen .auth-fields input{width:100%;margin:0;padding:13px 12px;border-radius:11px;border:1px solid rgba(242,193,78,.45);background:rgba(255,255,255,.1);color:#fff;font-size:15.5px;outline:none;box-sizing:border-box}
+  #auth-screen .auth-fields input::placeholder{color:rgba(255,255,255,.55)}
+  #auth-screen .auth-btn{width:100%;margin-top:4px;padding:14px;border-radius:12px;border:2px solid #F2C14E;background:#F2C14E;color:#132A63;font:800 16px system-ui,sans-serif;text-align:center;cursor:pointer}
+  #auth-screen .auth-btn:disabled{opacity:.55;cursor:default}
+  #auth-screen .auth-msg{min-height:20px;margin-top:8px;font-size:13px;color:#ffb3ad;text-align:center}
+  #auth-screen .auth-guest{width:100%;margin-top:10px;padding:10px;border-radius:10px;border:1px dashed rgba(255,255,255,.4);background:transparent;color:rgba(255,255,255,.85);font-size:13.5px;text-align:center;cursor:pointer}
+  #smile-screen{position:fixed;inset:0;z-index:80;background:#132A63;display:flex;align-items:center;justify-content:center;animation:smileFadeIn .3s ease both}
+  #smile-screen .smile-inner{text-align:center;color:#fff;animation:smilePop .55s ease both}
+  @keyframes smileFadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes smilePop{from{transform:scale(.65);opacity:0}to{transform:scale(1);opacity:1}}
+  #smile-screen .smile-title{font:700 24px/1.3 Georgia,serif;color:#F2C14E;margin-top:10px}
+  #smile-screen .smile-sub{font-size:14px;color:rgba(255,255,255,.85);margin-top:4px}
+  `;
+  document.head.appendChild(st);
+
+  function buildBackupData(){
+    var out = {};
+    try { out.notebooks = notebooks; } catch(e){}
+    try { out.stats = stats; } catch(e){}
+    try { out.known = known; } catch(e){}
+    try { out.mistakes = mistakes; } catch(e){}
+    try { out.mine = mine; } catch(e){}
+    try { out.bookmarks = bookmarks; } catch(e){}
+    try { out.profile = profile; } catch(e){}
+    try { out.settings = settings; } catch(e){}
+    try { out.catStats = catStats; } catch(e){}
+    try { out.robotMode = load("robotMode", {}); } catch(e){}
+    return out;
+  }
+
+  function applyBackupData(d){
+    if (!d || typeof d !== "object") return false;
+    try { if (d.notebooks) { notebooks = d.notebooks; origSave("notebooks", notebooks); } } catch(e){}
+    try { if (d.stats) { stats = d.stats; origSave("stats", stats); } } catch(e){}
+    try { if (d.known) { known = d.known; origSave("known", known); } } catch(e){}
+    try { if (d.mistakes) { mistakes = d.mistakes; origSave("mistakes", mistakes); } } catch(e){}
+    try { if (d.mine) { mine = d.mine; origSave("mine", mine); } } catch(e){}
+    try { if (d.bookmarks) { bookmarks = d.bookmarks; origSave("bookmarks", bookmarks); } } catch(e){}
+    try { if (d.catStats) { catStats = d.catStats; origSave("catStats", catStats); } } catch(e){}
+    try { if (d.settings) { settings = d.settings; origSave("settings", settings); } } catch(e){}
+    try { if (d.robotMode) origSave("robotMode", d.robotMode); } catch(e){}
+    try {
+      if (d.profile) {
+        var sid = (profile && profile.syncId) || "";
+        Object.assign(profile, d.profile);
+        if (sid) profile.syncId = sid;
+        origSave("profile", profile);
+      }
+    } catch(e){}
+    try { if (typeof applyFontSize === "function") applyFontSize(); } catch(e){}
+    try { if (typeof home === "function") home(); } catch(e){}
+    return true;
+  }
+
+  async function pushBackupNow(){
+    var a = loadAuth();
+    if (!a || !a.token) return false;
+    try {
+      var r = await fetch(API_BASE + "/api/auth/save", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + a.token },
+        body: JSON.stringify({ data: buildBackupData() })
+      });
+      return r.ok;
+    } catch(e){ return false; }
+  }
+
+  function scheduleAuthSave(){
+    if (!loadAuth()) return;
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(function(){ pushBackupNow(); }, 1500);
+  }
+
+  try {
+    var wrappedSave = function(k, v){
+      origSave(k, v);
+      if (k === "notebooks" || k === "stats" || k === "known" || k === "mistakes" || k === "mine" || k === "bookmarks" || k === "profile" || k === "settings" || k === "catStats" || k === "robotMode") {
+        scheduleAuthSave();
+      }
+    };
+    save = wrappedSave;
+    window.save = wrappedSave;
+  } catch(e){}
+
+  function revealStart(){
+    var s = document.getElementById("start");
+    if (s) s.hidden = false;
+  }
+
+  function showSmileThenStart(name, done){
+    var old = document.getElementById("smile-screen");
+    if (old) old.remove();
+    var div = document.createElement("div");
+    div.id = "smile-screen";
+    div.innerHTML =
+      '<div class="smile-inner">' +
+        '<svg viewBox="0 0 200 200" width="150" height="150" aria-hidden="true">' +
+          '<circle cx="100" cy="100" r="86" fill="none" stroke="#F2C14E" stroke-width="8"/>' +
+          '<text x="100" y="102" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="62" fill="#F2C14E">GK</text>' +
+          '<path d="M60 126 Q100 158 140 126" fill="none" stroke="#F2C14E" stroke-width="9" stroke-linecap="round"/>' +
+        '</svg>' +
+        '<div class="smile-title">Welcome' + (name ? ', ' + escQA(name) : '') + '!</div>' +
+        '<div class="smile-sub">Get ready to start your quiz...</div>' +
+      '</div>';
+    document.body.appendChild(div);
+    setTimeout(function(){
+      var el = document.getElementById("smile-screen");
+      if (el) el.remove();
+      if (typeof done === "function") done();
+    }, 1900);
+  }
+
+  async function afterAuthSuccess(auth, opts){
+    opts = opts || {};
+    saveAuth({ token: auth.token, username: auth.username, name: auth.name, syncId: auth.syncId });
+    try {
+      profile.syncId = auth.syncId;
+      if (!profile.name && auth.name) profile.name = auth.name;
+      origSave("profile", profile);
+    } catch(e){}
+
+    var applied = false;
+    try {
+      var r = await fetch(API_BASE + "/api/sync?uid=" + encodeURIComponent(auth.syncId));
+      if (r.ok) {
+        var d = await r.json();
+        var data = d && d.data ? d.data : null;
+        if (data) {
+          var localGames = 0;
+          try { localGames = (stats && stats.games) || 0; } catch(e){}
+          var doApply = false;
+          if (localGames === 0) doApply = true;
+          else if (!opts.silent) doApply = confirm("Saved data found for your account. Load it on this device and replace local data?");
+          if (doApply) { applyBackupData(data); applied = true; }
+        }
+      }
+    } catch(e){}
+
+    if (!applied) pushBackupNow();
+
+    if (opts.skipSmile) {
+      if (opts.revealStart) revealStart();
+    } else {
+      showSmileThenStart(auth.name, function(){ if (opts.revealStart) revealStart(); });
+    }
+  }
+
+  function buildAuth(){
+    var el = document.getElementById("auth-screen");
+    if (el) return el;
+    el = document.createElement("div");
+    el.id = "auth-screen";
+    el.className = "auth-hidden";
+    el.innerHTML =
+      '<div class="auth-float f1">GK</div>' +
+      '<div class="auth-float f2">GK</div>' +
+      '<div class="auth-float f3">GK</div>' +
+      '<div class="auth-card">' +
+        '<div class="auth-badge" id="auth-badge">GK</div>' +
+        '<div class="auth-title">Smart GK</div>' +
+        '<div class="auth-sub">Login to keep your progress on every device</div>' +
+        '<div class="auth-tabs">' +
+          '<button type="button" id="auth-tab-login" class="active">I have an account</button>' +
+          '<button type="button" id="auth-tab-reg">I am new</button>' +
+        '</div>' +
+        '<div class="auth-fields" id="auth-fields-login">' +
+          '<input id="auth-user" placeholder="Username" autocomplete="username">' +
+          '<input id="auth-pass" type="password" placeholder="Password" autocomplete="current-password">' +
+          '<button type="button" id="auth-btn-login" class="auth-btn">Log In</button>' +
+        '</div>' +
+        '<div class="auth-fields" id="auth-fields-reg" style="display:none">' +
+          '<input id="auth-name" placeholder="Display name">' +
+          '<input id="auth-user2" placeholder="Choose a username" autocomplete="username">' +
+          '<input id="auth-pass2" type="password" placeholder="Create a password (min 4 chars)" autocomplete="new-password">' +
+          '<button type="button" id="auth-btn-reg" class="auth-btn">Create Account</button>' +
+        '</div>' +
+        '<div class="auth-msg" id="auth-msg"></div>' +
+        '<button type="button" class="auth-guest" id="auth-guest">Continue as guest</button>' +
+      '</div>';
+    document.body.appendChild(el);
+
+    function setTab(which){
+      var loginF = el.querySelector("#auth-fields-login");
+      var regF = el.querySelector("#auth-fields-reg");
+      var t1 = el.querySelector("#auth-tab-login");
+      var t2 = el.querySelector("#auth-tab-reg");
+      if (which === "login") { loginF.style.display = "flex"; regF.style.display = "none"; t1.classList.add("active"); t2.classList.remove("active"); }
+      else { loginF.style.display = "none"; regF.style.display = "flex"; t2.classList.add("active"); t1.classList.remove("active"); }
+    }
+
+    el.querySelector("#auth-tab-login").onclick = function(){ setTab("login"); };
+    el.querySelector("#auth-tab-reg").onclick = function(){ setTab("reg"); };
+
+    el.querySelector("#auth-btn-login").onclick = async function(){
+      var msg = document.getElementById("auth-msg");
+      var btn = document.getElementById("auth-btn-login");
+      var badge = document.getElementById("auth-badge");
+      var u = document.getElementById("auth-user").value.trim();
+      var p = document.getElementById("auth-pass").value;
+      msg.textContent = "";
+      if (!u || !p) { msg.textContent = "Enter your username and password."; return; }
+      btn.disabled = true; btn.textContent = "Logging in...";
+      if (badge) badge.classList.add("pulse");
+      try {
+        var r = await fetch(API_BASE + "/api/auth/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: u, password: p }) });
+        var d = await r.json().catch(function(){ return {}; });
+        if (!r.ok || !d.ok) throw new Error(d.error || "Login failed");
+        hideAuthScreen();
+        setGuest(false);
+        var rev = authFlowReveal;
+        authFlowReveal = false;
+        await afterAuthSuccess({ token: d.token, username: d.username, name: d.name, syncId: d.syncId }, { silent: true, revealStart: rev });
+      } catch(e) {
+        msg.textContent = e.message || "Login failed. Check your internet.";
+      }
+      btn.disabled = false; btn.textContent = "Log In";
+      if (badge) badge.classList.remove("pulse");
+    };
+
+    el.querySelector("#auth-btn-reg").onclick = async function(){
+      var msg = document.getElementById("auth-msg");
+      var btn = document.getElementById("auth-btn-reg");
+      var badge = document.getElementById("auth-badge");
+      var n = document.getElementById("auth-name").value.trim();
+      var u = document.getElementById("auth-user2").value.trim();
+      var p = document.getElementById("auth-pass2").value;
+      msg.textContent = "";
+      if (!u || !p) { msg.textContent = "Choose a username and password."; return; }
+      btn.disabled = true; btn.textContent = "Creating account...";
+      if (badge) badge.classList.add("pulse");
+      try {
+        var r = await fetch(API_BASE + "/api/auth/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: u, password: p, name: n }) });
+        var d = await r.json().catch(function(){ return {}; });
+        if (!r.ok || !d.ok) throw new Error(d.error || "Register failed");
+        hideAuthScreen();
+        setGuest(false);
+        var rev = authFlowReveal;
+        authFlowReveal = false;
+        await afterAuthSuccess({ token: d.token, username: d.username, name: d.name, syncId: d.syncId }, { silent: true, revealStart: rev });
+      } catch(e) {
+        msg.textContent = e.message || "Could not create account. Check your internet.";
+      }
+      btn.disabled = false; btn.textContent = "Create Account";
+      if (badge) badge.classList.remove("pulse");
+    };
+
+    el.querySelector("#auth-guest").onclick = function(){
+      setGuest(true);
+      hideAuthScreen();
+      authFlowReveal = false;
+      revealStart();
+    };
+
+    return el;
+  }
+
+  function showAuthScreen(){
+    var el = buildAuth();
+    el.classList.remove("auth-hidden");
+    var msg = el.querySelector("#auth-msg");
+    if (msg) msg.textContent = "";
+    setTimeout(function(){ try { el.querySelector("#auth-user").focus(); } catch(e){} }, 120);
+  }
+
+  function hideAuthScreen(){
+    var el = document.getElementById("auth-screen");
+    if (el) el.classList.add("auth-hidden");
+  }
+
+  async function authBoot(){
+    var startEl = document.getElementById("start");
+    if (startEl) startEl.hidden = true;
+
+    var a = loadAuth();
+    if (a && a.token) {
+      try {
+        var r = await fetch(API_BASE + "/api/auth/me", { headers: { "Authorization": "Bearer " + a.token } });
+        if (r.ok) {
+          var d = await r.json();
+          await afterAuthSuccess({ token: a.token, username: d.username, name: d.name, syncId: d.syncId }, { silent: true, skipSmile: true, revealStart: true });
+          return;
+        }
+        if (r.status === 401) clearAuth();
+      } catch(e) {
+        await afterAuthSuccess(a, { silent: true, skipSmile: true, revealStart: true });
+        return;
+      }
+    }
+    if (isGuest()) { revealStart(); return; }
+    authFlowReveal = true;
+    showAuthScreen();
+  }
+
+  function attachDrawerAuth(){
+    if (typeof window.homeMenuOpen !== "function") return;
+    if (window.__authDrawerWrapped) return;
+    window.__authDrawerWrapped = true;
+    var prev = window.homeMenuOpen;
+    window.homeMenuOpen = function(){
+      prev.apply(this, arguments);
+      setTimeout(function(){
+        var body = document.getElementById("home-drawer-body");
+        if (!body || document.getElementById("auth-drawer-sec")) return;
+        var a = loadAuth();
+        var sec = document.createElement("div");
+        sec.id = "auth-drawer-sec";
+        sec.className = "home-drawer-sec";
+        sec.textContent = "Account";
+        body.appendChild(sec);
+
+        var info = document.createElement("div");
+        info.className = "home-drawer-btn";
+        info.style.pointerEvents = "none";
+        info.innerHTML = "<span>&#128100;</span><span>" + escQA(a && a.username ? a.username : "Guest") + "</span>";
+        body.appendChild(info);
+
+        if (a && a.token) {
+          var syncBtn = document.createElement("button");
+          syncBtn.type = "button";
+          syncBtn.className = "home-drawer-btn";
+          syncBtn.innerHTML = "<span>&#8635;</span><span>Sync my account now</span>";
+          syncBtn.onclick = function(){
+            if (window.homeMenuClose) window.homeMenuClose();
+            pushBackupNow().then(function(ok){ if (typeof toast === "function") toast(ok ? "Account synced" : "Sync failed"); });
+          };
+          body.appendChild(syncBtn);
+
+          var outBtn = document.createElement("button");
+          outBtn.type = "button";
+          outBtn.className = "home-drawer-btn danger";
+          outBtn.innerHTML = "<span>&#128682;</span><span>Log out</span>";
+          outBtn.onclick = function(){
+            if (window.homeMenuClose) window.homeMenuClose();
+            if (!confirm("Log out of this account?")) return;
+            fetch(API_BASE + "/api/auth/logout", { method: "POST", headers: { "Authorization": "Bearer " + a.token } }).catch(function(){});
+            clearAuth();
+            location.reload();
+          };
+          body.appendChild(outBtn);
+        } else {
+          var loginBtn = document.createElement("button");
+          loginBtn.type = "button";
+          loginBtn.className = "home-drawer-btn";
+          loginBtn.innerHTML = "<span>&#128273;</span><span>Login / Create account</span>";
+          loginBtn.onclick = function(){
+            if (window.homeMenuClose) window.homeMenuClose();
+            setGuest(false);
+            authFlowReveal = false;
+            showAuthScreen();
+          };
+          body.appendChild(loginBtn);
+        }
+      }, 40);
+    };
+  }
+
+  attachDrawerAuth();
+  authBoot();
+})();

@@ -796,6 +796,115 @@ app.post("/api/ai/chat", async (req, res) => {
 });
 
 
+/* AUTH_V1 */
+const crypto = require("crypto");
+
+function sgkHashPw(password, salt) {
+  return crypto.scryptSync(String(password), String(salt), 32).toString("hex");
+}
+function sgkNewToken() {
+  return crypto.randomBytes(24).toString("hex");
+}
+function sgkGenSyncCode() {
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let s = "SGK-";
+  for (let i = 0; i < 6; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  return s;
+}
+function sgkAuthToken(req) {
+  const raw = (req.headers && req.headers.authorization) || "";
+  return raw.replace(/^Bearer\s+/i, "").trim();
+}
+async function sgkSessionUser(req) {
+  const token = sgkAuthToken(req);
+  if (!token) return null;
+  try {
+    const u = await redis.get("smartgk:sess:" + token);
+    return u ? String(u) : null;
+  } catch (e) { return null; }
+}
+
+app.post("/api/auth/register", async (req, res) => {
+  const { username, password, name } = req.body || {};
+  const u = String(username || "").trim().toLowerCase();
+  const p = String(password || "");
+  if (!/^[a-z0-9_.]{3,20}$/.test(u)) return res.status(400).json({ error: "Username must be 3-20 letters, numbers, dot or underscore" });
+  if (p.length < 4) return res.status(400).json({ error: "Password must be at least 4 characters" });
+  try {
+    const key = "smartgk:acct:" + u;
+    const existing = await redis.get(key);
+    if (existing) return res.status(409).json({ error: "Username already taken" });
+    const salt = crypto.randomBytes(12).toString("hex");
+    const syncId = sgkGenSyncCode();
+    const acct = {
+      username: u,
+      name: String(name || u).slice(0, 24),
+      salt: salt,
+      hash: sgkHashPw(p, salt),
+      syncId: syncId,
+      createdAt: Date.now()
+    };
+    await redis.set(key, acct);
+    const token = sgkNewToken();
+    await redis.set("smartgk:sess:" + token, u, { ex: 60 * 60 * 24 * 90 });
+    res.json({ ok: true, token: token, username: u, name: acct.name, syncId: syncId });
+  } catch (e) {
+    console.error("auth register error:", e);
+    res.status(500).json({ error: "Register failed" });
+  }
+});
+
+app.post("/api/auth/login", async (req, res) => {
+  const { username, password } = req.body || {};
+  const u = String(username || "").trim().toLowerCase();
+  const p = String(password || "");
+  try {
+    const acct = await redis.get("smartgk:acct:" + u);
+    if (!acct) return res.status(404).json({ error: "Account not found" });
+    if (sgkHashPw(p, acct.salt) !== acct.hash) return res.status(401).json({ error: "Wrong password" });
+    const token = sgkNewToken();
+    await redis.set("smartgk:sess:" + token, u, { ex: 60 * 60 * 24 * 90 });
+    res.json({ ok: true, token: token, username: acct.username, name: acct.name, syncId: acct.syncId });
+  } catch (e) {
+    console.error("auth login error:", e);
+    res.status(500).json({ error: "Login failed" });
+  }
+});
+
+app.get("/api/auth/me", async (req, res) => {
+  const u = await sgkSessionUser(req);
+  if (!u) return res.status(401).json({ error: "Not logged in" });
+  try {
+    const acct = await redis.get("smartgk:acct:" + u);
+    if (!acct) return res.status(401).json({ error: "Account not found" });
+    res.json({ ok: true, username: acct.username, name: acct.name, syncId: acct.syncId });
+  } catch (e) {
+    res.status(500).json({ error: "Session check failed" });
+  }
+});
+
+app.post("/api/auth/save", async (req, res) => {
+  const u = await sgkSessionUser(req);
+  if (!u) return res.status(401).json({ error: "Not logged in" });
+  try {
+    const acct = await redis.get("smartgk:acct:" + u);
+    if (!acct) return res.status(401).json({ error: "Account not found" });
+    const data = (req.body && req.body.data) || null;
+    if (!data || typeof data !== "object") return res.status(400).json({ error: "data required" });
+    await redis.set("smartgk:sync:" + acct.syncId, { data: data, updatedAt: Date.now() });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("auth save error:", e);
+    res.status(500).json({ error: "Save failed" });
+  }
+});
+
+app.post("/api/auth/logout", async (req, res) => {
+  const token = sgkAuthToken(req);
+  if (token) { try { await redis.del("smartgk:sess:" + token); } catch (e) {} }
+  res.json({ ok: true });
+});
+
 const port = process.env.PORT || 3000;
 
 app.listen(port, () => console.log("SmartGK API v2 on", port));
