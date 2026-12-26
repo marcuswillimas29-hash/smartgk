@@ -6406,3 +6406,508 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   attachDrawerAuth();
   authBoot();
 })();
+
+/* TEAM_UI_V1 */
+(function(){
+  if (window.__sgkTeamV1) return;
+  window.__sgkTeamV1 = true;
+
+  var teamRoom = null;
+  var teamUid = null;
+  var teamPollTimer = null;
+  var teamVoice = null;
+  var teamLastRenderKey = "";
+  var teamCurrentQ = -1;
+  var teamAnswered = false;
+
+  var CSS = `
+  .team-tag{display:inline-block;padding:3px 8px;border-radius:999px;background:#132A63;color:#F2C14E;font-size:11.5px;font-weight:700;margin-left:6px}
+  .team-code{font-size:38px;font-weight:800;letter-spacing:8px;color:#132A63}
+  :root.dark .team-code{color:#F2C14E}
+  .team-chat-box{max-height:140px;overflow-y:auto;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--card);font-size:13.5px;margin-bottom:6px}
+  .team-chat-row{display:flex;gap:6px;margin-bottom:8px}
+  .team-chat-row input{flex:1;margin:0;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:14.5px}
+  .team-chat-row button{width:auto!important;margin:0!important;padding:10px 14px!important;border-radius:10px!important;border:1px solid #F2C14E!important;background:#132A63!important;color:#F2C14E!important;font-weight:700;cursor:pointer;text-align:center!important}
+  .team-voice-row{display:flex;gap:8px;margin-bottom:10px}
+  .team-voice-btn{flex:1;width:auto!important;margin:0!important;padding:11px!important;border-radius:10px!important;border:1.5px solid #F2C14E!important;background:var(--card)!important;color:var(--ink)!important;font-weight:700;cursor:pointer;text-align:center!important}
+  .team-voice-btn.on{background:#132A63!important;color:#F2C14E!important}
+  .team-voice-btn.muted{background:#b3261e!important;color:#fff!important;border-color:#b3261e!important}
+  .team-res-card{border:1.5px solid #F2C14E;border-radius:14px;padding:14px;text-align:center;background:var(--card);margin-bottom:8px}
+  .team-res-rank{font-size:16px;font-weight:800;color:#132A63}
+  :root.dark .team-res-rank{color:#F2C14E}
+  .team-res-name{font-size:22px;font-weight:800;margin-top:4px}
+  .team-res-pts{font-size:26px;font-weight:800;color:var(--pen);margin-top:4px}
+  `;
+  var st = document.createElement("style");
+  st.id = "team-ui-style";
+  st.textContent = CSS;
+  document.head.appendChild(st);
+
+  function stopTeamPoll(){
+    if (teamPollTimer) { clearInterval(teamPollTimer); teamPollTimer = null; }
+    if (teamVoice) {
+      try { if (typeof teamVoice.close === "function") teamVoice.close(); } catch(e){}
+      teamVoice = null;
+    }
+    var audios = document.querySelectorAll("[id^='team-audio-']");
+    audios.forEach(function(a){ try { a.remove(); } catch(e){} });
+  }
+
+  function teamGetUid(){
+    if (!teamUid) teamUid = (typeof profile !== "undefined" && profile && profile.syncId) ? profile.syncId : ("TM-" + Math.random().toString(36).slice(2,8).toUpperCase());
+    return teamUid;
+  }
+
+  function teamMenu(){
+    stopTeamPoll();
+    teamRoom = null;
+    if (typeof document !== "undefined") document.body.classList.remove("ai-chat-mode","robot-mode");
+    clear("Team Mode");
+    add("p", "Team Match: 2-4 teams (A-D), 1-4 players per team. Each team has a Head with a Team Code for members.");
+
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      add("p", "You need internet for Team Mode.");
+      btn("Go back", home, "main");
+      return;
+    }
+
+    btn("Create Team Match (Host)", teamCreateScreen, "main");
+    btn("Join as Team Head (Match Code)", teamJoinHeadScreen);
+    btn("Join Team as Member (Team Code)", teamJoinMemberScreen);
+    btn("Go back", home, "main");
+  }
+
+  function teamCreateScreen(){
+    stopTeamPoll();
+    clear("Create Team Match");
+    add("p", "You will be Team A Head. Share Match Code with other Team Heads. Share Team Codes with members.");
+
+    var catSel = document.createElement("select");
+    catSel.style.cssText = "width:100%;margin-top:10px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    ["Mixed","Science","English","Math","History"].forEach(function(c){
+      var o = document.createElement("option"); o.value = c; o.textContent = c; catSel.append(o);
+    });
+    app.append(catSel);
+
+    add("p", "Number of teams:");
+    var teamSel = document.createElement("select");
+    teamSel.style.cssText = "width:100%;margin-top:6px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    [2,3,4].forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n + " teams"; teamSel.append(o); });
+    teamSel.value = "2";
+    app.append(teamSel);
+
+    add("p", "Players per team:");
+    var pptSel = document.createElement("select");
+    pptSel.style.cssText = "width:100%;margin-top:6px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    [1,2,3,4].forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n + " player" + (n>1?"s":""); pptSel.append(o); });
+    pptSel.value = "2";
+    app.append(pptSel);
+
+    add("p", "Number of questions:");
+    var countBtns = document.createElement("div"); countBtns.className = "tabbar";
+    var chosenCount = 5;
+    [3,5,7,10].forEach(function(n){
+      var b = document.createElement("button"); b.textContent = String(n); b.dataset.n = n;
+      b.onclick = function(){ chosenCount = n; countBtns.querySelectorAll("button").forEach(function(x){ x.classList.toggle("active", Number(x.dataset.n) === chosenCount); }); };
+      countBtns.append(b);
+    });
+    app.append(countBtns);
+    countBtns.querySelectorAll("button").forEach(function(x){ x.classList.toggle("active", Number(x.dataset.n) === chosenCount); });
+
+    btn("Create Team Match", async function(){
+      try {
+        var res = await api("/api/team/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uid: teamGetUid(),
+            name: (typeof profile !== "undefined" && profile && profile.name) ? profile.name : "Guest",
+            avatar: (typeof profile !== "undefined" && profile && profile.avatar) ? profile.avatar : "G",
+            category: catSel.value,
+            count: chosenCount,
+            teamCount: Number(teamSel.value),
+            playersPerTeam: Number(pptSel.value)
+          })
+        });
+        teamRoom = res.room;
+        showTeamLobby();
+      } catch(e) { toast("Create failed: " + (e.message || "Server error")); }
+    }, "main");
+
+    btn("Go back", teamMenu);
+  }
+
+  function teamJoinHeadScreen(){
+    stopTeamPoll();
+    clear("Join as Team Head");
+    add("p", "Enter the Match Code from the host. You will become the head of the next open team.");
+
+    var inp = add("input");
+    inp.placeholder = "Match Code (4 letters)";
+    inp.maxLength = 4;
+    inp.style.textTransform = "uppercase";
+    inp.style.letterSpacing = "6px";
+    inp.style.textAlign = "center";
+
+    btn("Join as Team Head", async function(){
+      var code = inp.value.trim().toUpperCase();
+      if (code.length < 4) { toast("Enter the 4-letter match code"); return; }
+      try {
+        var res = await api("/api/team/join-head", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            matchCode: code,
+            uid: teamGetUid(),
+            name: (typeof profile !== "undefined" && profile && profile.name) ? profile.name : "Guest",
+            avatar: (typeof profile !== "undefined" && profile && profile.avatar) ? profile.avatar : "G"
+          })
+        });
+        teamRoom = res.room;
+        teamRoom.myTeam = res.team;
+        teamRoom.myTeamCode = res.teamCode;
+        showTeamLobby();
+      } catch(e) { toast("Join failed: " + (e.message || "Code not found")); }
+    }, "main");
+
+    btn("Go back", teamMenu);
+  }
+
+  function teamJoinMemberScreen(){
+    stopTeamPoll();
+    clear("Join Team as Member");
+    add("p", "Enter the Team Code from your Team Head (example: A-K3M9).");
+
+    var inp = add("input");
+    inp.placeholder = "Team Code (e.g. A-K3M9)";
+    inp.style.textTransform = "uppercase";
+    inp.style.letterSpacing = "2px";
+    inp.style.textAlign = "center";
+
+    btn("Join Team", async function(){
+      var code = inp.value.trim().toUpperCase();
+      if (code.length < 3) { toast("Enter the team code"); return; }
+      try {
+        var res = await api("/api/team/join-member", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            teamCode: code,
+            uid: teamGetUid(),
+            name: (typeof profile !== "undefined" && profile && profile.name) ? profile.name : "Guest",
+            avatar: (typeof profile !== "undefined" && profile && profile.avatar) ? profile.avatar : "G"
+          })
+        });
+        teamRoom = res.room;
+        teamRoom.myTeam = res.team;
+        showTeamLobby();
+      } catch(e) { toast("Join failed: " + (e.message || "Team code not found")); }
+    }, "main");
+
+    btn("Go back", teamMenu);
+  }
+
+  function showTeamLobby(){
+    stopTeamPoll();
+    function render(){
+      if (!teamRoom) return;
+      clearKeepMp("Team Match: " + teamRoom.code);
+      var isHost = teamRoom.hostUid === teamGetUid();
+      var myTeam = teamRoom.myTeam || teamRoom.viewerTeam;
+
+      var codeBox = document.createElement("div");
+      codeBox.className = "profile-card";
+      codeBox.style.textAlign = "center";
+      codeBox.innerHTML =
+        '<div style="font-size:13px;opacity:.75">MATCH CODE</div>' +
+        '<div class="team-code">' + teamRoom.code + '</div>' +
+        '<div style="font-size:12.5px;opacity:.75">' + escQA(teamRoom.category) + ' - ' + teamRoom.totalQuestions + ' Qs - ' + teamRoom.teamCount + ' teams x ' + teamRoom.playersPerTeam + ' players</div>' +
+        (myTeam ? ('<div style="margin-top:10px;padding:8px;background:rgba(242,193,78,.15);border-radius:8px;font-weight:700;color:#132A63">You are on Team ' + myTeam + '</div>') : '');
+      app.append(codeBox);
+
+      if (isHost) {
+        btn("Share Match Code", function(){
+          var txt = "Join my Smart GK Team Match! Match Code: " + teamRoom.code + " - Open Smart GK > Play with Friends > Team Mode > Join as Team Head.";
+          if (navigator.share) navigator.share({ title: "Smart GK Team Match", text: txt }).catch(function(){});
+          else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(function(){ toast("Match code copied"); }).catch(function(){});
+        });
+      }
+
+      add("h2", "Teams");
+      Object.keys(teamRoom.teams).sort().forEach(function(letter){
+        var t = teamRoom.teams[letter];
+        var card = document.createElement("div");
+        card.className = "profile-card";
+        var headLine = t.headUid ? ('Head: ' + escQA(t.headName || "?") + ' (crown)') : 'No head yet';
+        var codeLine = t.code ? ('<div style="margin-top:6px;font-size:13px">Team Code: <strong style="letter-spacing:2px;color:var(--pen)">' + t.code + '</strong></div>') : '';
+        card.innerHTML =
+          '<div class="profile-top"><span><strong>Team ' + letter + '</strong> - ' + t.members.length + '/' + teamRoom.playersPerTeam + '</span><span>' + (t.score || 0) + ' pts</span></div>' +
+          '<div style="margin-top:6px;font-size:13.5px;opacity:.85">' + headLine + '</div>' +
+          '<div style="margin-top:4px;font-size:13px;opacity:.8">' + t.members.map(function(m){ return escQA(m.name); }).join(', ') + '</div>' +
+          codeLine;
+        app.append(card);
+      });
+
+      if (isHost && teamRoom.status === "waiting") {
+        var readyCount = Object.values(teamRoom.teams).filter(function(t){ return t.members.length > 0; }).length;
+        btn("Start Team Match (" + readyCount + " teams ready)", async function(){
+          try {
+            var res = await api("/api/team/" + teamRoom.code + "/start", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ uid: teamGetUid() })
+            });
+            teamRoom = res.room;
+            startTeamGame();
+          } catch(e) { toast("Start failed: " + (e.message || "")); }
+        }, "main");
+      } else if (teamRoom.status === "waiting") {
+        add("p", "Waiting for host " + escQA(teamRoom.hostName) + " to start...");
+      }
+
+      btn("Leave Match", function(){ stopTeamPoll(); teamRoom = null; teamMenu(); });
+    }
+
+    render();
+    teamPollTimer = setInterval(async function(){
+      if (!teamRoom) return;
+      try {
+        var res = await api("/api/team/" + teamRoom.code + "?uid=" + encodeURIComponent(teamGetUid()));
+        var prevStatus = teamRoom.status;
+        teamRoom = res.room;
+        if (teamRoom.status === "playing" && prevStatus === "waiting") {
+          stopTeamPoll();
+          startTeamGame();
+          return;
+        }
+        render();
+      } catch(e){}
+    }, 1500);
+  }
+
+  async function sendTeamChat(text){
+    if (!text || !teamRoom) return;
+    try {
+      await api("/api/team/" + teamRoom.code + "/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          uid: teamGetUid(),
+          teamLetter: teamRoom.myTeam,
+          name: (typeof profile !== "undefined" && profile && profile.name) ? profile.name : "Guest",
+          text: text.trim()
+        })
+      });
+    } catch(e){}
+  }
+
+  function startTeamGame(){
+    stopTeamPoll();
+    teamCurrentQ = -1;
+    teamAnswered = false;
+    teamLastRenderKey = "";
+
+    function buildScreen(){
+      if (!teamRoom) return;
+      var q = teamRoom.currentQuestion;
+      if (!q) {
+        if (teamRoom.status === "finished") { stopTeamPoll(); showTeamResults(); return; }
+        clearKeepMp("Team Match: " + teamRoom.code);
+        add("p", "Waiting for next question...");
+        return;
+      }
+      var idx = teamRoom.currentIndex;
+      if (idx !== teamCurrentQ) { teamCurrentQ = idx; teamAnswered = false; }
+
+      clearKeepMp("Team Q" + (idx+1) + "/" + teamRoom.totalQuestions);
+      var elapsed = Date.now() - (teamRoom.questionStartedAt || Date.now());
+      var remain = Math.max(0, Math.ceil(teamRoom.questionTimeLimit - elapsed / 1000));
+
+      var info = document.createElement("p");
+      info.id = "team-timer-info";
+      info.textContent = "Timer: " + remain + "s - Team " + teamRoom.myTeam + " - " + escQA(teamRoom.category);
+      app.append(info);
+
+      var qh = add("h2", q.q);
+      qh.classList.add("qtitle");
+
+      var myTeamObj = teamRoom.teams[teamRoom.myTeam];
+      var teamAlreadyAnswered = myTeamObj.answered;
+
+      q.opts.forEach(function(opt, i){
+        var b = btn(opt, async function(){
+          if (teamAnswered || teamAlreadyAnswered) return;
+          if (!confirm("Team " + teamRoom.myTeam + ": submit \"" + opt + "\" as your team answer?")) return;
+          teamAnswered = true;
+          try {
+            var res = await api("/api/team/" + teamRoom.code + "/answer", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ uid: teamGetUid(), teamLetter: teamRoom.myTeam, questionIndex: teamRoom.currentIndex, answer: i })
+            });
+            teamRoom = res.room;
+            forceTeamRefresh();
+          } catch(e) {
+            toast("Answer failed: " + (e.message || ""));
+            teamAnswered = false;
+          }
+        });
+        if (teamAlreadyAnswered) b.disabled = true;
+      });
+
+      if (teamAlreadyAnswered) {
+        add("p", "Team " + teamRoom.myTeam + " already answered. Waiting for other teams...");
+      }
+
+      add("h2", "Team Scores");
+      Object.keys(teamRoom.teams).sort().forEach(function(letter){
+        var t = teamRoom.teams[letter];
+        var card = document.createElement("div");
+        card.className = "profile-card";
+        var status = t.answered ? "done" : "waiting";
+        var mine = letter === teamRoom.myTeam ? " (Your team)" : "";
+        card.innerHTML =
+          '<div class="profile-top"><span>' + status + ' <strong>Team ' + letter + '</strong>' + mine + '</span><span>' + (t.score || 0) + ' pts</span></div>';
+        app.append(card);
+      });
+
+      add("h2", "Team " + teamRoom.myTeam + " Chat (private)");
+      var chatBox = document.createElement("div");
+      chatBox.className = "team-chat-box";
+      var chat = teamRoom.chat || [];
+      if (!chat.length) chatBox.innerHTML = '<span style="opacity:.6">No messages yet. Talk with your team here.</span>';
+      else {
+        chat.slice(-12).forEach(function(m){
+          var d = document.createElement("div");
+          d.style.marginBottom = "3px";
+          d.innerHTML = '<strong>' + escQA(m.name) + ':</strong> ' + escQA(m.text);
+          chatBox.append(d);
+        });
+        setTimeout(function(){ try { chatBox.scrollTop = chatBox.scrollHeight; } catch(e){} }, 40);
+      }
+      app.append(chatBox);
+
+      var chatRow = document.createElement("div");
+      chatRow.className = "team-chat-row";
+      var chatInp = document.createElement("input");
+      chatInp.id = "team-chat-inp";
+      chatInp.placeholder = "Message your team...";
+      chatInp.onkeydown = function(ev){
+        if (ev.key === "Enter" && chatInp.value.trim()) {
+          sendTeamChat(chatInp.value).then(function(){ chatInp.value = ""; });
+        }
+      };
+      var chatBtn = document.createElement("button");
+      chatBtn.textContent = "Send";
+      chatBtn.onclick = function(){
+        if (!chatInp.value.trim()) return;
+        sendTeamChat(chatInp.value).then(function(){ chatInp.value = ""; });
+      };
+      chatRow.append(chatInp, chatBtn);
+      app.append(chatRow);
+
+      var voiceRow = document.createElement("div");
+      voiceRow.className = "team-voice-row";
+      var voiceBtn = document.createElement("button");
+      voiceBtn.id = "team-voice-btn";
+      voiceBtn.className = "team-voice-btn" + (teamVoice ? (teamVoice.muted ? " muted" : " on") : "");
+      voiceBtn.textContent = teamVoice
+        ? (teamVoice.muted ? "Voice: MUTED (tap to unmute)" : "Voice: ON (tap to mute)")
+        : "Start Team Voice (WebRTC)";
+      voiceBtn.onclick = function(){
+        if (teamVoice) {
+          teamVoice.toggleMute();
+          voiceBtn.className = "team-voice-btn" + (teamVoice.muted ? " muted" : " on");
+          voiceBtn.textContent = teamVoice.muted ? "Voice: MUTED (tap to unmute)" : "Voice: ON (tap to mute)";
+        } else if (typeof window.teamVoiceStart === "function") {
+          window.teamVoiceStart();
+        } else {
+          toast("Voice not ready. Use chat for now.");
+        }
+      };
+      voiceRow.append(voiceBtn);
+      app.append(voiceRow);
+
+      btn("Leave Match", function(){ stopTeamPoll(); teamRoom = null; home(); });
+    }
+
+    function forceTeamRefresh(){
+      teamLastRenderKey = "";
+      buildScreen();
+    }
+
+    function updateTimerOnly(){
+      var info = document.getElementById("team-timer-info");
+      if (!info || !teamRoom) return;
+      var elapsed = Date.now() - (teamRoom.questionStartedAt || Date.now());
+      var remain = Math.max(0, Math.ceil(teamRoom.questionTimeLimit - elapsed / 1000));
+      info.textContent = "Timer: " + remain + "s - Team " + teamRoom.myTeam + " - " + escQA(teamRoom.category);
+    }
+
+    buildScreen();
+    teamPollTimer = setInterval(async function(){
+      if (!teamRoom) return;
+      try {
+        var res = await api("/api/team/" + teamRoom.code + "?uid=" + encodeURIComponent(teamGetUid()));
+        var prevIdx = teamRoom.currentIndex;
+        teamRoom = res.room;
+        if (teamRoom.status === "finished") { stopTeamPoll(); showTeamResults(); return; }
+        if (teamRoom.currentIndex !== prevIdx) {
+          forceTeamRefresh();
+        } else if (teamRoom.currentQuestion && teamRoom.teams[teamRoom.myTeam]) {
+          // If team state changed (answer recorded), refresh
+          var myTeam = teamRoom.teams[teamRoom.myTeam];
+          var newKey = teamRoom.currentIndex + ":" + myTeam.answered + ":" + myTeam.score;
+          if (newKey !== teamLastRenderKey) { teamLastRenderKey = newKey; buildScreen(); }
+          else { updateTimerOnly(); }
+        }
+      } catch(e){}
+    }, 1500);
+  }
+
+  function showTeamResults(){
+    stopTeamPoll();
+    if (!teamRoom) return;
+    clear("Final Team Results");
+    var teams = Object.keys(teamRoom.teams).map(function(letter){
+      var t = teamRoom.teams[letter];
+      return { letter: letter, score: t.score || 0, headName: t.headName, members: t.members.length };
+    }).sort(function(a, b){ return b.score - a.score; });
+
+    var medals = ["1st Place", "2nd Place", "3rd Place", "4th Place"];
+    teams.forEach(function(t, i){
+      var card = document.createElement("div");
+      card.className = "team-res-card";
+      var medal = (i === 0 ? "MEDAL GOLD" : i === 1 ? "MEDAL SILVER" : i === 2 ? "MEDAL BRONZE" : "");
+      card.innerHTML =
+        '<div class="team-res-rank">' + (medal ? medal + " - " : "") + (medals[i] || "") + '</div>' +
+        '<div class="team-res-name">Team ' + t.letter + '</div>' +
+        '<div class="team-res-pts">' + t.score + ' pts</div>' +
+        '<div style="margin-top:6px;font-size:13px;opacity:.8">' + t.members + ' players' + (t.headName ? ' - Head: ' + escQA(t.headName) : '') + '</div>';
+      app.append(card);
+    });
+
+    btn("Back to Home", function(){ stopTeamPoll(); teamRoom = null; home(); }, "main");
+  }
+
+  window.teamMenu = teamMenu;
+
+  // Insert "Play as Teams" button into existing multiplayerMenu
+  if (typeof multiplayerMenu === "function" && !window.__teamMenuWrapped) {
+    window.__teamMenuWrapped = true;
+    var origMp = multiplayerMenu;
+    multiplayerMenu = function(){
+      origMp.apply(this, arguments);
+      try {
+        var btns = Array.prototype.slice.call(app.querySelectorAll("button"));
+        var goBack = btns.find(function(b){ return /Go back/i.test(b.textContent || ""); });
+        var tb = document.createElement("button");
+        tb.className = "main";
+        tb.textContent = "Play as Teams (2-4 teams, A-D)";
+        tb.onclick = function(){ teamMenu(); };
+        if (goBack && goBack.parentNode) goBack.parentNode.insertBefore(tb, goBack);
+        else app.appendChild(tb);
+      } catch(e){}
+    };
+  }
+})();
