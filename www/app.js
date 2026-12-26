@@ -2244,7 +2244,7 @@ home();
     #start {
       position: fixed;
       isolation: isolate;
-      animation: sgkBgShift 6s ease-in-out infinite;
+      
     }
     /* Big "Smart GK" watermark behind everything */
     #start::before {
@@ -2269,7 +2269,7 @@ home();
       z-index: 2;
     }
     #start .logo {
-      animation: sgkLogoPulse 2.6s ease-in-out infinite, sgkFadeUp .7s ease both;
+      animation: sgkFadeUp .7s ease both;
     }
     #start h1 {
       animation: sgkFadeUp .8s .12s ease both;
@@ -2278,7 +2278,7 @@ home();
       animation: sgkFadeUp .8s .22s ease both;
     }
     #start button {
-      animation: sgkFadeUp .8s .34s ease both, sgkGlow 2.4s 1.2s ease-in-out infinite;
+      animation: sgkFadeUp .8s .34s ease both;
     }
     @media (prefers-reduced-motion: reduce) {
       #start, #start::before, #start .logo, #start h1, #start p, #start button {
@@ -5923,9 +5923,9 @@ home();
   }
 
   if (typeof MutationObserver !== "undefined") {
-    new MutationObserver(function(){ injectAiTools(); }).observe(document.body, { childList: true, subtree: true });
+    /* perf: observer removed */
   }
-  setInterval(injectAiTools, 450);
+  setInterval(injectAiTools, 1800);
   document.addEventListener("DOMContentLoaded", injectAiTools);
   setTimeout(injectAiTools, 200);
 })();
