@@ -6996,25 +6996,90 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     stopTeamPoll();
     if (!teamRoom) return;
     clear("Final Team Results");
+
     var teams = Object.keys(teamRoom.teams).map(function(letter){
       var t = teamRoom.teams[letter];
       return { letter: letter, score: t.score || 0, headName: t.headName, members: t.members.length };
     }).sort(function(a, b){ return b.score - a.score; });
 
+    var topScore = teams.length ? teams[0].score : 0;
+    var topTeams = teams.filter(function(t){ return t.score === topScore; });
+    var isDraw = topTeams.length > 1;
+    var isHost = teamRoom.hostUid === teamGetUid();
+
+    if (isDraw) {
+      var drawCard = document.createElement("div");
+      drawCard.className = "team-res-card";
+      drawCard.style.borderColor = "#b3261e";
+      drawCard.style.background = "rgba(242,193,78,.14)";
+      drawCard.innerHTML =
+        '<div class="team-res-rank" style="font-size:22px">\uD83E\uDD1D DRAW / TIE!</div>' +
+        '<div style="font-size:15px;margin-top:6px;font-weight:700">Top score: ' + topScore + ' pts</div>' +
+        '<div style="font-size:14px;margin-top:4px;opacity:.85">Shared by: ' + topTeams.map(function(t){ return "Team " + t.letter; }).join(", ") + '</div>';
+      app.append(drawCard);
+
+      if (isHost) {
+        btn("\u26A1 Play Final Tie-Breaker Question", async function(){
+          try {
+            var res = await api("/api/team/" + teamRoom.code + "/tiebreak", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ uid: teamGetUid() })
+            });
+            teamRoom = res.room;
+            startTeamGame();
+          } catch(e) {
+            toast("Could not start tie-breaker: " + (e.message || ""));
+          }
+        }, "main");
+      } else {
+        add("p", "Waiting for host " + escQA(teamRoom.hostName || "Host") + " to start Final Tie-Breaker...");
+        var waitTeamPoll = setInterval(async function(){
+          if (!teamRoom) { clearInterval(waitTeamPoll); return; }
+          try {
+            var res = await api("/api/team/" + teamRoom.code + "?uid=" + encodeURIComponent(teamGetUid()));
+            if (res.room && res.room.status === "playing") {
+              clearInterval(waitTeamPoll);
+              teamRoom = res.room;
+              startTeamGame();
+            }
+          } catch(e){}
+        }, 1500);
+      }
+
+      btn("\uD83C\uDFC1 Finish as Draw", function(){
+        stopTeamPoll();
+        teamRoom = null;
+        home();
+      }, isHost ? "" : "main");
+    } else {
+      add("p", "Category: " + escQA(teamRoom.category) + " \u2022 " + teamRoom.totalQuestions + " questions");
+    }
+
     var medals = ["1st Place", "2nd Place", "3rd Place", "4th Place"];
+    var prevScore = null, rank = 0;
     teams.forEach(function(t, i){
+      if (t.score !== prevScore) { rank = i + 1; prevScore = t.score; }
+      var tiedAtTop = isDraw && t.score === topScore;
+      var anyTie = teams.filter(function(x){ return x.score === t.score; }).length > 1;
+
       var card = document.createElement("div");
       card.className = "team-res-card";
-      var medal = (i === 0 ? "MEDAL GOLD" : i === 1 ? "MEDAL SILVER" : i === 2 ? "MEDAL BRONZE" : "");
+      var medal = (i === 0 ? "\uD83E\uDD47" : i === 1 ? "\uD83E\uDD48" : i === 2 ? "\uD83E\uDD49" : "");
+      var rankText;
+      if (tiedAtTop) rankText = "\uD83E\uDD1D Tied 1st (Draw)";
+      else if (anyTie) rankText = "\uD83E\uDD1D Tied " + rank + (rank === 1 ? "st" : rank === 2 ? "nd" : rank === 3 ? "rd" : "th");
+      else rankText = (medal ? medal + " " : "") + (medals[i] || (rank + "th Place"));
+
       card.innerHTML =
-        '<div class="team-res-rank">' + (medal ? medal + " - " : "") + (medals[i] || "") + '</div>' +
+        '<div class="team-res-rank">' + rankText + '</div>' +
         '<div class="team-res-name">Team ' + t.letter + '</div>' +
         '<div class="team-res-pts">' + t.score + ' pts</div>' +
         '<div style="margin-top:6px;font-size:13px;opacity:.8">' + t.members + ' players' + (t.headName ? ' - Head: ' + escQA(t.headName) : '') + '</div>';
       app.append(card);
     });
 
-    btn("Back to Home", function(){ stopTeamPoll(); teamRoom = null; home(); }, "main");
+    btn("Back to Home", function(){ stopTeamPoll(); teamRoom = null; home(); }, isDraw ? "" : "main");
   }
 
   window.teamMenu = teamMenu;
@@ -7545,4 +7610,120 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
       }
     } catch(e){}
   }, true);
+})();
+
+
+/* SOLO_MP_DRAW_V1 */
+(function(){
+  window.__sgkShowDrawResults = function(){
+    try { if (typeof stopMpPoll === "function") stopMpPoll(); } catch(e){}
+    var M = (typeof mpRoom !== "undefined" && mpRoom) ? mpRoom : null;
+    if (!M) return;
+    clear("\uD83C\uDFC1 Final Results \u2014 " + M.code);
+
+    var players = Object.values(M.players || {}).sort(function(a, b){
+      return (b.score || 0) - (a.score || 0) || (a.uid > b.uid ? 1 : -1);
+    });
+    var topScore = players.length ? (players[0].score || 0) : 0;
+    var topPlayers = players.filter(function(p){ return (p.score || 0) === topScore; });
+    var isDraw = topPlayers.length > 1;
+    var isHost = M.hostUid === mpGetUid();
+
+    add("p", "Category: " + escQA(M.category) + " \u2022 " + M.totalQuestions + " questions" + (M.questions && M.questions.length > M.totalQuestions ? " + Final Tie-Breaker" : ""));
+
+    if (isDraw) {
+      var drawCard = document.createElement("div");
+      drawCard.className = "profile-card";
+      drawCard.style.border = "2px solid #b3261e";
+      drawCard.style.background = "rgba(242,193,78,.14)";
+      drawCard.style.textAlign = "center";
+      drawCard.innerHTML =
+        '<div style="font-size:24px;font-weight:800;color:#132A63">\uD83E\uDD1D DRAW / TIE!</div>' +
+        '<div style="font-size:15px;margin-top:6px;font-weight:700">Top score: ' + topScore + ' pts</div>' +
+        '<div style="font-size:14px;margin-top:4px;opacity:.85">Shared by: ' + topPlayers.map(function(p){ return escQA(p.name || "Guest"); }).join(", ") + '</div>';
+      app.append(drawCard);
+
+      if (isHost) {
+        btn("\u26A1 Play Final Tie-Breaker Question", async function(){
+          try {
+            var res = await api("/api/room/" + M.code + "/tiebreak", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ uid: mpGetUid() })
+            });
+            mpRoom = res.room;
+            if (typeof showGame === "function") showGame();
+          } catch(e) {
+            toast("Could not start tie-breaker: " + (e.message || ""));
+          }
+        }, "main");
+      } else {
+        add("p", "Waiting for host " + escQA(M.hostName || "Host") + " to start Final Tie-Breaker...");
+        var waitPoll = setInterval(async function(){
+          if (!mpRoom) { clearInterval(waitPoll); return; }
+          try {
+            var res = await api("/api/room/" + mpRoom.code);
+            if (res.room && res.room.status === "playing") {
+              clearInterval(waitPoll);
+              mpRoom = res.room;
+              if (typeof showGame === "function") showGame();
+            }
+          } catch(e){}
+        }, 1500);
+      }
+
+      btn("\uD83C\uDFC1 Finish as Draw", function(){
+        if (typeof stopMpPoll === "function") stopMpPoll();
+        mpRoom = null;
+        if (typeof home === "function") home();
+      }, isHost ? "" : "main");
+    }
+
+    var medals = ["\uD83E\uDD47", "\uD83E\uDD48", "\uD83E\uDD49", "4\uFE0F\u20E3"];
+    var prevScore = null, rank = 0;
+    players.forEach(function(p, i){
+      if ((p.score || 0) !== prevScore) { rank = i + 1; prevScore = p.score || 0; }
+      var tiedAtTop = isDraw && ((p.score || 0) === topScore);
+      var anyTie = players.filter(function(x){ return (x.score || 0) === (p.score || 0); }).length > 1;
+
+      var card = document.createElement("div");
+      card.className = "profile-card";
+      card.style.textAlign = "center";
+
+      var rankText;
+      if (tiedAtTop) rankText = "\uD83E\uDD1D Tied 1st (Draw)";
+      else if (anyTie) rankText = "\uD83E\uDD1D Tied " + rank;
+      else rankText = (medals[i] || "") + " " + (rank === 1 ? "1st Place" : rank === 2 ? "2nd Place" : rank === 3 ? "3rd Place" : (rank + "th Place"));
+
+      card.innerHTML =
+        '<div style="font-size:17px;font-weight:800;color:#132A63">' + rankText + '</div>' +
+        '<div style="font-size:30px;margin-top:4px">' + (p.avatar || "\uD83C\uDF93") + '</div>' +
+        '<div style="font-size:18px;font-weight:700;margin-top:4px">' + escQA(p.name || "Guest") + (p.uid === M.hostUid ? ' \uD83D\uDC51' : '') + '</div>' +
+        '<div style="margin-top:4px;color:var(--pen);font-weight:700">' + (p.score || 0) + ' pts</div>';
+      app.append(card);
+    });
+
+    if (M.hostUid === mpGetUid()) {
+      btn("\uD83D\uDD04 Play Again (new room)", function(){
+        if (typeof stopMpPoll === "function") stopMpPoll();
+        mpRoom = null;
+        if (typeof createRoomScreen === "function") createRoomScreen();
+      }, isDraw ? "" : "main");
+    }
+    btn("Back to Home", function(){
+      if (typeof stopMpPoll === "function") stopMpPoll();
+      mpRoom = null;
+      if (typeof home === "function") home();
+    }, isDraw ? "" : "main");
+
+    if (window.sgkMotivation) {
+      try { window.sgkMotivation(isDraw ? "start" : "win"); } catch(e){}
+    }
+  };
+
+  // Override global showResults used by FORCE_MP_V5 / multiplayer
+  try {
+    showResults = function(){ window.__sgkShowDrawResults(); };
+    window.showResults = showResults;
+  } catch(e){}
 })();

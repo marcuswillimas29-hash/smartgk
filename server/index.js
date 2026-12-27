@@ -1328,6 +1328,94 @@ app.get("/api/team/:code/voice/:id", async (req, res) => {
   }
 });
 
+/* DRAW_TIEBREAK_V1 */
+function pickTieBreakQuestion(pack, category, existingQuestions) {
+  const cats = (!category || category === "Mixed") ? Object.keys(pack) : [category];
+  let pool = [];
+  for (const c of cats) {
+    if (pack[c]) pack[c].forEach(function (it) {
+      if (Array.isArray(it) && it.length === 5) pool.push([it[0], it[1], it[2], it[3], it[4], c]);
+    });
+  }
+  if (!pool.length) {
+    for (const c of Object.keys(pack)) {
+      if (pack[c]) pack[c].forEach(function (it) {
+        if (Array.isArray(it) && it.length === 5) pool.push([it[0], it[1], it[2], it[3], it[4], c]);
+      });
+    }
+  }
+  if (!pool.length) return null;
+  const existingSet = new Set((existingQuestions || []).map(function (q) { return q.q; }));
+  let fresh = pool.filter(function (q) { return !existingSet.has(q[0]); });
+  if (!fresh.length) fresh = pool;
+  const q = fresh[Math.floor(Math.random() * fresh.length)];
+  const correct = q[1];
+  const opts = [correct, q[2], q[3], q[4]];
+  for (let i = opts.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp;
+  }
+  return { q: q[0], opts: opts, a: opts.indexOf(correct), cat: q[5] || category || "Quiz" };
+}
+
+app.post("/api/room/:code/tiebreak", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const uid = (req.body || {}).uid;
+  try {
+    const key = "smartgk:room:" + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Room not found" });
+    if (room.hostUid !== uid) return res.status(403).json({ error: "Only host can start tie-breaker" });
+    const pack = await getMergedPack();
+    const q = pickTieBreakQuestion(pack, room.category, room.questions);
+    if (!q) return res.status(400).json({ error: "No question available" });
+    room.questions.push(q);
+    room.status = "playing";
+    room.currentIndex = room.questions.length - 1;
+    room.questionStartedAt = Date.now();
+    room.lastAdvanceAt = Date.now();
+    Object.values(room.players || {}).forEach(function (p) {
+      p.answered = false;
+      p.lastCorrect = null;
+    });
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, room: sanitizeRoom(room) });
+  } catch (e) {
+    console.error("room tiebreak error:", e);
+    res.status(500).json({ error: "tiebreak failed" });
+  }
+});
+
+app.post("/api/team/:code/tiebreak", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const uid = (req.body || {}).uid;
+  try {
+    const key = "smartgk:teamroom:" + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Match not found" });
+    if (room.hostUid !== uid) return res.status(403).json({ error: "Only host can start tie-breaker" });
+    const pack = await getMergedPack();
+    const q = pickTieBreakQuestion(pack, room.category, room.questions);
+    if (!q) return res.status(400).json({ error: "No question available" });
+    room.questions.push(q);
+    room.status = "playing";
+    room.currentIndex = room.questions.length - 1;
+    room.questionStartedAt = Date.now();
+    room.lastAdvanceAt = Date.now();
+    Object.values(room.teams || {}).forEach(function (t) {
+      t.answer = null;
+      t.answerText = null;
+      t.answeredAt = null;
+      t.correct = null;
+    });
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, room: teamSanitize(room, uid) });
+  } catch (e) {
+    console.error("team tiebreak error:", e);
+    res.status(500).json({ error: "tiebreak failed" });
+  }
+});
+
 const port = process.env.PORT || 3000;
 
 app.listen(port, () => console.log("SmartGK API v2 on", port));
