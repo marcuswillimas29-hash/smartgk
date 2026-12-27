@@ -55,7 +55,7 @@ body{min-height:100vh;background:var(--bg) var(--photo,none) center/cover}
 <script id="app-bootstrap">
 (function () {
   var API = "https://smartgk-api.onrender.com";
-  var LS_JS = "smartgk_app_js_v35_deep_inline";
+  var LS_JS = "smartgk_app_js_v36_force";
 
   function runScript(js) {
     var s = document.createElement("script");
@@ -89,7 +89,7 @@ body{min-height:100vh;background:var(--bg) var(--photo,none) center/cover}
   }
 
   var controller = new AbortController();
-  var timer = setTimeout(function () { controller.abort(); }, 8000);
+  var timer = setTimeout(function () { controller.abort(); }, 25000);
 
   fetch(API + "/app.js?ts=" + Date.now(), { cache: "no-store", signal: controller.signal })
     .then(function (r) {
