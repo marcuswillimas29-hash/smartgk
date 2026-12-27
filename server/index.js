@@ -1259,6 +1259,68 @@ app.get("/api/team/:code/voice/signals", async (req, res) => {
   }
 });
 
+/* TEAM_VOICE_NOTES_V1 */
+const TEAMVOICE_PREFIX = "smartgk:teamvoice:";
+
+app.post("/api/team/:code/voice", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const body = req.body || {};
+  if (!body.uid || !body.teamLetter || !body.audioBase64) {
+    return res.status(400).json({ error: "uid, teamLetter, audioBase64 required" });
+  }
+  let mime = String(body.mime || "audio/webm").slice(0, 60);
+  let b64 = String(body.audioBase64 || "");
+  const dm = b64.match(/^data:(audio\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (dm) { mime = dm[1]; b64 = dm[2]; }
+  b64 = b64.replace(/\s+/g, "");
+  if (b64.length < 100 || b64.length > 450000) {
+    return res.status(400).json({ error: "Voice note must be short (max ~15 seconds)" });
+  }
+  try {
+    const key = TEAM_PREFIX + code;
+    const room = await redis.get(key);
+    if (!room) return res.status(404).json({ error: "Match not found" });
+    const team = room.teams && room.teams[body.teamLetter];
+    if (!team || !team.members || !team.members[body.uid]) {
+      return res.status(403).json({ error: "Not in that team" });
+    }
+    const voiceId = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await redis.set(TEAMVOICE_PREFIX + code + ":" + voiceId, { mime: mime, b64: b64, uid: body.uid, team: body.teamLetter, at: Date.now() }, { ex: 7200 });
+    room.chat = room.chat || {};
+    room.chat[body.teamLetter] = room.chat[body.teamLetter] || [];
+    room.chat[body.teamLetter].push({
+      type: "voice",
+      voiceId: voiceId,
+      uid: body.uid,
+      name: String(body.name || (team.members[body.uid] && team.members[body.uid].name) || "Player").slice(0, 24),
+      duration: Math.round(Number(body.duration) || 0),
+      at: Date.now()
+    });
+    room.chat[body.teamLetter] = room.chat[body.teamLetter].slice(-40);
+    await redis.set(key, room, { ex: 7200 });
+    res.json({ ok: true, voiceId: voiceId });
+  } catch (e) {
+    console.error("team voice upload error:", e);
+    res.status(500).json({ error: "voice upload failed" });
+  }
+});
+
+app.get("/api/team/:code/voice/:id", async (req, res) => {
+  const code = String(req.params.code).toUpperCase();
+  const id = String(req.params.id);
+  try {
+    const rec = await redis.get(TEAMVOICE_PREFIX + code + ":" + id);
+    if (!rec || !rec.b64) return res.status(404).json({ error: "Voice note not found" });
+    const buf = Buffer.from(rec.b64, "base64");
+    res.set("Content-Type", rec.mime || "audio/webm");
+    res.set("Cache-Control", "private, max-age=3600");
+    res.send(buf);
+  } catch (e) {
+    console.error("team voice get error:", e);
+    res.status(500).json({ error: "voice load failed" });
+  }
+});
+
 const port = process.env.PORT || 3000;
 
 app.listen(port, () => console.log("SmartGK API v2 on", port));
