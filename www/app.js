@@ -1092,7 +1092,7 @@ function editProfile(){
   head.style.textAlign = "center";
   head.innerHTML =
     '<div style="display:flex;justify-content:center;align-items:center;height:84px">' + avatarDisplayHTML(76) + '</div>' +
-    '<div style="font-size:20px;font-weight:700;margin-top:6px">' + (profile.name ? escQA(profile.name) : "Guest Player") + '</div>' +
+    '<div style="font-size:20px;font-weight:700;margin-top:6px">' + (profile.name ? escQA(profile.name) : "Guest Player") + '</div>' + (profile.accountUsername ? '<div style="font-size:12.5px;opacity:.75;margin-top:2px">@' + escQA(profile.accountUsername) + '</div>' : "") +
     '<div style="margin-top:4px">Level ' + profile.level + ' • ' + profile.xp + ' XP • 🔥 ' + profile.streak + ' day streak</div>' +
     '<div class="chart-track" style="margin-top:8px"><div class="chart-fill" style="width:' + pct + '%"></div></div>';
   app.append(head);
@@ -6162,9 +6162,15 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   async function afterAuthSuccess(auth, opts){
     opts = opts || {};
     saveAuth({ token: auth.token, username: auth.username, name: auth.name, syncId: auth.syncId });
+    try { setGuest(false); } catch(e){}
+
+    var displayName = (auth.name && String(auth.name).trim()) || (auth.username && String(auth.username).trim()) || "Player";
+    var userName = auth.username || "";
+
     try {
+      profile.name = displayName;
       profile.syncId = auth.syncId;
-      if (!profile.name && auth.name) profile.name = auth.name;
+      profile.accountUsername = userName;
       origSave("profile", profile);
     } catch(e){}
 
@@ -6180,17 +6186,47 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
           var doApply = false;
           if (localGames === 0) doApply = true;
           else if (!opts.silent) doApply = confirm("Saved data found for your account. Load it on this device and replace local data?");
-          if (doApply) { applyBackupData(data); applied = true; }
+          if (doApply) {
+            applyBackupData(data);
+            applied = true;
+            try {
+              profile.name = displayName;
+              profile.syncId = auth.syncId;
+              profile.accountUsername = userName;
+              origSave("profile", profile);
+            } catch(e){}
+          }
         }
       }
     } catch(e){}
 
-    if (!applied) pushBackupNow();
+    if (!applied) {
+      try {
+        profile.name = displayName;
+        profile.syncId = auth.syncId;
+        profile.accountUsername = userName;
+        origSave("profile", profile);
+      } catch(e){}
+      try { await pushBackupNow(); } catch(e){}
+    }
+
+    try { if (typeof home === "function") home(); } catch(e){}
+
+    var showToast = function(){
+      try {
+        if (typeof toast === "function") toast("Signed in as " + (userName || displayName));
+      } catch(e){}
+    };
 
     if (opts.skipSmile) {
       if (opts.revealStart) revealStart();
+      showToast();
     } else {
-      showSmileThenStart(auth.name, function(){ if (opts.revealStart) revealStart(); });
+      showSmileThenStart(displayName, function(){
+        if (opts.revealStart) revealStart();
+        try { if (typeof home === "function") home(); } catch(e){}
+        showToast();
+      });
     }
   }
 
