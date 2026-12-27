@@ -7381,3 +7381,168 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     } catch(e){}
   }, true);
 })();
+
+
+/* MOTIVATION_SOUND_V1 */
+(function(){
+  if (window.__sgkMotivV1) return;
+  window.__sgkMotivV1 = true;
+
+  function getAudio(){
+    try {
+      if (typeof audio !== "undefined" && audio) return audio;
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      var c = new Ctx();
+      try { audio = c; } catch(e){}
+      return c;
+    } catch(e){ return null; }
+  }
+
+  function isSoundOn(){
+    try {
+      if (typeof sound !== "undefined") return Boolean(sound);
+    } catch(e){}
+    try { return localStorage.getItem("sound") !== "false"; } catch(e){}
+    return true;
+  }
+
+  function beep(ctx, freq, start, dur, vol, type){
+    try {
+      var o = ctx.createOscillator();
+      var g = ctx.createGain();
+      o.type = type || "triangle";
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0, start);
+      g.gain.linearRampToValueAtTime(vol || 0.12, start + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+      o.connect(g);
+      g.connect(ctx.destination);
+      o.start(start);
+      o.stop(start + dur + 0.03);
+    } catch(e){}
+  }
+
+  window.sgkMotivation = function(kind){
+    try {
+      if (!isSoundOn()) return;
+      if (navigator && navigator.vibrate) {
+        if (kind === "win") navigator.vibrate([30, 40, 30, 40, 80]);
+        else if (kind === "lose") navigator.vibrate(60);
+        else if (kind === "start") navigator.vibrate(30);
+      }
+      var ctx = getAudio();
+      if (!ctx) return;
+      if (ctx.state === "suspended") { try { ctx.resume(); } catch(e){} }
+      var t = ctx.currentTime + 0.02;
+
+      if (kind === "start") {
+        // Rising motivational chime: C5, E5, G5
+        beep(ctx, 523.25, t, 0.13, 0.11);
+        beep(ctx, 659.25, t + 0.10, 0.13, 0.12);
+        beep(ctx, 783.99, t + 0.20, 0.24, 0.13);
+      } else if (kind === "win") {
+        // Victory fanfare: C5 E5 G5 C6 + sparkle
+        beep(ctx, 523.25, t, 0.13, 0.12);
+        beep(ctx, 659.25, t + 0.11, 0.13, 0.12);
+        beep(ctx, 783.99, t + 0.22, 0.13, 0.13);
+        beep(ctx, 1046.50, t + 0.33, 0.30, 0.15);
+        beep(ctx, 1318.51, t + 0.33, 0.30, 0.05, "sine");
+        beep(ctx, 1567.98, t + 0.55, 0.35, 0.13);
+      } else if (kind === "lose") {
+        // Gentle encouraging: G4 E4 C4 then rise up to C5
+        beep(ctx, 392.00, t, 0.18, 0.10, "sine");
+        beep(ctx, 329.63, t + 0.16, 0.18, 0.10, "sine");
+        beep(ctx, 261.63, t + 0.32, 0.20, 0.10, "sine");
+        beep(ctx, 523.25, t + 0.55, 0.32, 0.11);
+      }
+    } catch(e){}
+  };
+
+  // Click handler: start sounds for button-triggered starts
+  document.addEventListener("click", function(ev){
+    try {
+      var b = ev.target;
+      while (b && b !== document.body && b.tagName !== "BUTTON") b = b.parentElement;
+      if (!b) return;
+      var t = (b.textContent || "").trim();
+      if (/Start Level \d+|Play Level \d+|Replay Level \d+|Start Game\b|Start Team Match\b|Play Again|Try Again Level/i.test(t)) {
+        setTimeout(function(){ sgkMotivation("start"); }, 60);
+      }
+    } catch(e){}
+  }, true);
+
+  var lastGameKey = "";
+  var lastResultKey = "";
+
+  setInterval(function(){
+    try {
+      if (typeof app === "undefined") return;
+      var h2 = app.querySelector ? app.querySelector("h2") : null;
+      var txt = h2 ? (h2.textContent || "").trim() : "";
+
+      // Robot match screen
+      if (document.getElementById("rb-match-root")) {
+        if (/^Q\d+\/\d+/.test(txt)) {
+          var rgk = "robot-game:" + txt.slice(0, 30);
+          if (rgk !== lastGameKey) { lastGameKey = rgk; sgkMotivation("start"); }
+        }
+        return;
+      }
+
+      // Multiplayer game screen: "Q1/5 — XXXX"
+      if (/^Q\d+\/\d+\s*(—|-)/.test(txt)) {
+        var mgk = "mp-game:" + txt.slice(0, 30);
+        if (mgk !== lastGameKey) { lastGameKey = mgk; sgkMotivation("start"); }
+        return;
+      }
+
+      // Team game screen: "Team Q1/5"
+      if (/^Team Q\d+\/\d+/i.test(txt)) {
+        var tgk = "team-game:" + txt.slice(0, 30);
+        if (tgk !== lastGameKey) { lastGameKey = tgk; sgkMotivation("start"); }
+        return;
+      }
+
+      // Robot results
+      if (document.getElementById("rb-end-root")) {
+        var emojiEl = document.querySelector("#rb-end-root .rb-end-emoji");
+        var emojiTxt = emojiEl ? (emojiEl.textContent || "").trim() : "";
+        var rkey = "robot-res:" + emojiTxt;
+        if (rkey !== lastResultKey) {
+          lastResultKey = rkey;
+          if (emojiTxt === "\uD83D\uDC80") sgkMotivation("lose");
+          else sgkMotivation("win");
+        }
+        return;
+      }
+
+      // Team results
+      if (/Final Team Results/i.test(txt)) {
+        var tkey = "team-res:" + txt.slice(0, 40);
+        if (tkey !== lastResultKey) { lastResultKey = tkey; sgkMotivation("win"); }
+        return;
+      }
+
+      // Multiplayer results
+      if (/Final Results/i.test(txt)) {
+        var mkey = "mp-res:" + txt.slice(0, 40);
+        if (mkey !== lastResultKey) { lastResultKey = mkey; sgkMotivation("win"); }
+        return;
+      }
+    } catch(e){}
+  }, 700);
+
+  // Reset detection when leaving result/game screens
+  document.addEventListener("click", function(ev){
+    try {
+      var b = ev.target;
+      while (b && b !== document.body && b.tagName !== "BUTTON") b = b.parentElement;
+      if (!b) return;
+      var t = (b.textContent || "").trim();
+      if (/Back to Home|Robot Menu|Leave Match|Leave Game|Leave Room|Go back|Back to Start/i.test(t)) {
+        setTimeout(function(){ lastGameKey = ""; lastResultKey = ""; }, 500);
+      }
+    } catch(e){}
+  }, true);
+})();
