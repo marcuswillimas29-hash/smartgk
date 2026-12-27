@@ -6444,6 +6444,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   document.head.appendChild(st);
 
   function stopTeamPoll(){
+    try { if (window.__sgkRecStop) window.__sgkRecStop(); } catch(e){}
     if (teamPollTimer) { clearInterval(teamPollTimer); teamPollTimer = null; }
     if (teamVoice) {
       try { if (typeof teamVoice.close === "function") teamVoice.close(); } catch(e){}
@@ -6780,7 +6781,13 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         chat.slice(-12).forEach(function(m){
           var d = document.createElement("div");
           d.style.marginBottom = "3px";
-          d.innerHTML = '<strong>' + escQA(m.name) + ':</strong> ' + escQA(m.text);
+          if (m.type === "voice") {
+                var dur = Math.round(Number(m.duration) || 0);
+                d.innerHTML = '<strong>' + escQA(m.name) + ':</strong> <span style="font-size:12px;opacity:.85">Voice note (' + dur + 's)</span>' +
+                  '<audio controls preload="none" style="display:block;width:100%;max-width:250px;margin-top:4px;height:34px" src="' + API_BASE + '/api/team/' + encodeURIComponent(teamRoom.code) + '/voice/' + encodeURIComponent(m.voiceId) + '"></audio>';
+              } else {
+                d.innerHTML = '<strong>' + escQA(m.name) + ':</strong> ' + escQA(m.text || '');
+              }
           chatBox.append(d);
         });
         setTimeout(function(){ try { chatBox.scrollTop = chatBox.scrollHeight; } catch(e){} }, 40);
@@ -6808,24 +6815,144 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 
       var voiceRow = document.createElement("div");
       voiceRow.className = "team-voice-row";
-      var voiceBtn = document.createElement("button");
-      voiceBtn.id = "team-voice-btn";
-      voiceBtn.className = "team-voice-btn" + (teamVoice ? (teamVoice.muted ? " muted" : " on") : "");
-      voiceBtn.textContent = teamVoice
-        ? (teamVoice.muted ? "Voice: MUTED (tap to unmute)" : "Voice: ON (tap to mute)")
-        : "Start Team Voice (WebRTC)";
-      voiceBtn.onclick = function(){
-        if (teamVoice) {
-          teamVoice.toggleMute();
-          voiceBtn.className = "team-voice-btn" + (teamVoice.muted ? " muted" : " on");
-          voiceBtn.textContent = teamVoice.muted ? "Voice: MUTED (tap to unmute)" : "Voice: ON (tap to mute)";
-        } else if (typeof window.teamVoiceStart === "function") {
-          window.teamVoiceStart();
+      voiceRow.style.flexWrap = "wrap";
+      var recBtn = document.createElement("button");
+      recBtn.id = "team-rec-btn";
+      recBtn.type = "button";
+      recBtn.className = "team-voice-btn";
+      recBtn.textContent = "Record Voice Note (max 15s)";
+      var recCancel = document.createElement("button");
+      recCancel.type = "button";
+      recCancel.className = "team-voice-btn muted";
+      recCancel.style.display = "none";
+      recCancel.textContent = "Cancel";
+      var recStatus = document.createElement("div");
+      recStatus.id = "team-rec-status";
+      recStatus.style.cssText = "width:100%;font-size:13px;opacity:.85;margin-top:4px;text-align:center";
+      var fileInp = document.createElement("input");
+      fileInp.type = "file";
+      fileInp.accept = "audio/*";
+      fileInp.capture = true;
+      fileInp.style.display = "none";
+      var fileBtn = document.createElement("button");
+      fileBtn.type = "button";
+      fileBtn.className = "team-voice-btn";
+      fileBtn.textContent = "Attach Audio File (fallback)";
+      voiceRow.append(recBtn, recCancel, fileBtn, recStatus, fileInp);
+      app.append(voiceRow);
+
+      var mediaRec = null, recChunks = [], recStream = null, recTimer = null, recStartTs = 0, recCancelled = false;
+      function stopRecStream(){
+        try { if (recStream) recStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+        recStream = null;
+      }
+      function clearRecTimer(){ if (recTimer) { clearInterval(recTimer); recTimer = null; } }
+      window.__sgkRecStop = function(){
+        recCancelled = true;
+        try { if (mediaRec && mediaRec.state !== "inactive") mediaRec.stop(); } catch(e){}
+        clearRecTimer(); stopRecStream();
+        window.__sgkRecActive = false;
+      };
+
+      async function uploadVoiceDataUrl(dataUrl, mime, duration){
+        recStatus.textContent = "Uploading voice note...";
+        try {
+          await api("/api/team/" + teamRoom.code + "/voice", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              uid: teamGetUid(),
+              teamLetter: teamRoom.myTeam,
+              name: (typeof profile !== "undefined" && profile && profile.name) ? profile.name : "Player",
+              audioBase64: dataUrl,
+              mime: mime || "audio/webm",
+              duration: duration || 0
+            })
+          });
+          recStatus.textContent = "Voice note sent!";
+          setTimeout(function(){ try { recStatus.textContent = ""; } catch(e){} }, 1800);
+        } catch(e) {
+          recStatus.textContent = "Voice upload failed: " + (e.message || "try again");
+        }
+      }
+
+      async function startRec(){
+        if (mediaRec && mediaRec.state !== "inactive") return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+          recStatus.textContent = "Live mic unavailable here - use Attach Audio File below.";
+          return;
+        }
+        try {
+          recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        } catch(e) {
+          recStatus.textContent = "Microphone blocked. Allow mic permission or use Attach Audio File.";
+          return;
+        }
+        recChunks = []; recCancelled = false; recStartTs = Date.now();
+        window.__sgkRecActive = true;
+        var mime = (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm;codecs=opus"))
+          ? "audio/webm;codecs=opus"
+          : ((MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/mp4")) ? "audio/mp4" : "");
+        try {
+          mediaRec = mime ? new MediaRecorder(recStream, { mimeType: mime, audioBitsPerSecond: 24000 }) : new MediaRecorder(recStream);
+        } catch(e) {
+          mediaRec = new MediaRecorder(recStream);
+        }
+        mediaRec.ondataavailable = function(ev){ if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+        mediaRec.onstop = function(){
+          var dur = Math.max(1, Math.round((Date.now() - recStartTs) / 1000));
+          var usedMime = mediaRec.mimeType || "audio/webm";
+          clearRecTimer(); stopRecStream();
+          window.__sgkRecActive = false;
+          recBtn.textContent = "Record Voice Note (max 15s)";
+          recCancel.style.display = "none";
+          if (recCancelled) { recStatus.textContent = "Recording cancelled"; mediaRec = null; return; }
+          var blob = new Blob(recChunks, { type: usedMime });
+          if (blob.size > 350000) {
+            recStatus.textContent = "Too large - keep voice note under 15 seconds.";
+            mediaRec = null; return;
+          }
+          var fr = new FileReader();
+          fr.onload = function(){ uploadVoiceDataUrl(String(fr.result), usedMime, dur); };
+          fr.onerror = function(){ recStatus.textContent = "Could not read recording"; };
+          fr.readAsDataURL(blob);
+          mediaRec = null;
+        };
+        mediaRec.start();
+        recBtn.textContent = "Stop & Send (0s)";
+        recCancel.style.display = "inline-block";
+        recStatus.textContent = "Recording... speak clearly (max 15s)";
+        recTimer = setInterval(function(){
+          var el = (Date.now() - recStartTs) / 1000;
+          recBtn.textContent = "Stop & Send (" + Math.floor(el) + "s)";
+          if (el >= 15 && mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch(e){} }
+        }, 300);
+      }
+
+      recBtn.onclick = function(){
+        if (mediaRec && mediaRec.state !== "inactive") {
+          try { mediaRec.stop(); } catch(e){}
         } else {
-          toast("Voice not ready. Use chat for now.");
+          startRec();
         }
       };
-      voiceRow.append(voiceBtn);
+      recCancel.onclick = function(){
+        recCancelled = true;
+        if (mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch(e){} }
+        else { clearRecTimer(); stopRecStream(); recStatus.textContent = ""; recCancel.style.display = "none"; recBtn.textContent = "Record Voice Note (max 15s)"; }
+      };
+      fileBtn.onclick = function(){ fileInp.click(); };
+      fileInp.onchange = function(){
+        var f = fileInp.files && fileInp.files[0];
+        if (!f) return;
+        if (f.size > 350000) { toast("Audio file too big - keep under ~15s"); fileInp.value = ""; return; }
+        var fr = new FileReader();
+        fr.onload = function(){
+          uploadVoiceDataUrl(String(fr.result), f.type || "audio/mpeg", 0);
+          fileInp.value = "";
+        };
+        fr.readAsDataURL(f);
+      };
       app.append(voiceRow);
 
       btn("Leave Match", function(){ stopTeamPoll(); teamRoom = null; home(); });
@@ -6858,7 +6985,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
           // If team state changed (answer recorded), refresh
           var myTeam = teamRoom.teams[teamRoom.myTeam];
           var newKey = teamRoom.currentIndex + ":" + myTeam.answered + ":" + myTeam.score;
-          if (newKey !== teamLastRenderKey) { teamLastRenderKey = newKey; buildScreen(); }
+          if (window.__sgkRecActive) { updateTimerOnly(); } else if (newKey !== teamLastRenderKey) { teamLastRenderKey = newKey; buildScreen(); }
           else { updateTimerOnly(); }
         }
       } catch(e){}
@@ -7057,3 +7184,5 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   }
   attachDrawerInstall();
 })();
+
+/* TEAM_VOICE_NOTES_V1 */
