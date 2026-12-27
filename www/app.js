@@ -7186,3 +7186,49 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 })();
 
 /* TEAM_VOICE_NOTES_V1 */
+
+
+/* AI_DEEP_INLINE_V35 */
+(function(){
+  if (document.getElementById("ai-deep-inline-style")) return;
+  var st = document.createElement("style");
+  st.id = "ai-deep-inline-style";
+  st.textContent = ".ai-deep-row{display:flex;gap:8px;margin-bottom:8px}.ai-deep-inline-btn{flex:1;width:auto!important;margin:0!important;padding:8px 10px!important;border-radius:10px!important;border:1px solid var(--line)!important;background:var(--card)!important;color:var(--ink)!important;font-size:13px!important;font-weight:700;cursor:pointer;text-align:center!important}.ai-deep-inline-btn.on{background:#132A63!important;color:#F2C14E!important;border-color:#F2C14E!important}";
+  document.head.appendChild(st);
+
+  function updateLabel(){
+    var btn = document.getElementById("ai-deep-inline-btn");
+    if (!btn) return;
+    var on = Boolean(window.aiDeepExplain);
+    btn.classList.toggle("on", on);
+    btn.textContent = "Deep Step-by-Step Explain: " + (on ? "ON" : "OFF");
+  }
+
+  function sync(){
+    try {
+      if (!document.body.classList.contains("ai-chat-mode")) return;
+      var composer = document.querySelector(".ai-composer");
+      if (!composer) return;
+      var btn = document.getElementById("ai-deep-inline-btn");
+      if (!btn) {
+        var row = document.createElement("div");
+        row.className = "ai-deep-row";
+        row.id = "ai-deep-inline-row";
+        btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "ai-deep-inline-btn";
+        btn.className = "ai-deep-inline-btn";
+        btn.onclick = function(){
+          window.aiDeepExplain = !window.aiDeepExplain;
+          updateLabel();
+        };
+        row.appendChild(btn);
+        composer.insertBefore(row, composer.firstChild);
+      }
+      updateLabel();
+    } catch(e){}
+  }
+
+  setInterval(sync, 900);
+  sync();
+})();
