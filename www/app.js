@@ -7232,3 +7232,43 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   setInterval(sync, 900);
   sync();
 })();
+
+
+/* AI_UI_FINAL_V37 */
+(function(){
+  if (document.getElementById("ai-ui-final-v37-style")) return;
+  var st = document.createElement("style");
+  st.id = "ai-ui-final-v37-style";
+  st.textContent = ".ai-voice-bar,.ai-coach-btn{display:none!important}";
+  document.head.appendChild(st);
+
+  function clean(){
+    try {
+      document.querySelectorAll(".ai-voice-bar, .ai-coach-btn").forEach(function(el){ el.remove(); });
+      if (!document.body.classList.contains("ai-chat-mode")) return;
+      var composer = document.querySelector(".ai-composer");
+      if (!composer) return;
+      if (!document.getElementById("ai-deep-inline-btn")) {
+        var row = document.createElement("div");
+        row.className = "ai-deep-row";
+        row.style.cssText = "display:flex;gap:8px;margin-bottom:8px";
+        var btn = document.createElement("button");
+        btn.type = "button";
+        btn.id = "ai-deep-inline-btn";
+        btn.style.cssText = "flex:1;width:auto;margin:0;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:13px;font-weight:700;cursor:pointer;text-align:center";
+        btn.textContent = "Deep Step-by-Step Explain: " + (window.aiDeepExplain ? "ON" : "OFF");
+        btn.onclick = function(){
+          window.aiDeepExplain = !window.aiDeepExplain;
+          btn.textContent = "Deep Step-by-Step Explain: " + (window.aiDeepExplain ? "ON" : "OFF");
+          btn.style.background = window.aiDeepExplain ? "#132A63" : "var(--card)";
+          btn.style.color = window.aiDeepExplain ? "#F2C14E" : "var(--ink)";
+          btn.style.borderColor = window.aiDeepExplain ? "#F2C14E" : "var(--line)";
+        };
+        row.appendChild(btn);
+        composer.insertBefore(row, composer.firstChild);
+      }
+    } catch(e){}
+  }
+  setInterval(clean, 700);
+  clean();
+})();
