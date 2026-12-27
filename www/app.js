@@ -7272,3 +7272,112 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   setInterval(clean, 700);
   clean();
 })();
+
+
+/* OFFLINE_GUARD_V1 */
+(function(){
+  if (window.__sgkOfflineGuardV1) return;
+  window.__sgkOfflineGuardV1 = true;
+
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+
+  var st = document.createElement("style");
+  st.id = "sgk-offline-style";
+  st.textContent = `
+  #sgk-offline-banner{position:fixed;left:0;right:0;top:0;z-index:9999;background:#b3261e;color:#fff;font:700 12.5px/1.35 system-ui,sans-serif;text-align:center;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:none;box-shadow:0 2px 10px rgba(0,0,0,.25)}
+  #sgk-offline-banner.show{display:block}
+  .sgk-offline-modal{position:fixed;inset:0;z-index:10000;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:18px}
+  .sgk-offline-card{width:100%;max-width:340px;background:var(--card);color:var(--ink);border:2px solid #F2C14E;border-radius:16px;padding:18px 16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4)}
+  .sgk-offline-icon{width:46px;height:46px;border-radius:50%;border:3px solid #b3261e;color:#b3261e;display:grid;place-items:center;font:800 24px/1 system-ui,sans-serif;margin:0 auto 8px}
+  .sgk-offline-title{font:700 18px/1.25 Georgia,serif;color:#132A63}
+  :root.dark .sgk-offline-title{color:#F2C14E}
+  .sgk-offline-text{font-size:14px;opacity:.88;margin-top:6px;line-height:1.45}
+  .sgk-offline-btn{width:100%!important;margin-top:14px!important;padding:12px!important;border-radius:11px!important;border:2px solid #F2C14E!important;background:#132A63!important;color:#F2C14E!important;font-weight:800;font-size:15px!important;text-align:center!important;cursor:pointer}
+  `;
+  document.head.appendChild(st);
+
+  function isOffline(){
+    try { return navigator.onLine === false; } catch(e){ return false; }
+  }
+
+  function showOfflineModal(feature){
+    var old = document.getElementById("sgk-offline-modal");
+    if (old) old.remove();
+    var m = document.createElement("div");
+    m.id = "sgk-offline-modal";
+    m.className = "sgk-offline-modal";
+    m.innerHTML =
+      '<div class="sgk-offline-card">' +
+        '<div class="sgk-offline-icon">!</div>' +
+        '<div class="sgk-offline-title">No Internet Connection</div>' +
+        '<div class="sgk-offline-text">' + (feature
+            ? ('To use <strong>' + esc(feature) + '</strong>, please connect to Wi-Fi or mobile data and try again.')
+            : 'Please connect to Wi-Fi or mobile data and try again.') + '</div>' +
+        '<div class="sgk-offline-text" style="font-size:12.5px;opacity:.7">Quiz categories, Study, Notebooks, Bookmarks and Robot Mode still work offline.</div>' +
+        '<button type="button" class="sgk-offline-btn" id="sgk-offline-ok">OK</button>' +
+      '</div>';
+    document.body.appendChild(m);
+    m.querySelector("#sgk-offline-ok").onclick = function(){ m.remove(); };
+    m.onclick = function(ev){ if (ev.target === m) m.remove(); };
+  }
+  window.sgkShowOfflineModal = showOfflineModal;
+
+  window.sgkRequireOnline = function(feature){
+    if (isOffline()) { showOfflineModal(feature); return false; }
+    return true;
+  };
+
+  function updateBanner(){
+    var b = document.getElementById("sgk-offline-banner");
+    if (!b) {
+      b = document.createElement("div");
+      b.id = "sgk-offline-banner";
+      b.textContent = "No internet - Offline mode. Friends, Team, AI and Leaderboard need internet.";
+      document.body.appendChild(b);
+    }
+    if (isOffline()) b.classList.add("show");
+    else b.classList.remove("show");
+  }
+  window.addEventListener("online", updateBanner);
+  window.addEventListener("offline", updateBanner);
+  setTimeout(updateBanner, 300);
+  setInterval(updateBanner, 3000);
+
+  // Intercept taps on network-required buttons (capture phase, before handlers run)
+  document.addEventListener("click", function(ev){
+    try {
+      if (!isOffline()) return;
+      var el = ev.target;
+      while (el && el !== document.body && el.tagName !== "BUTTON") el = el.parentElement;
+      if (!el || el.tagName !== "BUTTON") return;
+      var t = (el.textContent || "").trim();
+      if (!t) return;
+      var need = null;
+      if (/Ask Smart GK AI/i.test(t)) need = "Smart GK AI";
+      else if (/Play with Friends/i.test(t)) need = "Play with Friends";
+      else if (/Play as Teams/i.test(t)) need = "Team Mode";
+      else if (/Leaderboard/i.test(t)) need = "Leaderboard";
+      else if (/Cloud backup|Cloud Backup/i.test(t)) need = "Cloud Backup / Restore";
+      else if (/Log In|Login|Create Account|Create account/i.test(t)) need = "Account Login / Register";
+      else if (/Online: update questions|try update questions/i.test(t)) need = "Online Questions Update";
+      else if (/Share Smart GK with Friends|Share app with friends/i.test(t)) need = null; // sharing text/link works offline
+      if (need) {
+        ev.stopPropagation();
+        ev.preventDefault();
+        showOfflineModal(need);
+      }
+    } catch(e){}
+  }, true);
+
+  // Also guard AI input Send if somehow reachable offline
+  document.addEventListener("click", function(ev){
+    try {
+      if (!isOffline()) return;
+      var el = ev.target;
+      if (!el || el.id !== "ai-send") return;
+      ev.stopPropagation();
+      ev.preventDefault();
+      showOfflineModal("Smart GK AI");
+    } catch(e){}
+  }, true);
+})();
