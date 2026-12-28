@@ -7886,3 +7886,45 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     }
   } catch(e){}
 })();
+
+
+/* LB_CLIENT_V44 */
+(function(){
+  if (window.__sgkLbClientV44) return;
+  window.__sgkLbClientV44 = true;
+
+  // When sending scores, always include uid (syncId) and profile name/avatar so the server upserts one row
+  var origFetch = window.fetch;
+  if (!window.__sgkLbFetchHooked) {
+    window.__sgkLbFetchHooked = true;
+    window.fetch = function(url, opts){
+      try {
+        if (typeof url === "string" && (url.indexOf("/api/score") >= 0 || url.indexOf("/api/live/ping") >= 0) && opts && typeof opts.body === "string") {
+          var body = JSON.parse(opts.body);
+          if (typeof profile !== "undefined" && profile) {
+            if (!body.uid) body.uid = profile.syncId || "";
+            if (!body.name) body.name = profile.name || body.name || "Guest";
+            if (!body.avatar) body.avatar = profile.avatarPhoto || profile.avatar || "🎓";
+            if (body.level === undefined) body.level = profile.level || 1;
+            if (body.streak === undefined) body.streak = profile.streak || 0;
+          }
+          opts.body = JSON.stringify(body);
+        }
+      } catch(e){}
+      return origFetch.apply(this, arguments);
+    };
+  }
+
+  // Run cleanup once per device after first load to remove existing duplicates
+  setTimeout(function(){
+    try {
+      if (navigator.onLine === false) return;
+      var done = localStorage.getItem("sgkLbCleanupDoneV44") === "1";
+      if (!done) {
+        fetch(API_BASE + "/api/leaderboard/cleanup", { method: "POST" }).then(function(r){
+          if (r.ok) localStorage.setItem("sgkLbCleanupDoneV44", "1");
+        }).catch(function(){});
+      }
+    } catch(e){}
+  }, 3000);
+})();
