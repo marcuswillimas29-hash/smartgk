@@ -7928,3 +7928,65 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     } catch(e){}
   }, 3000);
 })();
+
+
+/* LIVE_HEARTBEAT_V45 */
+(function(){
+  if (window.__sgkLiveHeartbeatV45) return;
+  window.__sgkLiveHeartbeatV45 = true;
+
+  window.SGK_FEATURE_VERSION = 44;
+  window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
+
+  function doPing(event){
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (typeof G === "undefined" || !G || G.practice || !G.list || !G.list.length) return;
+      var p = (typeof profile !== "undefined" && profile) ? profile : {};
+      var payload = {
+        uid: p.syncId || ("G-" + (p.name || "guest")),
+        name: p.name || "Guest",
+        avatar: p.avatarPhoto || p.avatar || "🎓",
+        score: G.score || 0,
+        streak: G.streak || 0,
+        right: G.right || 0,
+        total: G.list.length || 0,
+        current: (G.i || 0) + 1,
+        category: (typeof catKeyFromName === "function" ? catKeyFromName(G.name || "Quiz") : "Quiz"),
+        event: event || "heartbeat"
+      };
+      fetch(API_BASE + "/api/live/ping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(function(){});
+    } catch(e){}
+  }
+
+  // Heartbeat every 10 seconds while a normal quiz is active
+  setInterval(function(){ doPing("heartbeat"); }, 10000);
+
+  // Also ping when a question renders
+  if (typeof window.MutationObserver !== "undefined") {
+    setInterval(function(){
+      try {
+        if (typeof G === "undefined" || !G || G.practice) return;
+        var h2 = document.querySelector("#app h2");
+        if (h2 && h2.textContent && /Question \d+ of \d+/i.test(document.querySelector("#app p")?.textContent || "")) {
+          doPing("heartbeat");
+        }
+      } catch(e){}
+    }, 8000);
+  }
+
+  // Run cleanup once for old duplicate leaderboard rows
+  setTimeout(function(){
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      if (localStorage.getItem("sgkLbCleanupDoneV45") === "1") return;
+      fetch(API_BASE + "/api/leaderboard/cleanup", { method: "POST" }).then(function(r){
+        if (r.ok) localStorage.setItem("sgkLbCleanupDoneV45", "1");
+      }).catch(function(){});
+    } catch(e){}
+  }, 2500);
+})();
