@@ -114,6 +114,38 @@ async function getList(key) {
   return Array.isArray(raw) ? raw : [];
 }
 
+/* LEADERBOARD_UNIQUE_V1 */
+function lbMergeEntry(list, entry) {
+  // Match by uid first; fallback to lowercased name for legacy entries without uid
+  const uid = (entry.uid || "").trim();
+  const lname = String(entry.name || "").trim().toLowerCase();
+  let idx = -1;
+  if (uid) {
+    idx = list.findIndex(function (e) { return e && String(e.uid || "") === uid; });
+  }
+  if (idx === -1 && lname) {
+    idx = list.findIndex(function (e) {
+      return e && !e.uid && String(e.name || "").trim().toLowerCase() === lname;
+    });
+  }
+  if (idx >= 0) {
+    const prev = list[idx];
+    const prevScore = Number(prev.score) || 0;
+    const newScore = Number(entry.score) || 0;
+    if (newScore >= prevScore) {
+      // Keep the better/newer record but preserve best score if legacy is higher
+      list[idx] = Object.assign({}, prev, entry, {
+        score: Math.max(prevScore, newScore),
+        total: newScore >= prevScore ? entry.total : prev.total
+      });
+    }
+  } else {
+    list.push(entry);
+  }
+  list.sort(function (a, b) { return (b.score || 0) - (a.score || 0) || (a.at || 0) - (b.at || 0); });
+  return list;
+}
+
 app.post("/api/score", async (req, res) => {
   const { name, score, total, avatar, level, streak, uid } = req.body || {};
   if (!name || typeof score !== "number" || typeof total !== "number") {
@@ -123,6 +155,7 @@ app.post("/api/score", async (req, res) => {
   try {
     let av = String(avatar || "🎓");
     if (av.indexOf("data:image") === 0) av = av.slice(0, 40000); else av = av.slice(0, 16);
+
     const entry = {
       name: String(name).slice(0, 24),
       score,
@@ -134,17 +167,42 @@ app.post("/api/score", async (req, res) => {
       uid: String(uid || "").slice(0, 48),
     };
 
+    // All-time leaderboard (unique per player)
     const all = await getList(LB_ALL);
-    all.push(entry);
-    all.sort((a, b) => b.score - a.score || b.at - a.at);
-    const top100 = all.slice(0, 100);
+    const top100 = lbMergeEntry(all, entry).slice(0, 100);
     await redis.set(LB_ALL, top100);
 
+    // Today's leaderboard (unique per player)
     const dKey = `smartgk:lb:daily:${todayKey()}`;
     const daily = await getList(dKey);
-    daily.push(entry);
-    daily.sort((a, b) => b.score - a.score || b.at - a.at);
-    await redis.set(dKey, daily.slice(0, 100), { ex: 172800 });
+    const dailyTop = lbMergeEntry(daily, entry).slice(0, 100);
+    await redis.set(dKey, dailyTop, { ex: 172800 });
+
+    // Live player entry (unique per uid)
+    try {
+      const liveKey = "smartgk:live_players";
+      let live = await getList(liveKey);
+      const now = Date.now();
+      live = live.filter(function (p) { return now - (p.lastSeen || 0) < 120000; });
+      const lid = String(uid || name).slice(0, 48);
+      const existing = live.find(function (p) { return p.uid === lid; });
+      const liveEntry = {
+        uid: lid,
+        name: String(name).slice(0, 24),
+        avatar: av,
+        score,
+        streak: Number(streak) || 0,
+        right: 0,
+        total,
+        current: total,
+        category: "Quiz",
+        lastSeen: now
+      };
+      if (existing) Object.assign(existing, liveEntry);
+      else live.push(liveEntry);
+      live.sort(function (a, b) { return (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0); });
+      await redis.set(liveKey, live.slice(0, 50));
+    } catch (e) {}
 
     res.json({ ok: true, top: top100.slice(0, 10) });
   } catch (e) {
@@ -1428,6 +1486,64 @@ app.post("/api/team/:code/tiebreak", async (req, res) => {
   } catch (e) {
     console.error("team tiebreak error:", e);
     res.status(500).json({ error: "tiebreak failed" });
+  }
+});
+
+
+app.post("/api/leaderboard/cleanup", async (req, res) => {
+  try {
+    function dedupe(list) {
+      const byUid = new Map();
+      const byName = new Map();
+      const out = [];
+      // Sort by score desc so best entry wins
+      const sorted = (list || []).slice().sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
+      for (const e of sorted) {
+        if (!e) continue;
+        const uid = String(e.uid || "").trim();
+        const key = uid ? ("uid:" + uid) : ("name:" + String(e.name || "").trim().toLowerCase());
+        const map = uid ? byUid : byName;
+        if (map.has(key)) continue;
+        map.set(key, true);
+        out.push(e);
+      }
+      // If an entry with uid and an older entry without uid share the same name, drop the legacy one
+      const uidNames = new Set(out.filter(function (e) { return e.uid; }).map(function (e) { return String(e.name || "").trim().toLowerCase(); }));
+      return out.filter(function (e) {
+        if (e.uid) return true;
+        return !uidNames.has(String(e.name || "").trim().toLowerCase());
+      }).slice(0, 100);
+    }
+
+    const all = await getList(LB_ALL);
+    const cleanedAll = dedupe(all);
+    await redis.set(LB_ALL, cleanedAll);
+
+    const dKey = `smartgk:lb:daily:${todayKey()}`;
+    const daily = await getList(dKey);
+    const cleanedDaily = dedupe(daily);
+    await redis.set(dKey, cleanedDaily, { ex: 172800 });
+
+    for (const k of ["smartgk:live_players", "smartgk:live_feed"]) {
+      const arr = await getList(k);
+      if (arr && arr.length) {
+        const seen = new Set();
+        const out = [];
+        arr.forEach(function (e) {
+          if (!e) return;
+          const key = (e.uid || "") + "|" + String(e.name || "").trim().toLowerCase();
+          if (seen.has(key)) return;
+          seen.add(key);
+          out.push(e);
+        });
+        await redis.set(k, out.slice(0, 50));
+      }
+    }
+
+    res.json({ ok: true, all_time_count: cleanedAll.length, daily_count: cleanedDaily.length });
+  } catch (e) {
+    console.error("cleanup error:", e);
+    res.status(500).json({ error: "cleanup failed" });
   }
 });
 
