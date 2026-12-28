@@ -7763,3 +7763,126 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     window.showResults = showResults;
   } catch(e){}
 })();
+
+
+/* UPDATE_ALERT_V1 */
+(function(){
+  if (window.__sgkUpdateAlertV1) return;
+  window.__sgkUpdateAlertV1 = true;
+
+  window.SGK_FEATURE_VERSION = 43;
+  window.SGK_FEATURE_NOTES = "New features available!";
+
+  var st = document.createElement("style");
+  st.id = "sgk-update-banner-style";
+  st.textContent = `
+  #sgk-update-banner{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:9998;background:#132A63;color:#fff;border:2px solid #F2C14E;border-radius:14px;padding:10px 12px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.35);animation:sgkUpBanner .3s ease both}
+  @keyframes sgkUpBanner{from{transform:translateY(-20px);opacity:0}to{transform:translateY(0);opacity:1}}
+  #sgk-update-banner .ub-badge{width:36px;height:36px;border-radius:50%;background:#F2C14E;color:#132A63;display:grid;place-items:center;font:700 15px Georgia,serif;flex-shrink:0}
+  #sgk-update-banner .ub-text{flex:1;min-width:0}
+  #sgk-update-banner .ub-title{font-weight:800;font-size:14.5px;color:#F2C14E}
+  #sgk-update-banner .ub-note{font-size:12px;color:rgba(255,255,255,.85);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #sgk-update-banner .ub-actions{display:flex;flex-direction:column;gap:4px;flex-shrink:0}
+  #sgk-update-banner .ub-btn{width:auto!important;margin:0!important;padding:6px 10px!important;border-radius:8px!important;border:none!important;font-size:12px!important;font-weight:800;cursor:pointer;text-align:center!important;white-space:nowrap}
+  #sgk-update-banner .ub-btn.update{background:#F2C14E;color:#132A63}
+  #sgk-update-banner .ub-btn.later{background:rgba(255,255,255,.15);color:#fff;font-weight:600}
+  `;
+  document.head.appendChild(st);
+
+  function esc2(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }); }
+
+  window.sgkReloadFresh = function(){
+    try { location.reload(); } catch(e){}
+  };
+
+  window.sgkCheckFeatureUpdate = function(silent){
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      fetch(API_BASE + "/api/app-info?ts=" + Date.now())
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          if (!d || !d.featureVersion) return;
+          var remote = Number(d.featureVersion);
+          var local = Number(window.SGK_FEATURE_VERSION) || 0;
+          if (remote > local) {
+            window.sgkShowUpdateBanner(remote, d.featureNotes || "New features available!", d.apkUrl);
+          } else if (!silent) {
+            if (typeof toast === "function") toast("You are on the latest version");
+          }
+        })
+        .catch(function(){});
+    } catch(e){}
+  };
+
+  window.sgkShowUpdateBanner = function(version, notes, apkUrl){
+    var existing = document.getElementById("sgk-update-banner");
+    if (existing) existing.remove();
+    try {
+      var dismissed = localStorage.getItem("sgkUpdateDismissed");
+      if (dismissed && Number(dismissed) >= Number(version)) return;
+    } catch(e){}
+
+    var b = document.createElement("div");
+    b.id = "sgk-update-banner";
+    b.innerHTML =
+      '<div class="ub-badge">GK</div>' +
+      '<div class="ub-text">' +
+        '<div class="ub-title">New Update Available</div>' +
+        '<div class="ub-note">' + esc2(notes) + '</div>' +
+      '</div>' +
+      '<div class="ub-actions">' +
+        '<button type="button" class="ub-btn update" id="ub-update-btn">Update</button>' +
+        '<button type="button" class="ub-btn later" id="ub-later-btn">Later</button>' +
+      '</div>';
+    document.body.appendChild(b);
+
+    b.querySelector("#ub-update-btn").onclick = function(){ window.sgkReloadFresh(); };
+    b.querySelector("#ub-later-btn").onclick = function(){
+      try { localStorage.setItem("sgkUpdateDismissed", String(version)); } catch(e){}
+      b.remove();
+    };
+  };
+
+  setTimeout(function(){ window.sgkCheckFeatureUpdate(true); }, 2500);
+
+  document.addEventListener("visibilitychange", function(){
+    if (document.visibilityState === "visible") window.sgkCheckFeatureUpdate(true);
+  });
+
+  setInterval(function(){
+    if (document.visibilityState === "visible") window.sgkCheckFeatureUpdate(true);
+  }, 4 * 60 * 1000);
+
+  function addMenuCheck(){
+    if (typeof window.homeMenuOpen !== "function" || window.__ubMenuWrapped) return;
+    window.__ubMenuWrapped = true;
+    var prev = window.homeMenuOpen;
+    window.homeMenuOpen = function(){
+      prev.apply(this, arguments);
+      setTimeout(function(){
+        var body = document.getElementById("home-drawer-body");
+        if (!body || document.getElementById("ub-menu-btn")) return;
+        var btn = document.createElement("button");
+        btn.id = "ub-menu-btn";
+        btn.type = "button";
+        btn.className = "home-drawer-btn";
+        btn.innerHTML = "<span>&#8635;</span><span>Check for updates</span>";
+        btn.onclick = function(){
+          if (window.homeMenuClose) window.homeMenuClose();
+          window.sgkCheckFeatureUpdate(false);
+        };
+        body.appendChild(btn);
+      }, 40);
+    };
+  }
+  setTimeout(addMenuCheck, 900);
+
+  try {
+    var params = new URLSearchParams(location.search);
+    if (params.get("testUpdate") === "1") {
+      setTimeout(function(){
+        window.sgkShowUpdateBanner(999, "Test banner - the real one appears when a new update is released.", "https://github.com/marcuswillimas29-hash/smartgk/releases/latest/download/smartgk.apk");
+      }, 1500);
+    }
+  } catch(e){}
+})();

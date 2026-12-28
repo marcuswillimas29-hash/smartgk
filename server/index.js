@@ -247,13 +247,19 @@ app.post("/api/admin/questions", async (req, res) => {
 
 app.get("/download", (req, res) => res.redirect(APK_URL));
 
+const SGK_FEATURE_VERSION = 43;
+const SGK_FEATURE_NOTES = "New: smarter AI answers in plain text, guest-to-account fix, Draw/Tie-Breaker for Friends & Teams, motivational sounds, and more.";
+
 app.get("/api/app-info", (req, res) => {
   res.json({
     ok: true,
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
+    featureVersion: SGK_FEATURE_VERSION,
+    featureNotes: SGK_FEATURE_NOTES,
     notes: "Smart GK latest APK"
   });
+});
 });
 
 
