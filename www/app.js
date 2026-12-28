@@ -7990,3 +7990,95 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     } catch(e){}
   }, 2500);
 })();
+
+
+/* LIVE_HEARTBEAT_FINAL_V46 */
+(function(){
+  if (window.__sgkLiveHeartbeatFinalV46) return;
+  window.__sgkLiveHeartbeatFinalV46 = true;
+
+  function isOffline(){ try { return navigator.onLine === false; } catch(e){ return false; } }
+
+  function doPing(event){
+    if (isOffline()) return;
+    try {
+      var p = (typeof profile !== "undefined" && profile) ? profile : {};
+      var uid = p.syncId || ("G-" + (p.name || "guest"));
+      var name = p.name || "Guest";
+      var avatar = p.avatarPhoto || p.avatar || "G";
+      var score = 0, streak = 0, right = 0, total = 0, current = 0, category = "Quiz";
+
+      if (typeof G !== "undefined" && G && G.list && G.list.length && !G.practice) {
+        score = G.score || 0;
+        streak = G.streak || 0;
+        right = G.right || 0;
+        total = G.list.length || 0;
+        current = (G.i || 0) + 1;
+        category = (typeof catKeyFromName === "function" && G.name) ? catKeyFromName(G.name) : "Quiz";
+      } else if (document.getElementById("rb-match-root") && typeof robotMatch !== "undefined" && robotMatch) {
+        score = robotMatch.playerScore || 0;
+        streak = 0;
+        total = robotMatch.totalNormal || 5;
+        current = (robotMatch.idx || 0) + 1;
+        category = "Robot";
+      } else if (typeof mpRoom !== "undefined" && mpRoom && mpRoom.status === "playing" && mpRoom.players) {
+        var me = mpRoom.players[(typeof mpGetUid === "function" ? mpGetUid() : uid)];
+        score = me ? (me.score || 0) : 0;
+        total = (mpRoom.questions && mpRoom.questions.length) || mpRoom.totalQuestions || 0;
+        current = (mpRoom.currentIndex || 0) + 1;
+        category = mpRoom.category || "Friends";
+      } else if (typeof teamRoom !== "undefined" && teamRoom && teamRoom.status === "playing" && teamRoom.myTeam) {
+        var t = teamRoom.teams && teamRoom.teams[teamRoom.myTeam];
+        score = t ? (t.score || 0) : 0;
+        total = teamRoom.totalQuestions || 0;
+        current = (teamRoom.currentIndex || 0) + 1;
+        category = "Team";
+      } else {
+        return; // not playing anything right now
+      }
+
+      fetch(API_BASE + "/api/live/ping", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: uid, name: name, avatar: avatar, score: score, streak: streak, right: right, total: total, current: current, category: category, event: event || "heartbeat" })
+      }).catch(function(){});
+    } catch(e){}
+  }
+
+  setInterval(function(){ doPing("heartbeat"); }, 8000);
+  setTimeout(function(){ doPing("heartbeat"); }, 1200);
+})();
+
+/* LIVE_AVATAR_RENDER_V46 */
+(function(){
+  if (window.__sgkLiveAvatarV46) return;
+  window.__sgkLiveAvatarV46 = true;
+  // Make sure Live Leaderboard shows avatar + name for each active player
+  var orig = window.leaderboardScreen;
+  if (typeof orig !== "function") return;
+  window.leaderboardScreen = function(scope){
+    orig.apply(this, arguments);
+    if (scope === "live") {
+      setTimeout(function(){
+        try {
+          var cards = document.querySelectorAll(".profile-card");
+          cards.forEach(function(card){
+            if (card.querySelector(".lb-avatar-fixed")) return;
+            var html = card.innerHTML;
+            if (html.indexOf("pts") >= 0 && html.indexOf("Q ") >= 0) {
+              // add avatar if missing image
+              var img = card.querySelector("img");
+              if (!img) {
+                var av = document.createElement("span");
+                av.className = "lb-avatar-fixed";
+                av.style.cssText = "display:inline-flex;width:28px;height:28px;border-radius:50%;border:2px solid var(--pen);align-items:center;justify-content:center;margin-right:6px;background:#132A63;color:#F2C14E;font-weight:700";
+                av.textContent = "G";
+                card.querySelector(".profile-top span").prepend(av);
+              }
+            }
+          });
+        } catch(e){}
+      }, 200);
+    }
+  };
+})();

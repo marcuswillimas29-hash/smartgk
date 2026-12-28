@@ -311,7 +311,7 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 44,
+    featureVersion: 46,
     featureNotes: "New: plain-text AI answers, guest-to-account fix, Draw/Tie-Breaker, motivational sounds, and more."
   });
 });
