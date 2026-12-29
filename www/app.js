@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 50;
+  window.SGK_FEATURE_VERSION = 51;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 50;
+  window.SGK_FEATURE_VERSION = 51;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8445,4 +8445,271 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     };
     try { save = window.save; } catch(e){}
   }
+})();
+
+
+/* SCORE_PROMPT_V51 */
+(function(){
+  if (window.__sgkScorePromptV51) return;
+  window.__sgkScorePromptV51 = true;
+
+  var modalOpen = false;
+  var lastPromptSig = "";
+
+  function escS(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+
+  var st = document.createElement("style");
+  st.id = "sgk-score-v51-style";
+  st.textContent = `
+  .sgkq-backdrop{position:fixed;inset:0;z-index:20000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+  .sgkq-card{width:100%;max-width:350px;background:var(--card);color:var(--ink);border:2px solid #F2C14E;border-radius:18px;padding:18px 16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.45)}
+  .sgkq-av{width:68px;height:68px;border-radius:50%;border:3px solid #F2C14E;margin:0 auto 8px;overflow:hidden;display:grid;place-items:center;background:#132A63;color:#F2C14E;font:700 24px Georgia,serif}
+  .sgkq-av img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block}
+  .sgkq-title{font:700 19px/1.25 Georgia,serif;color:#132A63}
+  :root.dark .sgkq-title{color:#F2C14E}
+  .sgkq-sub{font-size:14px;opacity:.85;margin-top:4px}
+  .sgkq-score{font:800 30px/1.2 Georgia,serif;color:var(--pen);margin:8px 0}
+  .sgkq-btn{width:100%!important;margin-top:10px!important;padding:12px!important;border-radius:12px!important;border:2px solid #F2C14E!important;background:#132A63!important;color:#F2C14E!important;font-weight:800;font-size:15px!important;text-align:center!important;cursor:pointer}
+  .sgkq-btn.no{background:transparent!important;color:var(--ink)!important;border:1px solid var(--line)!important;font-weight:600}
+  `;
+  document.head.appendChild(st);
+
+  function getProfileSafe(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+
+  function avatarInner(p){
+    var av = p.avatarPhoto || p.avatar || "G";
+    if (String(av).indexOf("data:image") === 0 || String(av).indexOf("http") === 0) {
+      return '<img src="' + av + '" alt="avatar">';
+    }
+    return '<span>' + escS(av) + '</span>';
+  }
+
+  async function submitScore(score, total, label){
+    try {
+      var p = getProfileSafe();
+      if (!p.name) {
+        var nm = prompt("Enter your name for the leaderboard:", "Player");
+        if (!nm) return false;
+        p.name = nm.trim().slice(0, 24);
+        try { save("profile", p); } catch(e){}
+      }
+      if (!p.syncId) {
+        p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+        try { save("profile", p); } catch(e){}
+      }
+      var payload = {
+        name: String(p.name || "Player").slice(0, 24),
+        score: Number(score) || 0,
+        total: Number(total) || 0,
+        avatar: p.avatarPhoto || p.avatar || "G",
+        level: p.level || 1,
+        streak: p.streak || 0,
+        uid: String(p.syncId || "")
+      };
+      var r = await fetch(API_BASE + "/api/score", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      if (typeof toast === "function") toast("Score added to Leaderboard!");
+      return true;
+    } catch(e) {
+      if (typeof toast === "function") toast("Could not add score (offline?)");
+      return false;
+    }
+  }
+
+  function openPrompt(score, total, label){
+    try {
+      if (modalOpen) return;
+      if (!total || total <= 0) total = 5;
+      var old = document.getElementById("sgkq-backdrop");
+      if (old) old.remove();
+      modalOpen = true;
+      var p = getProfileSafe();
+
+      var bd = document.createElement("div");
+      bd.id = "sgkq-backdrop";
+      bd.className = "sgkq-backdrop";
+      bd.innerHTML =
+        '<div class="sgkq-card">' +
+          '<div class="sgkq-av">' + avatarInner(p) + '</div>' +
+          '<div class="sgkq-title">Add Score to Leaderboard?</div>' +
+          '<div class="sgkq-sub">' + escS(p.name || "Player") + (label ? ' - ' + escS(label) : '') + '</div>' +
+          '<div class="sgkq-score">' + escS(score) + ' / ' + escS(total) + '</div>' +
+          '<button type="button" class="sgkq-btn" id="sgkq-yes">Yes, Add Score</button>' +
+          '<button type="button" class="sgkq-btn no" id="sgkq-no">No, Thanks</button>' +
+        '</div>';
+      document.body.appendChild(bd);
+
+      function close(){
+        modalOpen = false;
+        try { bd.remove(); } catch(e){}
+      }
+      bd.querySelector("#sgkq-yes").onclick = async function(){
+        close();
+        await submitScore(score, total, label);
+      };
+      bd.querySelector("#sgkq-no").onclick = close;
+    } catch(e){
+      modalOpen = false;
+    }
+  }
+
+  // Override old prompt function so old end() calls use this reliable modal
+  window.sgkAskAddScore = function(score, total, label){
+    if (!modalOpen) openPrompt(score, total, label);
+  };
+
+  // Track Robot state while playing
+  function scanRobot(){
+    if (document.getElementById("rb-match-root")) {
+      var roundEl = document.querySelector("#rb-match-root .rb-round");
+      if (roundEl) {
+        var m = (roundEl.textContent || "").match(/Q\s*\d+\s*\/\s*(\d+)/i);
+        if (m) window.__sgkRobotTotal = Number(m[1]);
+      }
+      var scEl = document.getElementById("rb-my-score");
+      if (scEl) window.__sgkRobotScore = Number(scEl.textContent) || 0;
+    }
+  }
+
+  // Track Team state while playing
+  function scanTeam(){
+    var info = document.getElementById("team-timer-info");
+    if (info) {
+      var mt = (info.textContent || "").match(/Team\s+([A-D])/i);
+      if (mt) window.__sgkTeamLetter = mt[1].toUpperCase();
+    }
+    var h2 = document.querySelector("#app h2");
+    if (h2) {
+      var mq = (h2.textContent || "").match(/Q\s*\d+\s*\/\s*(\d+)/i);
+      if (mq) window.__sgkTeamTotal = Number(mq[1]);
+    }
+    if (window.__sgkTeamLetter) {
+      document.querySelectorAll("#app .profile-card").forEach(function(card){
+        var t = card.innerText || "";
+        if (t.indexOf("Team " + window.__sgkTeamLetter) >= 0) {
+          var mm = t.match(/(\d+)\s*pts/i);
+          if (mm) window.__sgkTeamScore = Number(mm[1]);
+        }
+      });
+    }
+  }
+
+  // Track Friends room state while playing
+  function scanFriends(){
+    var h2 = document.querySelector("#app h2");
+    var h2txt = h2 ? (h2.textContent || "") : "";
+    if (/^Q\s*\d+\s*\/\s*\d+/.test(h2txt) && !document.getElementById("rb-match-root")) {
+      var mf = h2txt.match(/^Q\s*\d+\s*\/\s*(\d+)/);
+      if (mf) window.__sgkFriendsTotal = Number(mf[1]);
+      var p = getProfileSafe();
+      var myName = String(p.name || "").toLowerCase();
+      if (myName) {
+        document.querySelectorAll("#app .profile-card, #app .item-card").forEach(function(card){
+          var t = (card.innerText || "").toLowerCase();
+          if (t.indexOf(myName) >= 0) {
+            var mm = t.match(/(\d+)\s*pts/);
+            if (mm) window.__sgkFriendsScore = Number(mm[1]);
+          }
+        });
+      }
+    }
+  }
+
+  function scanResults(){
+    if (modalOpen) return;
+    var appEl = document.getElementById("app");
+    if (!appEl) return;
+    var txtAll = appEl.innerText || "";
+    var h2 = appEl.querySelector("h2");
+    var h2txt = h2 ? (h2.textContent || "") : "";
+
+    // 1) Robot results
+    if (document.getElementById("rb-end-root")) {
+      var score = window.__sgkRobotScore || 0;
+      var total = window.__sgkRobotTotal || 5;
+      var sig = "robot:" + score + "/" + total + ":" + ((document.getElementById("rb-end-root").innerText || "").slice(0, 60));
+      if (sig !== lastPromptSig) {
+        lastPromptSig = sig;
+        openPrompt(score, total, "Robot Mode");
+      }
+      return;
+    }
+
+    // 2) Team results
+    if (/Final Team Results/i.test(txtAll)) {
+      var score = window.__sgkTeamScore || 0;
+      var total = window.__sgkTeamTotal || 5;
+      var sig = "team:" + (window.__sgkTeamLetter || "?") + ":" + score + "/" + total;
+      if (sig !== lastPromptSig) {
+        lastPromptSig = sig;
+        openPrompt(score, total, "Team Mode");
+      }
+      return;
+    }
+
+    // 3) Friends room results
+    if (/Final Results/i.test(txtAll) || /Final Results/i.test(h2txt)) {
+      var score = window.__sgkFriendsScore || 0;
+      var total = window.__sgkFriendsTotal || 0;
+      try {
+        if (typeof window.mpRoom !== "undefined" && window.mpRoom && typeof window.mpGetUid === "function") {
+          var me = window.mpRoom.players && window.mpRoom.players[window.mpGetUid()];
+          if (me) {
+            score = me.score || score;
+            total = (window.mpRoom.questions && window.mpRoom.questions.length) || window.mpRoom.totalQuestions || total;
+          }
+        }
+      } catch(e){}
+      if (!total) total = 5;
+      var sig = "friends:" + score + "/" + total + ":" + h2txt.slice(0, 40);
+      if (sig !== lastPromptSig) {
+        lastPromptSig = sig;
+        openPrompt(score, total, "Friends Room");
+      }
+      return;
+    }
+
+    // 4) Normal quiz results
+    var mPoints = txtAll.match(/(\d+)\s+points/i);
+    var mCorrect = txtAll.match(/You got (\d+) of (\d+) correct/i);
+    if (mCorrect && (mPoints || /Share score|Online leaderboard|Review your misses/i.test(txtAll))) {
+      var score = mPoints ? Number(mPoints[1]) : Number(mCorrect[1]) * 10;
+      var total = Number(mCorrect[2]);
+      var sig = "quiz:" + score + "/" + total;
+      if (sig !== lastPromptSig) {
+        lastPromptSig = sig;
+        openPrompt(score, total, "Quiz");
+      }
+      return;
+    }
+
+    // Reset signature when back on home or start screen so next game can prompt again
+    if (/Pick a quiz/i.test(h2txt) || (document.getElementById("start") && !document.getElementById("start").hidden)) {
+      lastPromptSig = "";
+    }
+  }
+
+  setInterval(function(){
+    try {
+      scanRobot();
+      scanTeam();
+      scanFriends();
+      scanResults();
+    } catch(e){}
+  }, 600);
+
+  // Also expose a manual helper
+  window.sgkShowScorePrompt = openPrompt;
 })();

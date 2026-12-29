@@ -325,8 +325,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 50,
-    featureNotes: "Leaderboard accumulation fixed for phone and account, avatar sync, guest merge."
+    featureVersion: 51,
+    featureNotes: "Score prompt after every quiz/level: Normal, Robot, Friends, Team. Avatar and points add to leaderboard."
   });
 });
 
