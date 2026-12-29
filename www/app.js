@@ -6284,6 +6284,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
       var p = document.getElementById("auth-pass").value;
       msg.textContent = "";
       if (!u || !p) { msg.textContent = "Enter your username and password."; return; }
+      try { if (typeof window.sgkRememberGuestIdentity === "function") window.sgkRememberGuestIdentity(); } catch(e){}
       btn.disabled = true; btn.textContent = "Logging in...";
       if (badge) badge.classList.add("pulse");
       try {
@@ -6311,6 +6312,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
       var p = document.getElementById("auth-pass2").value;
       msg.textContent = "";
       if (!u || !p) { msg.textContent = "Choose a username and password."; return; }
+      try { if (typeof window.sgkRememberGuestIdentity === "function") window.sgkRememberGuestIdentity(); } catch(e){}
       btn.disabled = true; btn.textContent = "Creating account...";
       if (badge) badge.classList.add("pulse");
       try {
