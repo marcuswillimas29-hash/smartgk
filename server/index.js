@@ -325,8 +325,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 54,
-    featureNotes: "Welcome emoji moved to front of greeting line."
+    featureVersion: 55,
+    featureNotes: "Welcome emoji removed from Start screen."
   });
 });
 
