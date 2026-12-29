@@ -151,66 +151,76 @@ app.post("/api/score", async (req, res) => {
   if (!name || typeof score !== "number" || typeof total !== "number") {
     return res.status(400).json({ error: "name, score, total required" });
   }
-
   try {
-    let av = String(avatar || "🎓");
-    if (av.indexOf("data:image") === 0) av = av.slice(0, 40000); else av = av.slice(0, 16);
+    let av = String(avatar || "G");
+    if (av.indexOf("data:image") === 0) av = av.slice(0, 45000); else av = av.slice(0, 16);
 
-    const entry = {
-      name: String(name).slice(0, 24),
-      score,
-      total,
-      at: Date.now(),
-      avatar: av,
-      level: Number(level) || 1,
-      streak: Number(streak) || 0,
-      uid: String(uid || "").slice(0, 48),
-    };
+    const uidStr = String(uid || "").trim();
+    const nameStr = String(name).slice(0, 24);
+    const lname = nameStr.toLowerCase();
 
-    // All-time leaderboard (unique per player)
-    const all = await getList(LB_ALL);
-    const top100 = lbMergeEntry(all, entry).slice(0, 100);
-    await redis.set(LB_ALL, top100);
+    function applyToKey(key, ex) {
+      return getList(key).then(function (list) {
+        let idx = -1;
+        if (uidStr) idx = list.findIndex(function (e) { return e && String(e.uid || "") === uidStr; });
+        if (idx === -1) idx = list.findIndex(function (e) { return e && String(e.name || "").trim().toLowerCase() === lname; });
 
-    // Today's leaderboard (unique per player)
-    const dKey = `smartgk:lb:daily:${todayKey()}`;
-    const daily = await getList(dKey);
-    const dailyTop = lbMergeEntry(daily, entry).slice(0, 100);
-    await redis.set(dKey, dailyTop, { ex: 172800 });
+        const now = Date.now();
+        if (idx >= 0) {
+          const prev = list[idx];
+          // Accumulate points and questions every game
+          prev.score = (Number(prev.score) || 0) + score;
+          prev.total = (Number(prev.total) || 0) + total;
+          prev.at = now;
+          prev.avatar = av;
+          prev.level = Number(level) || prev.level || 1;
+          prev.streak = Math.max(Number(streak) || 0, Number(prev.streak) || 0);
+          prev.name = nameStr;
+          if (uidStr) prev.uid = uidStr;
+        } else {
+          list.push({
+            name: nameStr,
+            score: score,
+            total: total,
+            at: now,
+            avatar: av,
+            level: Number(level) || 1,
+            streak: Number(streak) || 0,
+            uid: uidStr
+          });
+        }
+        list.sort(function (a, b) { return (b.score || 0) - (a.score || 0) || (b.at || 0) - (a.at || 0); });
+        const out = list.slice(0, 100);
+        return ex ? redis.set(key, out, { ex: ex }).then(function () { return out; }) : redis.set(key, out).then(function () { return out; });
+      });
+    }
 
-    // Live player entry (unique per uid)
+    const top100 = await applyToKey(LB_ALL);
+    await applyToKey("smartgk:lb:daily:" + todayKey(), 172800);
+
+    // Update live players list with avatar and score
     try {
       const liveKey = "smartgk:live_players";
       let live = await getList(liveKey);
       const now = Date.now();
       live = live.filter(function (p) { return now - (p.lastSeen || 0) < 120000; });
-      const lid = String(uid || name).slice(0, 48);
+      const lid = uidStr || nameStr;
       const existing = live.find(function (p) { return p.uid === lid; });
-      const liveEntry = {
-        uid: lid,
-        name: String(name).slice(0, 24),
-        avatar: av,
-        score,
-        streak: Number(streak) || 0,
-        right: 0,
-        total,
-        current: total,
-        category: "Quiz",
-        lastSeen: now
-      };
-      if (existing) Object.assign(existing, liveEntry);
-      else live.push(liveEntry);
-      live.sort(function (a, b) { return (b.score || 0) - (a.score || 0) || (b.streak || 0) - (a.streak || 0); });
+      if (existing) {
+        existing.name = nameStr; existing.avatar = av; existing.score = score; existing.streak = Number(streak) || existing.streak || 0; existing.lastSeen = now;
+      } else {
+        live.push({ uid: lid, name: nameStr, avatar: av, score: score, streak: Number(streak) || 0, right: 0, total: total, current: total, category: "Quiz", lastSeen: now });
+      }
+      live.sort(function (a, b) { return (b.score || 0) - (a.score || 0); });
       await redis.set(liveKey, live.slice(0, 50));
     } catch (e) {}
 
     res.json({ ok: true, top: top100.slice(0, 10) });
   } catch (e) {
-    console.error(e);
+    console.error("score error:", e);
     res.status(500).json({ error: "score failed" });
   }
 });
-
 app.get("/api/leaderboard", async (req, res) => {
   try {
     const scope = req.query.scope === "daily" ? "daily" : "all";
@@ -1717,6 +1727,51 @@ app.post("/api/leaderboard/merge", async (req, res) => {
   } catch (e) {
     console.error("merge error:", e);
     res.status(500).json({ error: "merge failed" });
+  }
+});
+
+
+/* LB_AVATAR_UPDATE_V48 */
+app.post("/api/leaderboard/avatar", async (req, res) => {
+  const { uid, name, avatar } = req.body || {};
+  if (!avatar) return res.status(400).json({ error: "avatar required" });
+  let av = String(avatar);
+  if (av.indexOf("data:image") === 0) av = av.slice(0, 45000); else av = av.slice(0, 16);
+  const uidStr = String(uid || "").trim();
+  const lname = String(name || "").trim().toLowerCase();
+
+  async function updateKey(key) {
+    let list = await getList(key);
+    if (!Array.isArray(list) || !list.length) return;
+    let changed = false;
+    list.forEach(function (e) {
+      if (!e) return;
+      const matchUid = uidStr && String(e.uid || "") === uidStr;
+      const matchName = lname && String(e.name || "").trim().toLowerCase() === lname;
+      if (matchUid || matchName) { e.avatar = av; changed = true; }
+    });
+    if (changed) await redis.set(key, list);
+  }
+
+  try {
+    await updateKey(LB_ALL);
+    let keys = [];
+    try { keys = await redis.keys("smartgk:lb:daily:*"); } catch (e) {}
+    for (const k of keys || []) await updateKey(k);
+
+    let live = await getList("smartgk:live_players");
+    if (Array.isArray(live) && live.length) {
+      let changed = false;
+      live.forEach(function (p) {
+        if (p && ((uidStr && p.uid === uidStr) || (lname && String(p.name || "").toLowerCase() === lname))) { p.avatar = av; changed = true; }
+      });
+      if (changed) await redis.set("smartgk:live_players", live);
+    }
+
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("avatar update error:", e);
+    res.status(500).json({ error: "avatar update failed" });
   }
 });
 

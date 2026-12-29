@@ -8141,3 +8141,237 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     };
   }
 })();
+
+
+/* SCORE_PROMPT_AVATAR_V48 */
+(function(){
+  if (window.__sgkScorePromptV48) return;
+  window.__sgkScorePromptV48 = true;
+
+  var st = document.createElement("style");
+  st.id = "sgk-score-modal-style";
+  st.textContent = `
+  .sgkm-backdrop{position:fixed;inset:0;z-index:9996;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px}
+  .sgkm-card{width:100%;max-width:350px;background:var(--card);color:var(--ink);border:2px solid #F2C14E;border-radius:18px;padding:18px 16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.4);animation:sgkmPop .22s ease both}
+  @keyframes sgkmPop{from{transform:scale(.88);opacity:0}to{transform:scale(1);opacity:1}}
+  .sgkm-av{width:64px;height:64px;border-radius:50%;border:3px solid #F2C14E;margin:0 auto 8px;overflow:hidden;display:grid;place-items:center;background:#132A63;color:#F2C14E;font:700 22px Georgia,serif}
+  .sgkm-av img{width:100%;height:100%;object-fit:cover;border-radius:50%}
+  .sgkm-title{font:700 19px/1.25 Georgia,serif;color:#132A63}
+  :root.dark .sgkm-title{color:#F2C14E}
+  .sgkm-sub{font-size:14px;opacity:.85;margin-top:4px}
+  .sgkm-score{font:800 28px/1.2 Georgia,serif;color:var(--pen);margin:8px 0}
+  .sgkm-btn{width:100%!important;margin-top:10px!important;padding:12px!important;border-radius:12px!important;border:2px solid #F2C14E!important;background:#132A63!important;color:#F2C14E!important;font-weight:800;font-size:15px!important;text-align:center!important;cursor:pointer}
+  .sgkm-btn.no{background:transparent!important;color:var(--ink)!important;border:1px solid var(--line)!important;font-weight:600}
+  .lb-avatar-img{width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;border:2px solid var(--pen);display:inline-block}
+  `;
+  document.head.appendChild(st);
+
+  function getAvatarVal(p){
+    if (!p) return "G";
+    return p.avatarPhoto || p.avatar || "G";
+  }
+
+  function avatarPreviewHTML(p){
+    var av = getAvatarVal(p);
+    if (String(av).indexOf("data:image") === 0 || String(av).indexOf("http") === 0) {
+      return '<img src="' + av + '" alt="avatar">';
+    }
+    return '<span>' + escQA(av) + '</span>';
+  }
+
+  // Sync avatar to leaderboard whenever profile is saved
+  var origSave = window.save || save;
+  if (!window.__sgkSaveWrappedV48) {
+    window.__sgkSaveWrappedV48 = true;
+    window.save = function(k, v){
+      origSave(k, v);
+      if (k === "profile" && v && typeof v === "object") {
+        try {
+          if (v.syncId || v.name) {
+            fetch(API_BASE + "/api/leaderboard/avatar", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ uid: v.syncId || "", name: v.name || "", avatar: getAvatarVal(v) })
+            }).catch(function(){});
+          }
+        } catch(e){}
+      }
+    };
+    try { save = window.save; } catch(e){}
+  }
+
+  window.sgkSubmitScoreToBoard = async function(score, total, label){
+    try {
+      var p = (typeof profile !== "undefined" && profile) ? profile : {};
+      if (!p.name) {
+        var nm = prompt("Enter your name for the leaderboard:", p.name || "Player");
+        if (!nm) return false;
+        p.name = nm.trim().slice(0, 24);
+        origSave("profile", p);
+      }
+      var payload = {
+        name: p.name || "Player",
+        score: Number(score) || 0,
+        total: Number(total) || 0,
+        avatar: getAvatarVal(p),
+        level: p.level || 1,
+        streak: p.streak || 0,
+        uid: p.syncId || ""
+      };
+      var r = await fetch(API_BASE + "/api/score", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      if (typeof toast === "function") toast("Score added to Leaderboard!");
+      return true;
+    } catch(e) {
+      try {
+        if (typeof pendingScores !== "undefined" && Array.isArray(pendingScores)) {
+          pendingScores.push({ name: (profile && profile.name) || "Player", score: score, total: total });
+          if (typeof origSave === "function") origSave("pendingScores", pendingScores);
+        }
+      } catch(e2){}
+      if (typeof toast === "function") toast("Saved offline - will sync when online");
+      return false;
+    }
+  };
+
+  window.sgkAskAddScore = function(score, total, label){
+    try {
+      var old = document.getElementById("sgkm-backdrop");
+      if (old) old.remove();
+      var p = (typeof profile !== "undefined" && profile) ? profile : {};
+      var bd = document.createElement("div");
+      bd.id = "sgkm-backdrop";
+      bd.className = "sgkm-backdrop";
+      bd.innerHTML =
+        '<div class="sgkm-card">' +
+          '<div class="sgkm-av">' + avatarPreviewHTML(p) + '</div>' +
+          '<div class="sgkm-title">Add Score to Leaderboard?</div>' +
+          '<div class="sgkm-sub">' + escQA(p.name || "Player") + (label ? ' - ' + escQA(label) : '') + '</div>' +
+          '<div class="sgkm-score">' + score + ' / ' + total + '</div>' +
+          '<button type="button" class="sgkm-btn" id="sgkm-yes">Yes, Add Score</button>' +
+          '<button type="button" class="sgkm-btn no" id="sgkm-no">No, Thanks</button>' +
+        '</div>';
+      document.body.appendChild(bd);
+
+      bd.querySelector("#sgkm-yes").onclick = async function(){
+        bd.remove();
+        await window.sgkSubmitScoreToBoard(score, total, label);
+      };
+      bd.querySelector("#sgkm-no").onclick = function(){ bd.remove(); };
+    } catch(e){}
+  };
+
+  // Override end() for Normal / Daily / Mixed / Category quizzes
+  window.end = function(){
+    var n = G.list.length;
+    if (G.practice) return G.name === "Mistakes" ? home() : studyMenu();
+
+    stats.games++; stats.right += G.right; stats.total += n;
+    stats.best[G.name] = Math.max(stats.best[G.name] || 0, G.score);
+    origSave("stats", stats);
+
+    var xpGained = 0;
+    try { xpGained = updateStreakAndXP(G); } catch(e){}
+
+    clear(G.score + " points");
+    add("p", "You got " + G.right + " of " + n + " correct.");
+    add("p", "+" + xpGained + " XP - Level " + profile.level + " - Streak " + profile.streak);
+
+    btn("Share score", async function(){
+      var txt = "I scored " + G.score + " points (" + G.right + "/" + n + ") in Smart GK (" + G.name + ")! Streak: " + profile.streak;
+      try {
+        if (navigator.share) await navigator.share({ title: "Smart GK", text: txt });
+        else { await navigator.clipboard.writeText(txt); if (typeof toast === "function") toast("Score copied"); }
+      } catch(e){}
+    });
+
+    if (G.missed && G.missed.length) {
+      add("h2", "Review your misses");
+      G.missed.forEach(function(m){
+        var pEl = add("p"); pEl.className = "review-qa"; pEl.innerHTML = qaHTML(m[0], m[1]);
+      });
+    }
+
+    if (G.score > 0) {
+      add("h2", "Online leaderboard");
+      btn("Add Score to Leaderboard", function(){ window.sgkAskAddScore(G.score, n, G.name); }, "main");
+      setTimeout(function(){ window.sgkAskAddScore(G.score, n, G.name); }, 400);
+    }
+
+    btn("Go back", home, "main");
+  };
+  try { end = window.end; } catch(e){}
+
+  // Wrap Robot Mode finish to ask score
+  if (typeof window.robotEndMatch === "function" && !window.__sgkRobotEndWrappedV48) {
+    window.__sgkRobotEndWrappedV48 = true;
+    var origRobotEnd = window.robotEndMatch;
+    window.robotEndMatch = function(M, playerWon){
+      var res = origRobotEnd.apply(this, arguments);
+      if (M && typeof M.playerScore === "number") {
+        setTimeout(function(){
+          window.sgkAskAddScore(M.playerScore, M.totalNormal || 5, "Robot Lv " + M.level);
+        }, 500);
+      }
+      return res;
+    };
+  }
+
+  // Wrap Multiplayer / Team results to ask local player's score
+  if (typeof window.__sgkShowDrawResults === "function" && !window.__sgkMpEndWrappedV48) {
+    window.__sgkMpEndWrappedV48 = true;
+    var origMpDraw = window.__sgkShowDrawResults;
+    window.__sgkShowDrawResults = function(){
+      var res = origMpDraw.apply(this, arguments);
+      try {
+        if (typeof mpRoom !== "undefined" && mpRoom && typeof mpGetUid === "function") {
+          var me = mpRoom.players && mpRoom.players[mpGetUid()];
+          if (me) setTimeout(function(){ window.sgkAskAddScore(me.score || 0, (mpRoom.questions && mpRoom.questions.length) || mpRoom.totalQuestions || 5, "Friends Room"); }, 600);
+        }
+      } catch(e){}
+      return res;
+    };
+  }
+
+  // Ensure leaderboard renders profile avatars (including uploaded photos)
+  if (typeof window.leaderboardScreen === "function" && !window.__sgkLbAvWrappedV48) {
+    window.__sgkLbAvWrappedV48 = true;
+    var origLb = window.leaderboardScreen;
+    window.leaderboardScreen = function(scope){
+      origLb.apply(this, arguments);
+      setTimeout(function(){
+        try {
+          var p = (typeof profile !== "undefined" && profile) ? profile : {};
+          var myName = String(p.name || "").trim().toLowerCase();
+          document.querySelectorAll(".profile-card, .item-card").forEach(function(card){
+            var txt = card.innerText || "";
+            if (!txt) return;
+            // Replace default graduation cap for own name or any known entry with profile avatar
+            if (myName && txt.toLowerCase().indexOf(myName) >= 0 && !card.querySelector("img.lb-avatar-img")) {
+              var firstSpan = card.querySelector(".profile-top span");
+              if (firstSpan) {
+                var oldAv = firstSpan.querySelector("span, img");
+                var avHtml = avatarPreviewHTML(p);
+                if (avHtml.indexOf("<img") === 0) {
+                  var img = document.createElement("img");
+                  img.className = "lb-avatar-img";
+                  img.src = getAvatarVal(p);
+                  img.style.marginRight = "6px";
+                  if (oldAv) oldAv.replaceWith(img); else firstSpan.prepend(img);
+                } else {
+                  // emoji avatar
+                  if (oldAv && oldAv.tagName !== "IMG") oldAv.textContent = getAvatarVal(p);
+                }
+              }
+            }
+          });
+        } catch(e){}
+      }, 250);
+    };
+    try { leaderboardScreen = window.leaderboardScreen; } catch(e){}
+  }
+})();
