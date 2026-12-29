@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 60,
-    featureNotes: "Removed active/offline presence feature; leaderboard is clean and stable again."
+    featureVersion: 61,
+    featureNotes: "Chat with all players in Lobby and private 1-on-1 chats with any player."
   });
 });
 
@@ -1753,6 +1753,126 @@ app.get("/api/presence", async (req, res) => {
     }
     res.json({ ok: true, now, presence: out });
   } catch (e) { res.status(500).json({ error: "presence failed" }); }
+});
+
+/* CHAT_V61 */
+const CHAT_GLOBAL_KEY = "smartgk:chat:global";
+const CHAT_DM_PREFIX = "smartgk:chat:dm:";
+const CHAT_RATE = new Map();
+
+function chatRateOk(uid) {
+  const id = String(uid || "anon").slice(0, 48);
+  const now = Date.now();
+  let rl = CHAT_RATE.get(id);
+  if (!rl || now > rl.resetAt) { rl = { count: 0, resetAt: now + 60000 }; CHAT_RATE.set(id, rl); }
+  if (rl.count >= 20) return false;
+  rl.count++;
+  return true;
+}
+
+function chatClean(text) {
+  return String(text || "").replace(/[<>]/g, "").trim().slice(0, 200);
+}
+
+function chatDmKey(a, b) {
+  const x = String(a || "").slice(0, 48);
+  const y = String(b || "").slice(0, 48);
+  const pair = [x, y].sort().join("__");
+  return CHAT_DM_PREFIX + pair;
+}
+
+app.get("/api/chat/global", async (req, res) => {
+  try {
+    const list = await getList(CHAT_GLOBAL_KEY);
+    res.json({ ok: true, messages: list.slice(-80) });
+  } catch (e) {
+    res.status(500).json({ error: "global chat failed" });
+  }
+});
+
+app.post("/api/chat/global", async (req, res) => {
+  const body = req.body || {};
+  const text = chatClean(body.text);
+  if (!body.uid || !body.name || !text) return res.status(400).json({ error: "uid, name, text required" });
+  if (!chatRateOk(body.uid)) return res.status(429).json({ error: "Slow down - max 20 messages/min" });
+  try {
+    let list = await getList(CHAT_GLOBAL_KEY);
+    list.push({
+      uid: String(body.uid).slice(0, 48),
+      name: String(body.name).slice(0, 24),
+      avatar: String(body.avatar || "G").slice(0, 45000),
+      text: text,
+      at: Date.now()
+    });
+    list = list.slice(-80);
+    await redis.set(CHAT_GLOBAL_KEY, list, { ex: 60 * 60 * 24 * 7 });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: "global chat send failed" });
+  }
+});
+
+app.get("/api/chat/dm", async (req, res) => {
+  const uid = String(req.query.uid || "");
+  const other = String(req.query.other || "");
+  if (!uid || !other) return res.status(400).json({ error: "uid and other required" });
+  try {
+    const list = await getList(chatDmKey(uid, other));
+    res.json({ ok: true, messages: list.slice(-80) });
+  } catch (e) {
+    res.status(500).json({ error: "dm load failed" });
+  }
+});
+
+app.post("/api/chat/dm", async (req, res) => {
+  const body = req.body || {};
+  const text = chatClean(body.text);
+  if (!body.uid || !body.to || !body.name || !text) return res.status(400).json({ error: "uid, to, name, text required" });
+  if (!chatRateOk(body.uid)) return res.status(429).json({ error: "Slow down - max 20 messages/min" });
+  try {
+    const key = chatDmKey(body.uid, body.to);
+    let list = await getList(key);
+    list.push({
+      uid: String(body.uid).slice(0, 48),
+      to: String(body.to).slice(0, 48),
+      name: String(body.name).slice(0, 24),
+      avatar: String(body.avatar || "G").slice(0, 45000),
+      text: text,
+      at: Date.now()
+    });
+    list = list.slice(-80);
+    await redis.set(key, list, { ex: 60 * 60 * 24 * 7 });
+    res.json({ ok: true });
+  } catch (e) {
+    res.status(500).json({ error: "dm send failed" });
+  }
+});
+
+app.get("/api/chat/players", async (req, res) => {
+  try {
+    const all = await getList(LB_ALL);
+    const live = await getList("smartgk:live_players");
+    const map = new Map();
+    live.concat(all).forEach(function (e) {
+      if (!e) return;
+      const uid = String(e.uid || e.name || "").trim();
+      const key = uid || String(e.name || "").trim().toLowerCase();
+      if (!key) return;
+      if (!map.has(key)) {
+        map.set(key, {
+          uid: uid,
+          name: String(e.name || "Player").slice(0, 24),
+          avatar: String(e.avatar || "G").slice(0, 45000),
+          score: Number(e.score) || 0,
+          level: Number(e.level) || 1
+        });
+      }
+    });
+    const players = Array.from(map.values()).sort(function (a, b) { return (b.score || 0) - (a.score || 0); }).slice(0, 100);
+    res.json({ ok: true, players: players });
+  } catch (e) {
+    res.status(500).json({ error: "players list failed" });
+  }
 });
 
 const port = process.env.PORT || 3000;
