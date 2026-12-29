@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 66,
-    featureNotes: "Private chat list sorted by latest message first; Home Chat badge counts people/chats (Lobby=1, each private peer=1)."
+    featureVersion: 67,
+    featureNotes: "Facebook Messenger-style chat: threads sorted by latest, unread counts per message, server-side read state, Lobby + Private chats."
   });
 });
 
@@ -1872,6 +1872,89 @@ app.get("/api/chat/players", async (req, res) => {
     res.json({ ok: true, players: players });
   } catch (e) {
     res.status(500).json({ error: "players list failed" });
+  }
+});
+
+/* CHAT_MESSENGER_V67 */
+const CHAT_READ_PREFIX = "smartgk:chat:read:";
+
+function chatReadKey(uid, threadKey) {
+  return CHAT_READ_PREFIX + String(uid || "anon").slice(0, 48) + ":" + String(threadKey || "").slice(0, 120);
+}
+
+app.post("/api/chat/read", async (req, res) => {
+  const body = req.body || {};
+  if (!body.uid || !body.thread) return res.status(400).json({ error: "uid and thread required" });
+  try {
+    await redis.set(chatReadKey(body.uid, body.thread), { at: Number(body.at) || Date.now() }, { ex: 60 * 60 * 24 * 14 });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: "read failed" }); }
+});
+
+app.get("/api/chat/threads", async (req, res) => {
+  const me = String(req.query.uid || "");
+  if (!me) return res.status(400).json({ error: "uid required" });
+  try {
+    // global lobby unread
+    const seenGlobalObj = await redis.get(chatReadKey(me, "global"));
+    const seenGlobal = seenGlobalObj && seenGlobalObj.at ? Number(seenGlobalObj.at) : 0;
+    const gList = await getList(CHAT_GLOBAL_KEY);
+    const gUnread = gList.filter(function(m){ return m && m.at > seenGlobal && String(m.uid || "") !== me; }).length;
+    const gLast = gList.length ? gList[gList.length - 1] : null;
+
+    const threads = [];
+    threads.push({
+      thread: "global",
+      kind: "lobby",
+      name: "Lobby (All Players)",
+      avatar: "G",
+      lastText: gLast ? (gLast.text || "") : "",
+      lastAt: gLast ? (gLast.at || 0) : 0,
+      lastFrom: gLast ? (gLast.name || "") : "",
+      unread: gUnread
+    });
+
+    // private threads from peers list
+    const all = await getList(LB_ALL);
+    const live = await getList("smartgk:live_players");
+    const peerMap = new Map();
+    live.concat(all).forEach(function(e){
+      if (!e) return;
+      const uid = String(e.uid || e.name || "").trim();
+      if (!uid || uid === me) return;
+      if (!peerMap.has(uid)) peerMap.set(uid, { uid: uid, name: e.name || "Player", avatar: String(e.avatar || "G").slice(0, 45000) });
+    });
+
+    const peerArr = Array.from(peerMap.values());
+    for (const peer of peerArr) {
+      const msgs = await getList(chatDmKey(me, peer.uid));
+      if (!msgs.length) continue;
+      const seenObj = await redis.get(chatReadKey(me, "dm:" + peer.uid));
+      const seenAt = seenObj && seenObj.at ? Number(seenObj.at) : 0;
+      const unread = msgs.filter(function(m){ return m && m.at > seenAt && String(m.uid || "") === String(peer.uid); }).length;
+      const last = msgs[msgs.length - 1];
+      threads.push({
+        thread: "dm:" + peer.uid,
+        kind: "dm",
+        uid: peer.uid,
+        name: peer.name,
+        avatar: peer.avatar,
+        lastText: last ? (last.text || "") : "",
+        lastAt: last ? (last.at || 0) : 0,
+        lastFrom: last ? (last.name || "") : "",
+        unread: unread
+      });
+    }
+
+    threads.sort(function(a, b){
+      if ((b.unread > 0) !== (a.unread > 0)) return b.unread > 0 ? 1 : -1;
+      return (b.lastAt || 0) - (a.lastAt || 0);
+    });
+
+    res.json({ ok: true, threads: threads });
+  } catch (e) {
+    console.error("threads error:", e);
+    res.status(500).json({ error: "threads failed" });
   }
 });
 
