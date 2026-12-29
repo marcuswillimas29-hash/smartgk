@@ -11414,3 +11414,222 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   setInterval(refreshHomeChatBadge, 6000);
   setTimeout(refreshHomeChatBadge, 1500);
 })();
+
+
+/* CHAT_KEYBOARD_SCROLL_V71 */
+(function(){
+  if (window.__sgkChatKbV71) return;
+  window.__sgkChatKbV71 = true;
+
+  window.SGK_FEATURE_VERSION = 71;
+
+  var st = document.createElement("style");
+  st.id = "sgk-chat-kb-style";
+  st.textContent = `
+  body.sgk-chat-active { overflow: hidden !important; }
+  body.sgk-chat-active #app { display: flex; flex-direction: column; min-height: 0; height: calc(100dvh - 90px); max-height: calc(100dvh - 90px); }
+  .chat-page-wrap { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .chat-box-v71 { flex: 1; min-height: 0; overflow-y: auto; border: 1px solid var(--line); border-radius: 12px; padding: 10px; background: var(--card); display: flex; flex-direction: column; gap: 8px; -webkit-overflow-scrolling: touch; }
+  .chat-row { display: flex; gap: 8px; align-items: flex-end; max-width: 100%; }
+  .chat-row.me { justify-content: flex-end; }
+  .chat-av { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--line); background: #132A63; color: #F2C14E; display: grid; place-items: center; overflow: hidden; font-size: 13px; flex-shrink: 0; }
+  .chat-av img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+  .chat-bubble { max-width: 78%; padding: 8px 12px; border-radius: 16px; font-size: 14.5px; line-height: 1.4; background: var(--bg); border: 1px solid var(--line); word-wrap: break-word; }
+  .chat-row.me .chat-bubble { background: #132A63; color: #fff; border: 1px solid #F2C14E; border-bottom-right-radius: 4px; }
+  .chat-row.other .chat-bubble { border-bottom-left-radius: 4px; }
+  .chat-meta { font-size: 10.5px; opacity: .7; margin-bottom: 2px; }
+  .chat-input-row { display: flex; gap: 8px; margin-top: 8px; flex-shrink: 0; }
+  .chat-input-row input { flex: 1; margin: 0 !important; padding: 11px !important; border-radius: 10px !important; border: 1px solid var(--line) !important; background: var(--card) !important; color: var(--ink) !important; font-size: 15px; }
+  .chat-input-row button { width: auto !important; margin: 0 !important; padding: 11px 16px !important; border-radius: 10px !important; border: 2px solid #F2C14E !important; background: #132A63 !important; color: #F2C14E !important; font-weight: 800; cursor: pointer; text-align: center !important; }
+  .chat-top-back { width: auto !important; margin-bottom: 6px !important; padding: 8px 12px !important; border-radius: 10px !important; border: 1px solid var(--line) !important; background: var(--card) !important; color: var(--ink) !important; font-size: 13px !important; font-weight: 700; text-align: center !important; }
+  `;
+  document.head.appendChild(st);
+
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function fmtTime(ts){
+    try { return new Date(Number(ts)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch(e){ return ""; }
+  }
+  function avHtml(av){
+    av = String(av || "G");
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) return '<img src="' + av + '" alt="av">';
+    return '<span>' + esc(av) + '</span>';
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+  function rememberDmPeer(uid, name, avatar){
+    if (!uid) return;
+    try {
+      var peers = JSON.parse(localStorage.getItem("sgkDmPeers") || "[]") || [];
+      var found = peers.find(function(x){ return x.uid === uid; });
+      if (found) { found.name = name || found.name; found.avatar = avatar || found.avatar; }
+      else peers.push({ uid: uid, name: name || "Player", avatar: avatar || "G" });
+      localStorage.setItem("sgkDmPeers", JSON.stringify(peers.slice(-40)));
+    } catch(e){}
+  }
+  async function markRead(threadKey){
+    try {
+      await fetch(API_BASE + "/api/chat/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: myUid(), thread: threadKey, at: Date.now() })
+      });
+    } catch(e){}
+  }
+
+  window.openChatRoom = function(mode, other){
+    if (!other) {
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+      return;
+    }
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+
+    window.__sgkChatMode = "dm";
+    window.__sgkChatOther = other;
+    window.__sgkChatLastSig = "";
+    document.body.classList.add("sgk-chat-active");
+
+    clear("Chat with " + (other.name || "Player"));
+
+    var wrap = document.createElement("div");
+    wrap.className = "chat-page-wrap";
+    app.appendChild(wrap);
+
+    var backBtn = document.createElement("button");
+    backBtn.className = "chat-top-back";
+    backBtn.textContent = "Go back";
+    backBtn.onclick = function(){
+      document.body.classList.remove("sgk-chat-active");
+      if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+    };
+    wrap.appendChild(backBtn);
+
+    var box = document.createElement("div");
+    box.id = "chat-box";
+    box.className = "chat-box-v71";
+    wrap.appendChild(box);
+
+    var row = document.createElement("div");
+    row.className = "chat-input-row";
+    var inp = document.createElement("input");
+    inp.id = "chat-inp";
+    inp.placeholder = "Message " + (other.name || "Player") + "...";
+    inp.maxLength = 200;
+    var send = document.createElement("button");
+    send.textContent = "Send";
+    row.append(inp, send);
+    wrap.appendChild(row);
+
+    var me = myUid();
+
+    async function loadAndRender(scrollBottom){
+      var b = document.getElementById("chat-box");
+      if (!b) return;
+      try {
+        var r = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(other.uid));
+        var d = await r.json();
+        var msgs = (d && d.messages) || [];
+        var sig = msgs.map(function(m){ return (m.at||0) + ":" + (m.uid||"") + ":" + (m.text||""); }).join("|");
+        if (sig === window.__sgkChatLastSig && !scrollBottom) return;
+        window.__sgkChatLastSig = sig;
+
+        b.replaceChildren();
+        if (!msgs.length) {
+          var p0 = document.createElement("p");
+          p0.style.opacity = ".65";
+          p0.textContent = "No messages yet. Say hello!";
+          b.appendChild(p0);
+        } else {
+          // Messenger order: oldest at top, newest at bottom
+          msgs.forEach(function(m){
+            var mine = String(m.uid || "") === String(me);
+            var rowEl = document.createElement("div");
+            rowEl.className = "chat-row " + (mine ? "me" : "other");
+            if (!mine) {
+              var av = document.createElement("div");
+              av.className = "chat-av";
+              av.innerHTML = avHtml(m.avatar || other.avatar);
+              rowEl.appendChild(av);
+            }
+            var bub = document.createElement("div");
+            bub.className = "chat-bubble";
+            var meta = document.createElement("div");
+            meta.className = "chat-meta";
+            meta.textContent = (mine ? "You" : (m.name || other.name || "Player")) + " • " + fmtTime(m.at);
+            bub.appendChild(meta);
+            var txt = document.createElement("div");
+            txt.textContent = m.text || "";
+            bub.appendChild(txt);
+            rowEl.appendChild(bub);
+            b.appendChild(rowEl);
+          });
+        }
+        if (scrollBottom) {
+          requestAnimationFrame(function(){ b.scrollTop = b.scrollHeight; });
+        }
+        await markRead("dm:" + other.uid);
+      } catch(e){}
+    }
+
+    async function doSend(){
+      var text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      var p = getP();
+      try {
+        await fetch(API_BASE + "/api/chat/dm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid: me, to: other.uid, name: p.name || "Guest", avatar: p.avatarPhoto || p.avatar || "G", text: text })
+        });
+        rememberDmPeer(other.uid, other.name, other.avatar);
+        await loadAndRender(true);
+        if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+      } catch(e) {
+        if (typeof toast === "function") toast("Send failed - check internet");
+      }
+    }
+
+    send.onclick = doSend;
+    inp.addEventListener("keydown", function(ev){
+      if (ev.key === "Enter") { ev.preventDefault(); doSend(); }
+    });
+
+    loadAndRender(true);
+    window.__sgkChatPoll = setInterval(function(){
+      if (!document.getElementById("chat-box")) {
+        clearInterval(window.__sgkChatPoll);
+        window.__sgkChatPoll = null;
+        return;
+      }
+      loadAndRender(false);
+    }, 2000);
+
+    markRead("dm:" + other.uid);
+  };
+
+  window.openPrivateChatWith = function(uid, name, avatar){
+    rememberDmPeer(uid, name, avatar);
+    markRead("dm:" + uid).then(function(){
+      window.openChatRoom("dm", { uid: uid, name: name || "Player", avatar: avatar || "G" });
+      if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+    });
+  };
+  try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
+})();

@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 70,
-    featureNotes: "Removed Lobby; kept only Private 1-on-1 chats with search, unread counts, and proper two-way message rendering."
+    featureVersion: 71,
+    featureNotes: "Private chat now Messenger-like: newest at bottom, auto-scroll, keyboard-safe chat box, two-way messages show reliably."
   });
 });
 
