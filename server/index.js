@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 57,
-    featureNotes: "Stable Top Players leaderboard (no shaking), green active light, last seen, clickable player profiles."
+    featureVersion: 58,
+    featureNotes: "Stable Top Players board: presence line under name (no shaking), green active dot, last seen time, clickable profiles."
   });
 });
 

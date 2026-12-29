@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 57;
+  window.SGK_FEATURE_VERSION = 58;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 57;
+  window.SGK_FEATURE_VERSION = 58;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 57;
+  window.SGK_FEATURE_VERSION = 58;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9167,244 +9167,12 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 })();
 
 
-/* TOP_PLAYERS_V56 */
+/* TOP_PLAYERS_FINAL_V58 */
 (function(){
-  if (window.__sgkTopPlayersV56) return;
-  window.__sgkTopPlayersV56 = true;
+  if (window.__sgkTopPlayersFinalV58) return;
+  window.__sgkTopPlayersFinalV58 = true;
 
-  window.SGK_FEATURE_VERSION = 57;
-  window.sgkPresenceMap = window.sgkPresenceMap || {};
-
-  function escT(s){
-    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
-      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
-    });
-  }
-  function getP(){
-    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
-    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
-    return {};
-  }
-  function avVal(p){ p = p || getP(); return p.avatarPhoto || p.avatar || "G"; }
-
-  function timeAgo(ts){
-    if (!ts) return "Offline";
-    var diff = Math.max(0, Date.now() - Number(ts));
-    var sec = Math.floor(diff / 1000);
-    if (sec < 60) return "Active now";
-    var min = Math.floor(sec / 60);
-    if (min < 60) return min + "m ago";
-    var hr = Math.floor(min / 60);
-    if (hr < 24) return hr + "h ago";
-    var d = Math.floor(hr / 24);
-    return d + "d ago";
-  }
-
-  function isActiveEntry(entry){
-    if (!entry) return false;
-    var now = Date.now();
-    if (entry.lastSeen && now - entry.lastSeen < 120000) return true;
-    var key = String(entry.uid || entry.name || "").trim();
-    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
-    if (p && p.at && now - p.at < 120000) return true;
-    return false;
-  }
-
-  function lastSeenFor(entry){
-    if (!entry) return 0;
-    if (entry.lastSeen) return entry.lastSeen;
-    var key = String(entry.uid || entry.name || "").trim();
-    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
-    if (p && p.at) return p.at;
-    return entry.at || 0;
-  }
-
-  // Send presence heartbeat every 20s while app is open
-  function sendPresence(){
-    try {
-      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-      var p = getP();
-      var uid = p.syncId || ("G-" + (p.name || "guest"));
-      fetch(API_BASE + "/api/presence", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uid: uid, name: p.name || "Guest", avatar: avVal(p) })
-      }).catch(function(){});
-    } catch(e){}
-  }
-  sendPresence();
-  setInterval(sendPresence, 20000);
-
-  function refreshPresenceMap(cb){
-    try {
-      fetch(API_BASE + "/api/presence").then(function(r){ return r.json(); }).then(function(d){
-        if (d && d.presence) {
-          window.sgkPresenceMap = d.presence;
-          if (typeof cb === "function") cb();
-        }
-      }).catch(function(){});
-    } catch(e){}
-  }
-  refreshPresenceMap();
-  setInterval(function(){ refreshPresenceMap(); }, 25000);
-
-  // Player profile modal
-  window.sgkShowPlayerProfile = function(entry){
-    try {
-      var old = document.getElementById("sgkp-backdrop");
-      if (old) old.remove();
-
-      var active = isActiveEntry(entry);
-      var lastSeen = lastSeenFor(entry);
-      var av = entry.avatar || "G";
-      var avHtml = (String(av).indexOf("data:image") === 0 || String(av).indexOf("http") === 0)
-        ? '<img src="' + av + '" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block">'
-        : '<span>' + escT(av) + '</span>';
-
-      var bd = document.createElement("div");
-      bd.id = "sgkp-backdrop";
-      bd.style.cssText = "position:fixed;inset:0;z-index:21000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
-      bd.innerHTML =
-        '<div style="width:100%;max-width:340px;background:var(--card);color:var(--ink);border:2px solid #F2C14E;border-radius:18px;padding:18px 16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.45)">' +
-          '<div style="position:relative;width:84px;height:84px;margin:0 auto 8px">' +
-            '<div style="width:84px;height:84px;border-radius:50%;border:3px solid #F2C14E;background:#132A63;color:#F2C14E;display:grid;place-items:center;overflow:hidden;font:700 28px Georgia,serif">' + avHtml + '</div>' +
-            (active ? '<span style="position:absolute;right:4px;bottom:4px;width:18px;height:18px;border-radius:50%;background:#22c55e;border:3px solid #fff"></span>' : '') +
-          '</div>' +
-          '<div style="font:700 20px/1.25 Georgia,serif;color:#132A63">' + escT(entry.name || "Player") + '</div>' +
-          '<div style="font-size:13px;margin-top:2px;font-weight:700;color:' + (active ? '#16a34a' : 'var(--ink)') + '">' +
-            (active ? '● Active now' : '○ ' + timeAgo(lastSeen)) +
-          '</div>' +
-          '<div style="display:flex;justify-content:center;gap:12px;margin-top:10px;flex-wrap:wrap">' +
-            '<div style="padding:8px 12px;border:1px solid var(--line);border-radius:10px"><div style="font-size:11px;opacity:.7">SCORE</div><div style="font:800 18px Georgia,serif;color:var(--pen)">' + (entry.score || 0) + '</div></div>' +
-            '<div style="padding:8px 12px;border:1px solid var(--line);border-radius:10px"><div style="font-size:11px;opacity:.7">LEVEL</div><div style="font:800 18px Georgia,serif;color:var(--pen)">Lv ' + (entry.level || 1) + '</div></div>' +
-            '<div style="padding:8px 12px;border:1px solid var(--line);border-radius:10px"><div style="font-size:11px;opacity:.7">STREAK</div><div style="font:800 18px Georgia,serif;color:var(--pen)">🔥 ' + (entry.streak || 0) + '</div></div>' +
-          '</div>' +
-          '<button type="button" id="sgkp-close" style="width:100%;margin-top:14px;padding:12px;border-radius:12px;border:2px solid #F2C14E;background:#132A63;color:#F2C14E;font-weight:800;font-size:15px;cursor:pointer;text-align:center">Close</button>' +
-        '</div>';
-      document.body.appendChild(bd);
-      bd.querySelector("#sgkp-close").onclick = function(){ bd.remove(); };
-      bd.onclick = function(ev){ if (ev.target === bd) bd.remove(); };
-    } catch(e){}
-  };
-
-  // Turn any leaderboard / live / item-card with a player into clickable profile
-  function makeCardsClickable(){
-    try {
-      document.querySelectorAll(".profile-card, .item-card").forEach(function(card){
-        if (card.dataset.sgkClickable === "1") return;
-        var txt = card.innerText || "";
-        if (txt.indexOf("pts") < 0 && txt.indexOf("Q ") < 0) return;
-        if (/Tap to edit your profile/i.test(txt)) return; // my own profile card stays editProfile
-        card.dataset.sgkClickable = "1";
-        card.style.cursor = "pointer";
-        card.onclick = function(){
-          var topSpan = card.querySelector(".profile-top > span:first-child");
-          var nameTxt = "";
-          if (topSpan) {
-            nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").trim();
-          }
-          // Try to find matching player from last rendered data
-          var found = null;
-          var all = window.__sgkLastLbData || [];
-          for (var i = 0; i < all.length; i++) {
-            if (String(all[i].name || "").trim().toLowerCase() === nameTxt.toLowerCase() || nameTxt.toLowerCase().indexOf(String(all[i].name || "").trim().toLowerCase()) >= 0) {
-              found = all[i]; break;
-            }
-          }
-          if (!found) {
-            var scM = txt.match(/(\d+)\s*\/\s*(\d+)/) || txt.match(/(\d+)\s*pts/i);
-            var lvM = txt.match(/Lv\s*(\d+)/i);
-            var stM = txt.match(/(?:x|🔥\s*x?)\s*(\d+)/i);
-            found = {
-              name: nameTxt || "Player",
-              score: scM ? Number(scM[1]) : 0,
-              total: scM && scM[2] ? Number(scM[2]) : 0,
-              level: lvM ? Number(lvM[1]) : 1,
-              streak: stM ? Number(stM[1]) : 0,
-              avatar: "G"
-            };
-          }
-          window.sgkShowPlayerProfile(found);
-        };
-      });
-    } catch(e){}
-  }
-
-  // Rename "Top Today" -> "Top Players" and add green/active + last seen indicator
-  function patchLeaderboardLabels(){
-    try {
-      var appEl = document.getElementById("app");
-      if (!appEl) return;
-      var headings = appEl.querySelectorAll("h2");
-      headings.forEach(function(h){
-        if (/^Top Today$/i.test((h.textContent || "").trim())) {
-          h.textContent = "Top Players";
-        }
-      });
-
-      // Add active dot / last seen next to leaderboard rows
-      appEl.querySelectorAll(".profile-card").forEach(function(card){
-        var txt = card.innerText || "";
-        if (txt.indexOf("pts") < 0 && txt.indexOf(" / ") < 0 && txt.indexOf("/") < 0) return;
-        if (/Tap to edit your profile/i.test(txt)) return;
-
-        var topSpan = card.querySelector(".profile-top > span:first-child");
-        if (!topSpan) return;
-        if (topSpan.querySelector(".sgk-active-dot, .sgk-lastseen")) return;
-
-        var nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").trim();
-        var found = null;
-        var all = window.__sgkLastLbData || [];
-        for (var i = 0; i < all.length; i++) {
-          if (String(all[i].name || "").trim().toLowerCase() === nameTxt.toLowerCase() || nameTxt.toLowerCase().indexOf(String(all[i].name || "").trim().toLowerCase()) >= 0) {
-            found = all[i]; break;
-          }
-        }
-        var active = isActiveEntry(found || { name: nameTxt });
-        var seen = found ? lastSeenFor(found) : 0;
-
-        var dot = document.createElement("span");
-        dot.className = "sgk-active-dot";
-        dot.style.cssText = "display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle;background:" + (active ? "#22c55e" : "#9ca3af") + ";box-shadow:" + (active ? "0 0 6px #22c55e" : "none");
-        topSpan.prepend(dot);
-
-        var seenEl = document.createElement("span");
-        seenEl.className = "sgk-lastseen";
-        seenEl.style.cssText = "display:inline-block;font-size:11px;opacity:.7;margin-left:6px;font-weight:600";
-        seenEl.textContent = active ? "Active" : timeAgo(seen);
-        topSpan.appendChild(seenEl);
-      });
-    } catch(e){}
-  }
-
-  // Capture leaderboard data as it renders (Live / Today / All-time)
-  function captureLeaderboardData(){
-    try {
-      fetch(API_BASE + "/api/leaderboard").then(function(r){ return r.json(); }).then(function(d){
-        if (d && d.top) window.__sgkLastLbData = d.top;
-        patchLeaderboardLabels();
-        makeCardsClickable();
-      }).catch(function(){});
-      fetch(API_BASE + "/api/live").then(function(r){ return r.json(); }).then(function(d){
-        if (d) {
-          window.__sgkLastLbData = (d.active || []).concat(d.top_daily || [], d.top_all || []);
-          patchLeaderboardLabels();
-          makeCardsClickable();
-        }
-      }).catch(function(){});
-    } catch(e){}
-  }
-  captureLeaderboardData();
-  setInterval(function(){ captureLeaderboardData(); patchLeaderboardLabels(); makeCardsClickable(); }, 1500);
-})();
-
-
-/* TOP_PLAYERS_STABLE_V57 */
-(function(){
-  if (window.__sgkTopPlayersStableV57) return;
-  window.__sgkTopPlayersStableV57 = true;
-
-  function escT(s){
+  function esc(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
       return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
     });
@@ -9418,28 +9186,9 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     if (min < 60) return min + "m ago";
     var hr = Math.floor(min / 60);
     if (hr < 24) return hr + "h ago";
-    var d = Math.floor(hr / 24);
-    return d + "d ago";
+    return Math.floor(hr / 24) + "d ago";
   }
-  function isActiveEntry(entry){
-    if (!entry) return false;
-    var now = Date.now();
-    if (entry.lastSeen && now - entry.lastSeen < 120000) return true;
-    var key = String(entry.uid || entry.name || "").trim();
-    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
-    if (p && p.at && now - p.at < 120000) return true;
-    return false;
-  }
-  function lastSeenFor(entry){
-    if (!entry) return 0;
-    if (entry.lastSeen) return entry.lastSeen;
-    var key = String(entry.uid || entry.name || "").trim();
-    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
-    if (p && p.at) return p.at;
-    return entry.at || 0;
-  }
-
-  function findEntryByName(nameTxt){
+  function findEntry(nameTxt){
     var all = window.__sgkLastLbData || [];
     var clean = String(nameTxt || "").trim().toLowerCase();
     for (var i = 0; i < all.length; i++) {
@@ -9448,40 +9197,100 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     }
     return null;
   }
-
-  // Update dot + last seen IN PLACE without moving nodes
-  function updateCardIndicator(card){
-    if (!card) return;
-    var topSpan = card.querySelector(".profile-top > span:first-child");
-    if (!topSpan) return;
-
-    var rawText = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").trim();
-    var nameTxt = rawText.replace(/\s+(Active now|\d+[mhd] ago|Active|Offline)\s*$/i, "").trim();
-    var found = findEntryByName(nameTxt);
-    var active = isActiveEntry(found || { name: nameTxt });
-    var seen = found ? lastSeenFor(found) : 0;
-
-    var dot = topSpan.querySelector(".sgk-active-dot");
-    if (!dot) {
-      dot = document.createElement("span");
-      dot.className = "sgk-active-dot";
-      dot.style.cssText = "display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle";
-      topSpan.prepend(dot);
-    }
-    dot.style.background = active ? "#22c55e" : "#9ca3af";
-    dot.style.boxShadow = active ? "0 0 6px #22c55e" : "none";
-
-    var seenEl = topSpan.querySelector(".sgk-lastseen");
-    if (!seenEl) {
-      seenEl = document.createElement("span");
-      seenEl.className = "sgk-lastseen";
-      seenEl.style.cssText = "display:inline-block;font-size:11px;opacity:.7;margin-left:6px;font-weight:600";
-      topSpan.appendChild(seenEl);
-    }
-    seenEl.textContent = active ? "Active" : timeAgo(seen);
+  function isActive(entry){
+    if (!entry) return false;
+    var now = Date.now();
+    if (entry.lastSeen && now - entry.lastSeen < 120000) return true;
+    var key = String(entry.uid || entry.name || "").trim();
+    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
+    if (p && p.at && now - p.at < 120000) return true;
+    return false;
+  }
+  function seenAt(entry){
+    if (!entry) return 0;
+    if (entry.lastSeen) return entry.lastSeen;
+    var key = String(entry.uid || entry.name || "").trim();
+    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
+    if (p && p.at) return p.at;
+    return entry.at || 0;
   }
 
-  function patchLeaderboardLabelsStable(){
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function sendPresence(){
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      var p = getP();
+      var uid = p.syncId || ("G-" + (p.name || "guest"));
+      fetch(API_BASE + "/api/presence", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: uid, name: p.name || "Guest", avatar: p.avatarPhoto || p.avatar || "G" })
+      }).catch(function(){});
+    } catch(e){}
+  }
+  sendPresence();
+  setInterval(sendPresence, 20000);
+
+  function refreshPresence(){
+    try {
+      fetch(API_BASE + "/api/presence").then(function(r){ return r.json(); }).then(function(d){
+        if (d && d.presence) window.sgkPresenceMap = d.presence;
+      }).catch(function(){});
+    } catch(e){}
+  }
+  refreshPresence();
+  setInterval(refreshPresence, 25000);
+
+  function ensurePresenceLine(card){
+    try {
+      if (!card || card.querySelector(".sgk-presence-line")) return;
+      if (/Tap to edit your profile/i.test(card.innerText || "")) return;
+
+      var topSpan = card.querySelector(".profile-top > span:first-child");
+      if (!topSpan) return;
+      var nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").trim();
+      var entry = findEntry(nameTxt);
+      var active = isActive(entry || { name: nameTxt });
+      var seen = seenAt(entry);
+
+      // Remove any old inline dot/status if present from previous versions
+      topSpan.querySelectorAll(".sgk-active-dot, .sgk-lastseen").forEach(function(n){ n.remove(); });
+
+      var line = document.createElement("div");
+      line.className = "sgk-presence-line";
+      line.style.cssText = "display:flex;align-items:center;gap:6px;height:16px;margin-top:3px;font-size:11.5px;line-height:16px;font-weight:600;opacity:.85;overflow:hidden;white-space:nowrap";
+      line.innerHTML =
+        '<span class="sgk-dot" style="width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;background:' + (active ? "#22c55e" : "#9ca3af") + ';box-shadow:' + (active ? "0 0 6px #22c55e" : "none") + '"></span>' +
+        '<span class="sgk-presence-text">' + (active ? "Active now" : timeAgo(seen)) + '</span>';
+      topSpan.parentNode.insertBefore(line, topSpan.nextSibling);
+    } catch(e){}
+  }
+
+  function updatePresenceLine(card){
+    try {
+      var line = card.querySelector(".sgk-presence-line");
+      if (!line) return;
+      var topSpan = card.querySelector(".profile-top > span:first-child");
+      if (!topSpan) return;
+      var nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").trim();
+      var entry = findEntry(nameTxt);
+      var active = isActive(entry || { name: nameTxt });
+      var seen = seenAt(entry);
+      var dot = line.querySelector(".sgk-dot");
+      var txt = line.querySelector(".sgk-presence-text");
+      if (dot) {
+        dot.style.background = active ? "#22c55e" : "#9ca3af";
+        dot.style.boxShadow = active ? "0 0 6px #22c55e" : "none";
+      }
+      if (txt) txt.textContent = active ? "Active now" : timeAgo(seen);
+    } catch(e){}
+  }
+
+  function patchCards(){
     try {
       var appEl = document.getElementById("app");
       if (!appEl) return;
@@ -9489,42 +9298,16 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         if (/^Top Today$/i.test((h.textContent || "").trim())) h.textContent = "Top Players";
       });
       appEl.querySelectorAll(".profile-card").forEach(function(card){
-        var txt = card.innerText || "";
-        if (/Tap to edit your profile/i.test(txt)) return;
-        if (txt.indexOf("pts") < 0 && txt.indexOf(" / ") < 0 && txt.indexOf("/") < 0) return;
-        updateCardIndicator(card);
+        if (/Tap to edit your profile/i.test(card.innerText || "")) return;
+        if ((card.innerText || "").indexOf("pts") < 0 && (card.innerText || "").indexOf(" / ") < 0) return;
+        if (!card.querySelector(".sgk-presence-line")) ensurePresenceLine(card);
+        else updatePresenceLine(card);
       });
     } catch(e){}
   }
 
-  function makeCardsClickableOnce(){
-    try {
-      document.querySelectorAll(".profile-card, .item-card").forEach(function(card){
-        if (card.dataset.sgkClickable === "1") return;
-        var txt = card.innerText || "";
-        if (/Tap to edit your profile/i.test(txt)) return;
-        if (txt.indexOf("pts") < 0 && txt.indexOf("Q ") < 0) return;
-        card.dataset.sgkClickable = "1";
-        card.style.cursor = "pointer";
-        card.onclick = function(){
-          var topSpan = card.querySelector(".profile-top > span:first-child");
-          var nameTxt = topSpan ? (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").replace(/\s+(Active now|\d+[mhd] ago|Active|Offline)\s*$/i, "").trim() : "";
-          var found = findEntryByName(nameTxt);
-          if (!found) {
-            var scM = txt.match(/(\d+)\s*\/\s*(\d+)/) || txt.match(/(\d+)\s*pts/i);
-            var lvM = txt.match(/Lv\s*(\d+)/i);
-            var stM = txt.match(/(?:x|🔥\s*x?)\s*(\d+)/i);
-            found = { name: nameTxt || "Player", score: scM ? Number(scM[1]) : 0, total: scM && scM[2] ? Number(scM[2]) : 0, level: lvM ? Number(lvM[1]) : 1, streak: stM ? Number(stM[1]) : 0, avatar: "G" };
-          }
-          if (typeof window.sgkShowPlayerProfile === "function") window.sgkShowPlayerProfile(found);
-        };
-      });
-    } catch(e){}
-  }
-
-  // One light pass every 5s (only updates text/color, no DOM churn)
-  setInterval(function(){ patchLeaderboardLabelsStable(); makeCardsClickableOnce(); }, 5000);
-  document.addEventListener("click", function(){
-    setTimeout(function(){ patchLeaderboardLabelsStable(); makeCardsClickableOnce(); }, 250);
-  }, true);
+  // Light, stable loop: only touches text colors, never moves nodes when already present
+  setInterval(patchCards, 4000);
+  document.addEventListener("click", function(){ setTimeout(patchCards, 250); }, true);
+  setTimeout(patchCards, 600);
 })();
