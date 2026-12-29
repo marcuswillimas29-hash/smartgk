@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 58;
+  window.SGK_FEATURE_VERSION = 59;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 58;
+  window.SGK_FEATURE_VERSION = 59;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 58;
+  window.SGK_FEATURE_VERSION = 59;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9167,10 +9167,10 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 })();
 
 
-/* TOP_PLAYERS_FINAL_V58 */
+/* TOP_PLAYERS_TEXT_ONLY_V59 */
 (function(){
-  if (window.__sgkTopPlayersFinalV58) return;
-  window.__sgkTopPlayersFinalV58 = true;
+  if (window.__sgkTopPlayersTextV59) return;
+  window.__sgkTopPlayersTextV59 = true;
 
   function esc(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -9181,7 +9181,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     if (!ts) return "Offline";
     var diff = Math.max(0, Date.now() - Number(ts));
     var sec = Math.floor(diff / 1000);
-    if (sec < 60) return "Active now";
+    if (sec < 60) return "Offline";
     var min = Math.floor(sec / 60);
     if (min < 60) return min + "m ago";
     var hr = Math.floor(min / 60);
@@ -9245,48 +9245,46 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   refreshPresence();
   setInterval(refreshPresence, 25000);
 
-  function ensurePresenceLine(card){
+  function presenceText(entry){
+    var active = isActive(entry);
+    if (active) return "Active now";
+    var seen = seenAt(entry);
+    var ago = timeAgo(seen);
+    return ago === "Offline" ? "Offline" : "Offline - " + ago;
+  }
+
+  function ensureLine(card){
     try {
       if (!card || card.querySelector(".sgk-presence-line")) return;
       if (/Tap to edit your profile/i.test(card.innerText || "")) return;
-
       var topSpan = card.querySelector(".profile-top > span:first-child");
       if (!topSpan) return;
-      var nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").trim();
+      var nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").trim();
       var entry = findEntry(nameTxt);
-      var active = isActive(entry || { name: nameTxt });
-      var seen = seenAt(entry);
-
-      // Remove any old inline dot/status if present from previous versions
-      topSpan.querySelectorAll(".sgk-active-dot, .sgk-lastseen").forEach(function(n){ n.remove(); });
-
       var line = document.createElement("div");
       line.className = "sgk-presence-line";
-      line.style.cssText = "display:flex;align-items:center;gap:6px;height:16px;margin-top:3px;font-size:11.5px;line-height:16px;font-weight:600;opacity:.85;overflow:hidden;white-space:nowrap";
-      line.innerHTML =
-        '<span class="sgk-dot" style="width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0;background:' + (active ? "#22c55e" : "#9ca3af") + ';box-shadow:' + (active ? "0 0 6px #22c55e" : "none") + '"></span>' +
-        '<span class="sgk-presence-text">' + (active ? "Active now" : timeAgo(seen)) + '</span>';
+      line.style.cssText = "height:16px;margin-top:3px;font-size:11.5px;line-height:16px;font-weight:600;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
+      line.textContent = presenceText(entry || { name: nameTxt });
       topSpan.parentNode.insertBefore(line, topSpan.nextSibling);
     } catch(e){}
   }
 
-  function updatePresenceLine(card){
+  function updateLine(card){
     try {
       var line = card.querySelector(".sgk-presence-line");
       if (!line) return;
       var topSpan = card.querySelector(".profile-top > span:first-child");
       if (!topSpan) return;
-      var nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").trim();
+      var nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").trim();
       var entry = findEntry(nameTxt);
-      var active = isActive(entry || { name: nameTxt });
-      var seen = seenAt(entry);
-      var dot = line.querySelector(".sgk-dot");
-      var txt = line.querySelector(".sgk-presence-text");
-      if (dot) {
-        dot.style.background = active ? "#22c55e" : "#9ca3af";
-        dot.style.boxShadow = active ? "0 0 6px #22c55e" : "none";
-      }
-      if (txt) txt.textContent = active ? "Active now" : timeAgo(seen);
+      var next = presenceText(entry || { name: nameTxt });
+      if (line.textContent !== next) line.textContent = next;
+    } catch(e){}
+  }
+
+  function cleanOldDots(root){
+    try {
+      (root || document).querySelectorAll(".sgk-active-dot, .sgk-lastseen").forEach(function(el){ el.remove(); });
     } catch(e){}
   }
 
@@ -9294,19 +9292,20 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     try {
       var appEl = document.getElementById("app");
       if (!appEl) return;
+      cleanOldDots(appEl);
       appEl.querySelectorAll("h2").forEach(function(h){
         if (/^Top Today$/i.test((h.textContent || "").trim())) h.textContent = "Top Players";
       });
       appEl.querySelectorAll(".profile-card").forEach(function(card){
         if (/Tap to edit your profile/i.test(card.innerText || "")) return;
-        if ((card.innerText || "").indexOf("pts") < 0 && (card.innerText || "").indexOf(" / ") < 0) return;
-        if (!card.querySelector(".sgk-presence-line")) ensurePresenceLine(card);
-        else updatePresenceLine(card);
+        var txt = card.innerText || "";
+        if (txt.indexOf("pts") < 0 && txt.indexOf(" / ") < 0 && txt.indexOf("/") < 0) return;
+        if (!card.querySelector(".sgk-presence-line")) ensureLine(card);
+        else updateLine(card);
       });
     } catch(e){}
   }
 
-  // Light, stable loop: only touches text colors, never moves nodes when already present
   setInterval(patchCards, 4000);
   document.addEventListener("click", function(){ setTimeout(patchCards, 250); }, true);
   setTimeout(patchCards, 600);
