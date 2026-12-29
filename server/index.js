@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 71,
-    featureNotes: "Private chat now Messenger-like: newest at bottom, auto-scroll, keyboard-safe chat box, two-way messages show reliably."
+    featureVersion: 72,
+    featureNotes: "WhatsApp-style full chat screen with image sending in private chats."
   });
 });
 
@@ -1824,31 +1824,37 @@ app.get("/api/chat/dm", async (req, res) => {
   }
 });
 
+/* chatDmV72 */
 app.post("/api/chat/dm", async (req, res) => {
   const body = req.body || {};
   const text = chatClean(body.text);
-  if (!body.uid || !body.to || !body.name || !text) return res.status(400).json({ error: "uid, to, name, text required" });
+  const img = body.image ? String(body.image) : "";
+  if (!body.uid || !body.to || !body.name || (!text && !img)) {
+    return res.status(400).json({ error: "uid, to, name, text or image required" });
+  }
   if (!chatRateOk(body.uid)) return res.status(429).json({ error: "Slow down - max 20 messages/min" });
   try {
     const key = chatDmKey(body.uid, body.to);
     let list = await getList(key);
-    list.push({
+    const msg = {
       uid: String(body.uid).slice(0, 48),
       to: String(body.to).slice(0, 48),
       name: String(body.name).slice(0, 24),
       avatar: String(body.avatar || "G").slice(0, 45000),
       text: text,
       at: Date.now()
-    });
-    list = list.slice(-80);
+    };
+    if (img && img.indexOf("data:image") === 0 && img.length < 900000) {
+      msg.image = img;
+    }
+    list.push(msg);
+    list = list.slice(-60);
     await redis.set(key, list, { ex: 60 * 60 * 24 * 7 });
     res.json({ ok: true });
   } catch (e) {
     res.status(500).json({ error: "dm send failed" });
   }
-});
-
-app.get("/api/chat/players", async (req, res) => {
+});app.get("/api/chat/players", async (req, res) => {
   try {
     const all = await getList(LB_ALL);
     const live = await getList("smartgk:live_players");

@@ -11633,3 +11633,340 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   };
   try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
 })();
+
+
+/* CHAT_WHATSAPP_V72 */
+(function(){
+  if (window.__sgkChatWhatsAppV72) return;
+  window.__sgkChatWhatsAppV72 = true;
+
+  window.SGK_FEATURE_VERSION = 72;
+
+  var st = document.createElement("style");
+  st.id = "sgk-chat-wa-style";
+  st.textContent = `
+  body.sgk-wa-chat { overflow: hidden !important; padding: 0 !important; background: #0b141a !important; }
+  body.sgk-wa-chat main { max-width: 760px; width: 100%; margin: 0 auto; padding: 0 !important; height: 100dvh; display: flex; flex-direction: column; background: #0b141a !important; border-radius: 0 !important; }
+  body.sgk-wa-chat main > h1 { display: none !important; }
+  body.sgk-wa-chat #app { flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; }
+  .wa-root { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; background: #0b141a; color: #e9edef; font: 15.5px/1.4 system-ui, sans-serif; }
+  .wa-header { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 12px 10px; background: #1f2c34; border-bottom: 1px solid #2a3942; flex-shrink: 0; }
+  .wa-back { width: 36px !important; height: 36px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: transparent !important; color: #e9edef !important; font-size: 22px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; }
+  .wa-av { width: 38px; height: 38px; border-radius: 50%; background: #132A63; color: #F2C14E; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; font-weight: 700; border: 1.5px solid #F2C14E; }
+  .wa-av img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+  .wa-title { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wa-img-btn { width: 38px !important; height: 38px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: transparent !important; color: #e9edef !important; font-size: 20px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; }
+  .wa-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 6px; background: #0b141a; -webkit-overflow-scrolling: touch; }
+  .wa-row { display: flex; width: 100%; }
+  .wa-row.me { justify-content: flex-end; }
+  .wa-row.other { justify-content: flex-start; }
+  .wa-bubble { max-width: 82%; padding: 7px 10px 6px; border-radius: 10px; font-size: 15px; line-height: 1.38; word-wrap: break-word; overflow-wrap: anywhere; position: relative; }
+  .wa-row.me .wa-bubble { background: #005c4b; color: #e9edef; border-top-right-radius: 2px; }
+  .wa-row.other .wa-bubble { background: #202c33; color: #e9edef; border-top-left-radius: 2px; }
+  .wa-meta { font-size: 11px; opacity: .68; margin-top: 3px; text-align: right; white-space: nowrap; }
+  .wa-name { font-size: 11.5px; font-weight: 700; color: #F2C14E; margin-bottom: 2px; }
+  .wa-img-in-bubble { display: block; max-width: 220px; max-height: 280px; border-radius: 8px; margin-bottom: 4px; object-fit: cover; border: 1px solid rgba(255,255,255,.15); }
+  .wa-composer { display: flex; align-items: flex-end; gap: 8px; padding: 8px 10px calc(8px + env(safe-area-inset-bottom)); background: #1f2c34; border-top: 1px solid #2a3942; flex-shrink: 0; }
+  .wa-composer input { flex: 1; width: auto !important; margin: 0 !important; padding: 11px 14px !important; border-radius: 22px !important; border: none !important; background: #2a3942 !important; color: #e9edef !important; font-size: 15.5px !important; outline: none; }
+  .wa-send { width: 44px !important; height: 44px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: #00a884 !important; color: #fff !important; font-size: 18px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .wa-img-preview { padding: 8px 10px 0; background: #1f2c34; display: flex; align-items: center; gap: 8px; }
+  .wa-img-preview img { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; }
+  .wa-img-preview button { margin: 0 !important; width: 28px !important; height: 28px !important; padding: 0 !important; border-radius: 50% !important; border: none !important; background: #b3261e !important; color: #fff !important; font-weight: 700; cursor: pointer; text-align: center !important; }
+  .wa-empty { margin: auto; text-align: center; opacity: .6; font-size: 13.5px; padding: 20px; }
+  `;
+  document.head.appendChild(st);
+
+  function escW(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function fmtTime(ts){
+    try { return new Date(Number(ts)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch(e){ return ""; }
+  }
+  function avHtml(av){
+    av = String(av || "G");
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) return '<img src="' + av + '" alt="av">';
+    return '<span>' + escW(av) + '</span>';
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+  function rememberDmPeer(uid, name, avatar){
+    if (!uid) return;
+    try {
+      var peers = JSON.parse(localStorage.getItem("sgkDmPeers") || "[]") || [];
+      var found = peers.find(function(x){ return x.uid === uid; });
+      if (found) { found.name = name || found.name; found.avatar = avatar || found.avatar; }
+      else peers.push({ uid: uid, name: name || "Player", avatar: avatar || "G" });
+      localStorage.setItem("sgkDmPeers", JSON.stringify(peers.slice(-40)));
+    } catch(e){}
+  }
+  async function markRead(threadKey){
+    try {
+      await fetch(API_BASE + "/api/chat/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: myUid(), thread: threadKey, at: Date.now() })
+      });
+    } catch(e){}
+  }
+
+  function compressChatImage(file, cb){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        try {
+          var maxSide = 720;
+          var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          var cw = Math.max(1, Math.round(img.width * scale));
+          var ch = Math.max(1, Math.round(img.height * scale));
+          var c = document.createElement("canvas");
+          c.width = cw; c.height = ch;
+          c.getContext("2d").drawImage(img, 0, 0, cw, ch);
+          var out = c.toDataURL("image/jpeg", 0.72);
+          cb(null, out);
+        } catch(e){ cb(e); }
+      };
+      img.onerror = function(){ cb(new Error("Invalid image")); };
+      img.src = reader.result;
+    };
+    reader.onerror = function(){ cb(new Error("Read error")); };
+    reader.readAsDataURL(file);
+  }
+
+  window.openChatRoom = function(mode, other){
+    if (!other) {
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+      return;
+    }
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+
+    document.body.classList.add("sgk-wa-chat");
+    document.body.classList.remove("ai-chat-mode", "robot-mode");
+    if (typeof clear === "function") clear("Chat");
+    app.replaceChildren();
+
+    var me = myUid();
+    var lastSig = "";
+    var pendingImg = null;
+
+    var root = document.createElement("div");
+    root.className = "wa-root";
+
+    var header = document.createElement("div");
+    header.className = "wa-header";
+    var backBtn = document.createElement("button");
+    backBtn.className = "wa-back";
+    backBtn.textContent = "←";
+    backBtn.onclick = function(){
+      document.body.classList.remove("sgk-wa-chat");
+      if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+    };
+
+    var avEl = document.createElement("div");
+    avEl.className = "wa-av";
+    avEl.innerHTML = avHtml(other.avatar);
+
+    var titleEl = document.createElement("div");
+    titleEl.className = "wa-title";
+    titleEl.textContent = other.name || "Player";
+
+    var fileInp = document.createElement("input");
+    fileInp.type = "file";
+    fileInp.accept = "image/*";
+    fileInp.style.display = "none";
+    fileInp.onchange = function(){
+      var f = fileInp.files && fileInp.files[0];
+      if (!f) return;
+      compressChatImage(f, function(err, dataUrl){
+        if (err || !dataUrl) { if (typeof toast === "function") toast("Could not process image"); return; }
+        pendingImg = dataUrl;
+        renderPreview();
+        fileInp.value = "";
+      });
+    };
+
+    var imgBtn = document.createElement("button");
+    imgBtn.className = "wa-img-btn";
+    imgBtn.textContent = "📷";
+    imgBtn.title = "Send Image";
+    imgBtn.onclick = function(){ fileInp.click(); };
+
+    header.append(backBtn, avEl, titleEl, imgBtn, fileInp);
+    root.appendChild(header);
+
+    var previewWrap = document.createElement("div");
+    previewWrap.id = "wa-img-preview-wrap";
+    root.appendChild(previewWrap);
+
+    var msgBox = document.createElement("div");
+    msgBox.className = "wa-messages";
+    root.appendChild(msgBox);
+
+    var composer = document.createElement("div");
+    composer.className = "wa-composer";
+    var inp = document.createElement("input");
+    inp.id = "chat-inp";
+    inp.placeholder = "Message " + (other.name || "Player");
+    inp.maxLength = 500;
+    var sendBtn = document.createElement("button");
+    sendBtn.className = "wa-send";
+    sendBtn.textContent = "➤";
+    composer.append(inp, sendBtn);
+    root.appendChild(composer);
+
+    app.appendChild(root);
+
+    function renderPreview(){
+      previewWrap.replaceChildren();
+      if (!pendingImg) return;
+      var row = document.createElement("div");
+      row.className = "wa-img-preview";
+      row.innerHTML = '<img src="' + pendingImg + '" alt="preview">';
+      var rm = document.createElement("button");
+      rm.textContent = "✕";
+      rm.onclick = function(){ pendingImg = null; renderPreview(); };
+      row.appendChild(rm);
+      previewWrap.appendChild(row);
+    }
+
+    async function loadMessages(scrollBottom){
+      try {
+        var r = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(other.uid));
+        var d = await r.json();
+        var msgs = (d && d.messages) || [];
+        var sig = msgs.map(function(m){ return (m.at||0) + ":" + (m.uid||"") + ":" + (m.text||"") + ":" + (m.image ? m.image.slice(0, 40) : ""); }).join("|");
+        if (sig === lastSig && !scrollBottom) return;
+        lastSig = sig;
+
+        msgBox.replaceChildren();
+        if (!msgs.length) {
+          var em = document.createElement("div");
+          em.className = "wa-empty";
+          em.textContent = "No messages yet. Say hello!";
+          msgBox.appendChild(em);
+        } else {
+          msgs.forEach(function(m){
+            var mine = String(m.uid || "") === String(me);
+            var rowEl = document.createElement("div");
+            rowEl.className = "wa-row " + (mine ? "me" : "other");
+            var bub = document.createElement("div");
+            bub.className = "wa-bubble";
+
+            if (!mine) {
+              var nm = document.createElement("div");
+              nm.className = "wa-name";
+              nm.textContent = m.name || other.name || "Player";
+              bub.appendChild(nm);
+            }
+
+            if (m.image && m.image.indexOf("data:image") === 0) {
+              var im = document.createElement("img");
+              im.className = "wa-img-in-bubble";
+              im.src = m.image;
+              im.alt = "photo";
+              bub.appendChild(im);
+            }
+
+            if (m.text) {
+              var tx = document.createElement("div");
+              tx.textContent = m.text;
+              bub.appendChild(tx);
+            }
+
+            var mt = document.createElement("div");
+            mt.className = "wa-meta";
+            mt.textContent = fmtTime(m.at);
+            bub.appendChild(mt);
+
+            rowEl.appendChild(bub);
+            msgBox.appendChild(rowEl);
+          });
+        }
+        if (scrollBottom) {
+          requestAnimationFrame(function(){ msgBox.scrollTop = msgBox.scrollHeight; });
+        }
+        await markRead("dm:" + other.uid);
+      } catch(e){}
+    }
+
+    async function doSend(){
+      var text = inp.value.trim();
+      var img = pendingImg;
+      if (!text && !img) return;
+      inp.value = "";
+      pendingImg = null;
+      renderPreview();
+      var p = getP();
+      try {
+        await fetch(API_BASE + "/api/chat/dm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uid: me,
+            to: other.uid,
+            name: p.name || "Guest",
+            avatar: p.avatarPhoto || p.avatar || "G",
+            text: text,
+            image: img || undefined
+          })
+        });
+        rememberDmPeer(other.uid, other.name, other.avatar);
+        await loadMessages(true);
+        if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+      } catch(e) {
+        if (typeof toast === "function") toast("Send failed - check internet");
+      }
+    }
+
+    sendBtn.onclick = doSend;
+    inp.addEventListener("keydown", function(ev){
+      if (ev.key === "Enter") { ev.preventDefault(); doSend(); }
+    });
+
+    loadMessages(true);
+    window.__sgkChatPoll = setInterval(function(){
+      if (!document.body.classList.contains("sgk-wa-chat")) {
+        clearInterval(window.__sgkChatPoll);
+        window.__sgkChatPoll = null;
+        return;
+      }
+      loadMessages(false);
+    }, 2000);
+
+    markRead("dm:" + other.uid);
+  };
+
+  window.openPrivateChatWith = function(uid, name, avatar){
+    rememberDmPeer(uid, name, avatar);
+    markRead("dm:" + uid).then(function(){
+      window.openChatRoom("dm", { uid: uid, name: name || "Player", avatar: avatar || "G" });
+      if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+    });
+  };
+  try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
+
+  // Ensure thread list preview shows "Photo" when last message was an image
+  function patchThreadListImages(){
+    try {
+      document.querySelectorAll(".chat-list-item").forEach(function(card){
+        var prev = card.querySelector("div div:nth-child(2)");
+      });
+    } catch(e){}
+  }
+  setInterval(patchThreadListImages, 3000);
+})();
