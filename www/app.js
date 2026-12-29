@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 51;
+  window.SGK_FEATURE_VERSION = 53;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 51;
+  window.SGK_FEATURE_VERSION = 53;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 52;
+  window.SGK_FEATURE_VERSION = 53;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -8972,4 +8972,83 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 
   setTimeout(function(){ wrapCreateRoom(); wrapTeamCreate(); }, 900);
   setInterval(function(){ wrapCreateRoom(); wrapTeamCreate(); patchVisibleAvatars(); }, 1500);
+})();
+
+
+/* START_WELCOME_NAME_V53 */
+(function(){
+  if (window.__sgkStartWelcomeV53) return;
+  window.__sgkStartWelcomeV53 = true;
+
+  function escW(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+
+  function getProfileSafe(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+
+  function updateStartWelcome(){
+    try {
+      var startEl = document.getElementById("start");
+      if (!startEl) return;
+
+      var p = getProfileSafe();
+      var rawName = String(p.name || "").trim();
+      var isGuest = !p.accountUsername && (!rawName || rawName.toLowerCase() === "guest" || rawName.toLowerCase() === "guest player");
+      var niceName = rawName && rawName.toLowerCase() !== "guest" && rawName.toLowerCase() !== "guest player" ? rawName : "";
+
+      var subtitle = "Test your knowledge";
+      var welcomeLine = "";
+
+      if (niceName) {
+        welcomeLine = (isGuest ? "Welcome, " : "Welcome back, ") + niceName + " 🥰";
+      } else {
+        welcomeLine = "Welcome, Player ✨";
+      }
+
+      // Find the existing subtitle <p>
+      var ps = startEl.querySelectorAll("p");
+      if (ps && ps.length) {
+        ps[0].textContent = welcomeLine;
+        ps[0].style.fontWeight = "700";
+        ps[0].style.color = "#F2C14E";
+        ps[0].style.fontSize = "19px";
+        ps[0].style.marginTop = "8px";
+      }
+
+      // Add a small tagline line under it if not already added
+      if (!startEl.querySelector(".start-tagline")) {
+        var tag = document.createElement("p");
+        tag.className = "start-tagline";
+        tag.textContent = subtitle;
+        tag.style.color = "#cdd9f5";
+        tag.style.fontSize = "14.5px";
+        tag.style.marginTop = "4px";
+        if (ps && ps[0] && ps[0].parentNode) ps[0].parentNode.insertBefore(tag, ps[0].nextSibling);
+      }
+    } catch(e){}
+  }
+
+  setInterval(updateStartWelcome, 900);
+  document.addEventListener("DOMContentLoaded", updateStartWelcome);
+  setTimeout(updateStartWelcome, 300);
+  setTimeout(updateStartWelcome, 1200);
+
+  // Also refresh when returning to Start screen via "Go back to Start"
+  document.addEventListener("click", function(ev){
+    try {
+      var b = ev.target;
+      while (b && b !== document.body && b.tagName !== "BUTTON") b = b.parentElement;
+      if (!b) return;
+      var t = (b.textContent || "").trim();
+      if (/Back to Start|Go back to Start/i.test(t)) {
+        setTimeout(updateStartWelcome, 200);
+      }
+    } catch(e){}
+  }, true);
 })();

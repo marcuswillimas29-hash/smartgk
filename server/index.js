@@ -325,8 +325,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 52,
-    featureNotes: "Profile picture everywhere (leaderboard, friends, team, robot) and custom room subject selection + 1-20 questions."
+    featureVersion: 53,
+    featureNotes: "Start screen now greets the player by name with a cute welcome message."
   });
 });
 
