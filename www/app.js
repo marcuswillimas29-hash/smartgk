@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 53;
+  window.SGK_FEATURE_VERSION = 54;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 53;
+  window.SGK_FEATURE_VERSION = 54;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 53;
+  window.SGK_FEATURE_VERSION = 54;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9049,6 +9049,63 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
       if (/Back to Start|Go back to Start/i.test(t)) {
         setTimeout(updateStartWelcome, 200);
       }
+    } catch(e){}
+  }, true);
+})();
+
+
+/* START_WELCOME_EMOJI_V54 */
+(function(){
+  if (window.__sgkStartEmojiV54) return;
+  window.__sgkStartEmojiV54 = true;
+
+  function getProfileSafe(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+
+  function updateStartWelcomeEmoji(){
+    try {
+      var startEl = document.getElementById("start");
+      if (!startEl) return;
+
+      var p = getProfileSafe();
+      var rawName = String(p.name || "").trim();
+      var isGuest = !p.accountUsername && (!rawName || rawName.toLowerCase() === "guest" || rawName.toLowerCase() === "guest player");
+      var niceName = rawName && rawName.toLowerCase() !== "guest" && rawName.toLowerCase() !== "guest player" ? rawName : "";
+
+      var ps = startEl.querySelectorAll("p");
+      if (!ps || !ps.length) return;
+
+      // Only touch the first paragraph which holds the welcome line
+      var line = "";
+      if (niceName) {
+        line = (isGuest ? "\uD83E\uDD70 Welcome, " : "\uD83E\uDD70 Welcome back, ") + niceName;
+      } else {
+        line = "\u2728 Welcome, Player";
+      }
+
+      ps[0].textContent = line;
+      ps[0].style.fontWeight = "700";
+      ps[0].style.color = "#F2C14E";
+      ps[0].style.fontSize = "19px";
+      ps[0].style.marginTop = "8px";
+    } catch(e){}
+  }
+
+  setInterval(updateStartWelcomeEmoji, 900);
+  document.addEventListener("DOMContentLoaded", updateStartWelcomeEmoji);
+  setTimeout(updateStartWelcomeEmoji, 300);
+  setTimeout(updateStartWelcomeEmoji, 1200);
+
+  document.addEventListener("click", function(ev){
+    try {
+      var b = ev.target;
+      while (b && b !== document.body && b.tagName !== "BUTTON") b = b.parentElement;
+      if (!b) return;
+      var t = (b.textContent || "").trim();
+      if (/Back to Start|Go back to Start/i.test(t)) setTimeout(updateStartWelcomeEmoji, 200);
     } catch(e){}
   }, true);
 })();
