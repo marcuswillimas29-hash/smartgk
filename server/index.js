@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 64,
-    featureNotes: "Facebook-style chat: newest messages on top, private chat list with unread badges, read clears badge to zero, sender name shown in Lobby."
+    featureVersion: 65,
+    featureNotes: "Chat badge now counts number of people/chats with unread messages, not total messages."
   });
 });
 

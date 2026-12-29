@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 64;
+  window.SGK_FEATURE_VERSION = 65;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 64;
+  window.SGK_FEATURE_VERSION = 65;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 64;
+  window.SGK_FEATURE_VERSION = 65;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9459,7 +9459,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkHomeChatV62) return;
   window.__sgkHomeChatV62 = true;
 
-  window.SGK_FEATURE_VERSION = 64;
+  window.SGK_FEATURE_VERSION = 65;
 
   function chatMenuOpen(){
     if (typeof window.chatMenu === "function") { window.chatMenu(); return; }
@@ -9988,4 +9988,113 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 
   // Expose a manual refresh + override any earlier unread checker to respect seen timestamps
   window.sgkCheckChatUnreadNow = function(){ try { if (typeof checkMessages === "function") {} } catch(e){} };
+})();
+
+
+/* CHAT_COUNT_PEOPLE_V65 */
+(function(){
+  if (window.__sgkChatPeopleV65) return;
+  window.__sgkChatPeopleV65 = true;
+
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return p.syncId;
+  }
+  function getSeen(key){
+    try { return Number(localStorage.getItem("sgkSeen_" + key) || "0"); } catch(e){ return 0; }
+  }
+  function getDmPeers(){
+    try { return JSON.parse(localStorage.getItem("sgkDmPeers") || "[]") || []; } catch(e){ return []; }
+  }
+
+  function setHomeBadge(count){
+    try {
+      document.querySelectorAll("button").forEach(function(b){
+        var t = (b.textContent || "");
+        if (/Chat with Players/i.test(t)) {
+          var old = b.querySelector(".sgk-chat-badge");
+          if (count > 0) {
+            if (!old) {
+              old = document.createElement("span");
+              old.className = "sgk-chat-badge";
+              b.appendChild(old);
+            }
+            old.textContent = String(count);
+          } else if (old) old.remove();
+        }
+      });
+    } catch(e){}
+  }
+
+  // Count distinct people with unread messages (not total messages)
+  async function recountChatPeople(){
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      var me = myUid();
+      var peopleCount = 0;
+
+      // 1) Lobby: if any new message from anyone else, count as 1 chat (Lobby)
+      try {
+        var r1 = await fetch(API_BASE + "/api/chat/global");
+        var d1 = await r1.json();
+        var gmsgs = (d1 && d1.messages) || [];
+        var seenGlobal = getSeen("global_" + me);
+        var freshGlobal = gmsgs.filter(function(m){ return m && m.at > seenGlobal && String(m.uid || "") !== String(me); });
+        if (freshGlobal.length > 0) peopleCount += 1;
+      } catch(e){}
+
+      // 2) Private chats: count each peer who has at least 1 unread message
+      var peers = getDmPeers();
+      for (var i = 0; i < peers.length; i++) {
+        var p = peers[i];
+        if (!p || !p.uid || p.uid === me) continue;
+        try {
+          var r2 = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(p.uid));
+          var d2 = await r2.json();
+          var msgs = (d2 && d2.messages) || [];
+          var seenKey = "dm_" + me + "_" + p.uid;
+          var seenTs = getSeen(seenKey);
+          var fresh = msgs.filter(function(m){ return m && m.at > seenTs && String(m.uid || "") === String(p.uid); });
+          if (fresh.length > 0) peopleCount += 1;
+        } catch(e){}
+      }
+
+      setHomeBadge(peopleCount);
+    } catch(e){}
+  }
+
+  window.sgkRecountChatPeople = recountChatPeople;
+
+  // Also patch Private Chats list so each row shows only "1" if unread (count of chat, not message count)
+  function patchPrivateListBadges(){
+    try {
+      document.querySelectorAll(".sgk-dm-badge").forEach(function(b){
+        if (b.textContent && Number(b.textContent) > 1) {
+          b.textContent = "1";
+        }
+      });
+    } catch(e){}
+  }
+
+  // Re-run after chat UI renders, every few seconds
+  setInterval(function(){
+    recountChatPeople();
+    patchPrivateListBadges();
+  }, 4000);
+
+  setTimeout(function(){ recountChatPeople(); patchPrivateListBadges(); }, 1500);
+
+  // Also recount when user opens chat or clicks read
+  document.addEventListener("click", function(){
+    setTimeout(function(){ recountChatPeople(); patchPrivateListBadges(); }, 700);
+  }, true);
 })();
