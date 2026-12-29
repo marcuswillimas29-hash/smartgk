@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 61;
+  window.SGK_FEATURE_VERSION = 63;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 61;
+  window.SGK_FEATURE_VERSION = 63;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 61;
+  window.SGK_FEATURE_VERSION = 63;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9459,7 +9459,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkHomeChatV62) return;
   window.__sgkHomeChatV62 = true;
 
-  window.SGK_FEATURE_VERSION = 62;
+  window.SGK_FEATURE_VERSION = 63;
 
   function chatMenuOpen(){
     if (typeof window.chatMenu === "function") { window.chatMenu(); return; }
@@ -9527,4 +9527,217 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   setInterval(swapHomeButtons, 700);
   document.addEventListener("DOMContentLoaded", swapHomeButtons);
   setTimeout(swapHomeButtons, 300);
+})();
+
+
+/* CHAT_UNREAD_BADGE_V63 */
+(function(){
+  if (window.__sgkChatBadgeV63) return;
+  window.__sgkChatBadgeV63 = true;
+
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return p.syncId;
+  }
+  function getSeen(key){
+    try { return Number(localStorage.getItem("sgkSeen_" + key) || "0"); } catch(e){ return 0; }
+  }
+  function setSeen(key, ts){
+    try { localStorage.setItem("sgkSeen_" + key, String(ts)); } catch(e){}
+  }
+
+  var st = document.createElement("style");
+  st.id = "sgk-chat-badge-style";
+  st.textContent = `
+  .sgk-chat-badge{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#dc2626;color:#fff;font-size:11.5px;font-weight:800;margin-left:8px;vertical-align:middle}
+  #sgk-chat-toast{position:fixed;left:8px;right:8px;top:calc(58px + env(safe-area-inset-top));z-index:19990;background:#132A63;color:#fff;border:2px solid #F2C14E;border-radius:12px;padding:10px 12px;box-shadow:0 8px 26px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center;animation:sgkCtIn .25s ease both;cursor:pointer}
+  @keyframes sgkCtIn{from{transform:translateY(-16px);opacity:0}to{transform:translateY(0);opacity:1}}
+  #sgk-chat-toast .ct-ic{width:34px;height:34px;border-radius:50%;background:#F2C14E;color:#132A63;display:grid;place-items:center;font-size:17px;flex-shrink:0}
+  #sgk-chat-toast .ct-title{font-weight:800;font-size:13.5px;color:#F2C14E}
+  #sgk-chat-toast .ct-sub{font-size:12px;color:rgba(255,255,255,.88);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  `;
+  document.head.appendChild(st);
+
+  function showToast(title, body, onclick){
+    var old = document.getElementById("sgk-chat-toast");
+    if (old) old.remove();
+    var el = document.createElement("div");
+    el.id = "sgk-chat-toast";
+    el.innerHTML =
+      '<div class="ct-ic">&#128172;</div>' +
+      '<div style="flex:1;min-width:0">' +
+        '<div class="ct-title">' + title + '</div>' +
+        '<div class="ct-sub">' + body + '</div>' +
+      '</div>';
+    el.onclick = function(){
+      el.remove();
+      if (typeof onclick === "function") onclick();
+    };
+    document.body.appendChild(el);
+    setTimeout(function(){ try { el.remove(); } catch(e){} }, 5200);
+  }
+
+  function updateBadges(totalUnread){
+    try {
+      document.querySelectorAll("button").forEach(function(b){
+        var t = (b.textContent || "");
+        if (/Chat with Players/i.test(t)) {
+          var old = b.querySelector(".sgk-chat-badge");
+          if (totalUnread > 0) {
+            if (!old) {
+              old = document.createElement("span");
+              old.className = "sgk-chat-badge";
+              b.appendChild(old);
+            }
+            old.textContent = String(totalUnread);
+          } else if (old) old.remove();
+        }
+      });
+    } catch(e){}
+  }
+
+  var lastToastSig = "";
+
+  async function checkMessages(){
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      var me = myUid();
+      var seenGlobal = getSeen("global_" + me);
+      var unread = 0;
+      var toast = null;
+
+      // Global lobby
+      var r1 = await fetch(API_BASE + "/api/chat/global");
+      var d1 = await r1.json();
+      var gmsgs = (d1 && d1.messages) || [];
+      var newGlobal = gmsgs.filter(function(m){ return m && m.at > seenGlobal && String(m.uid || "") !== String(me); });
+      unread += newGlobal.length;
+      if (newGlobal.length) {
+        var lastG = newGlobal[newGlobal.length - 1];
+        toast = {
+          sig: "g:" + newGlobal.length + ":" + (lastG.at || 0),
+          title: newGlobal.length + " new message" + (newGlobal.length > 1 ? "s" : "") + " in Lobby",
+          body: (lastG.name || "Player") + ": " + (lastG.text || ""),
+          onclick: function(){
+            setSeen("global_" + me, Date.now());
+            if (typeof window.chatMenu === "function") window.chatMenu();
+          }
+        };
+      }
+
+      // Check recent DMs: read chat history list stored locally when users chat
+      var dmPeers = [];
+      try { dmPeers = JSON.parse(localStorage.getItem("sgkDmPeers") || "[]"); } catch(e){}
+      // Also check common players list for new DMs if not tracked
+      if (!dmPeers.length) {
+        try {
+          var rp = await fetch(API_BASE + "/api/chat/players");
+          var dp = await rp.json();
+          (dp.players || []).slice(0, 20).forEach(function(p){
+            if (p && p.uid && p.uid !== me) dmPeers.push({ uid: p.uid, name: p.name || "Player" });
+          });
+        } catch(e){}
+      }
+
+      var dmUnreadTotal = 0;
+      for (var i = 0; i < dmPeers.length; i++) {
+        var peer = dmPeers[i];
+        if (!peer || !peer.uid || peer.uid === me) continue;
+        var r2 = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(peer.uid));
+        var d2 = await r2.json();
+        var msgs = (d2 && d2.messages) || [];
+        var seenKey = "dm_" + me + "_" + peer.uid;
+        var seenTs = getSeen(seenKey);
+        var fresh = msgs.filter(function(m){ return m && m.at > seenTs && String(m.uid || "") === String(peer.uid); });
+        if (fresh.length) {
+          dmUnreadTotal += fresh.length;
+          unread += fresh.length;
+          var lastM = fresh[fresh.length - 1];
+          toast = {
+            sig: "dm:" + peer.uid + ":" + fresh.length + ":" + (lastM.at || 0),
+            title: "New private message from " + (peer.name || lastM.name || "Player"),
+            body: lastM.text || "",
+            onclick: function(pUid, pName, pAv){
+              return function(){
+                setSeen("dm_" + me + "_" + pUid, Date.now());
+                if (typeof window.openPrivateChatWith === "function") {
+                  window.openPrivateChatWith(pUid, pName, pAv || "G");
+                } else if (typeof window.chatMenu === "function") {
+                  window.chatMenu();
+                }
+              };
+            }(peer.uid, peer.name || lastM.name, lastM.avatar)
+          };
+        }
+      }
+
+      updateBadges(unread);
+
+      if (toast && toast.sig !== lastToastSig) {
+        lastToastSig = toast.sig;
+        // Don't show popup if already inside chat screen
+        var inChat = document.getElementById("chat-box");
+        if (!inChat) showToast(toast.title, toast.body, toast.onclick);
+      }
+    } catch(e){}
+  }
+
+  // Track last seen when opening chats
+  var origOpenGlobal = window.chatMenu;
+  if (typeof origOpenGlobal === "function" && !window.__sgkChatMenuSeenWrapped) {
+    window.__sgkChatMenuSeenWrapped = true;
+    window.chatMenu = function(){
+      var me = myUid();
+      setSeen("global_" + me, Date.now());
+      return origOpenGlobal.apply(this, arguments);
+    };
+    try { chatMenu = window.chatMenu; } catch(e){}
+  }
+
+  // Also mark DM seen when private chat opens
+  if (typeof window.openPrivateChatWith === "function" && !window.__sgkDmSeenWrapped) {
+    window.__sgkDmSeenWrapped = true;
+    var origPrivate = window.openPrivateChatWith;
+    window.openPrivateChatWith = function(uid, name, avatar){
+      var me = myUid();
+      setSeen("dm_" + me + "_" + uid, Date.now());
+      return origPrivate.apply(this, arguments);
+    };
+  }
+
+  // Remember DM peers when they message or when we open DM
+  try {
+    var origFetch2 = window.fetch;
+    if (!window.__sgkDmPeerFetchWrapped) {
+      window.__sgkDmPeerFetchWrapped = true;
+      window.fetch = function(url, opts){
+        try {
+          if (typeof url === "string" && url.indexOf("/api/chat/dm") >= 0 && opts && typeof opts.body === "string") {
+            var b = JSON.parse(opts.body);
+            if (b && b.to) {
+              var peers = [];
+              try { peers = JSON.parse(localStorage.getItem("sgkDmPeers") || "[]"); } catch(e){}
+              if (!peers.some(function(x){ return x.uid === b.to; })) {
+                peers.push({ uid: b.to, name: b.to });
+                localStorage.setItem("sgkDmPeers", JSON.stringify(peers.slice(-30)));
+              }
+            }
+          }
+        } catch(e){}
+        return origFetch2.apply(this, arguments);
+      };
+    }
+  } catch(e){}
+
+  setTimeout(checkMessages, 2500);
+  setInterval(checkMessages, 5000);
 })();
