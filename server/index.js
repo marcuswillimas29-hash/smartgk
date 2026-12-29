@@ -325,8 +325,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 51,
-    featureNotes: "Score prompt after every quiz/level: Normal, Robot, Friends, Team. Avatar and points add to leaderboard."
+    featureVersion: 52,
+    featureNotes: "Profile picture everywhere (leaderboard, friends, team, robot) and custom room subject selection + 1-20 questions."
   });
 });
 
@@ -350,50 +350,69 @@ function sanitizeRoom(room) {
 }
 
 app.post("/api/room/create", async (req, res) => {
-  const { uid, name, avatar, category, count } = req.body || {};
+  const body = req.body || {};
+  const uid = body.uid, name = body.name, avatar = body.avatar;
   if (!uid || !name) return res.status(400).json({ error: "uid and name required" });
+
+  let cats = [];
+  if (Array.isArray(body.categories) && body.categories.length) {
+    cats = body.categories.map(function (c) { return String(c).trim(); }).filter(Boolean);
+  } else if (body.category && body.category !== "Mixed") {
+    cats = [String(body.category).trim()];
+  } else {
+    cats = ["Mixed"];
+  }
+  if (cats.indexOf("Mixed") >= 0) cats = ["Mixed"];
+
+  const n = Math.min(20, Math.max(1, Number(body.count) || 5));
+
   try {
     const pack = await getMergedPack();
-    const cats = category === "Mixed" ? Object.keys(pack) : [category];
+    const wanted = cats[0] === "Mixed" ? Object.keys(pack) : cats;
     let pool = [];
-    for (const c of cats) {
+    for (const c of wanted) {
       if (pack[c]) pack[c].forEach(function (item) { pool.push([item[0], item[1], item[2], item[3], item[4], c]); });
     }
-    if (!pool.length) return res.status(400).json({ error: "No questions in that category" });
-    const n = Math.min(Math.max(Number(count) || 5, 3), 10);
+    if (!pool.length) return res.status(400).json({ error: "No questions in selected categories" });
+
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
-      [pool[i], pool[j]] = [pool[j], pool[i]];
+      const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
     }
     const questions = pool.slice(0, n).map(function (q) {
       const correct = q[1];
       const opts = [correct, q[2], q[3], q[4]];
       for (let i = opts.length - 1; i > 0; i--) {
         const j = Math.floor(Math.random() * (i + 1));
-        [opts[i], opts[j]] = [opts[j], opts[i]];
+        const tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp;
       }
-      return { q: q[0], opts: opts, a: opts.indexOf(correct), cat: q[5] || category || "Quiz" };
+      return { q: q[0], opts: opts, a: opts.indexOf(correct), cat: q[5] || cats[0] || "Quiz" };
     });
 
     let code = null;
-    for (let tries = 0; tries < 10; tries++) {
+    for (let tries = 0; tries < 12; tries++) {
       const tryCode = genRoomCode();
-      const exists = await redis.get(ROOM_PREFIX + tryCode);
+      const exists = await redis.get("smartgk:room:" + tryCode);
       if (!exists) { code = tryCode; break; }
     }
     if (!code) return res.status(500).json({ error: "Could not generate room code" });
+
+    let av = String(avatar || "G");
+    if (av.indexOf("data:image") === 0) av = av.slice(0, 45000); else av = av.slice(0, 16);
 
     const room = {
       code: code,
       hostUid: uid,
       hostName: name,
+      hostAvatar: av,
       status: "waiting",
-      category: category || "Mixed",
+      category: cats[0] === "Mixed" ? "Mixed" : cats.join(", "),
+      categories: cats,
       totalQuestions: n,
       currentIndex: 0,
       questions: questions,
       players: {
-        [uid]: { uid: uid, name: name, avatar: avatar || "🎓", score: 0, answered: false, lastCorrect: null }
+        [uid]: { uid: uid, name: name, avatar: av, score: 0, answered: false, lastCorrect: null }
       },
       questionStartedAt: null,
       questionTimeLimit: 20,
@@ -401,14 +420,13 @@ app.post("/api/room/create", async (req, res) => {
       createdAt: Date.now()
     };
 
-    await redis.set(ROOM_PREFIX + code, room, { ex: 7200 });
+    await redis.set("smartgk:room:" + code, room, { ex: 7200 });
     res.json({ ok: true, code: code, room: sanitizeRoom(room) });
   } catch (e) {
     console.error("room create error:", e);
     res.status(500).json({ error: "create room failed" });
   }
 });
-
 app.post("/api/room/join", async (req, res) => {
   const { code, uid, name, avatar } = req.body || {};
   if (!code || !uid || !name) return res.status(400).json({ error: "code, uid, name required" });
@@ -975,17 +993,30 @@ app.post("/api/team/create", async (req, res) => {
   const body = req.body || {};
   const uid = body.uid, name = body.name, avatar = body.avatar;
   if (!uid || !name) return res.status(400).json({ error: "uid and name required" });
+
   const tc = Math.min(4, Math.max(2, Number(body.teamCount) || 2));
   const ppt = Math.min(4, Math.max(1, Number(body.playersPerTeam) || 2));
+  const n = Math.min(20, Math.max(1, Number(body.count) || 5));
+
+  let cats = [];
+  if (Array.isArray(body.categories) && body.categories.length) {
+    cats = body.categories.map(function (c) { return String(c).trim(); }).filter(Boolean);
+  } else if (body.category && body.category !== "Mixed") {
+    cats = [String(body.category).trim()];
+  } else {
+    cats = ["Mixed"];
+  }
+  if (cats.indexOf("Mixed") >= 0) cats = ["Mixed"];
+
   try {
     const pack = await getMergedPack();
-    const cats = body.category === "Mixed" ? Object.keys(pack) : [body.category];
+    const wanted = cats[0] === "Mixed" ? Object.keys(pack) : cats;
     let pool = [];
-    for (const c of cats) {
+    for (const c of wanted) {
       if (pack[c]) pack[c].forEach(function (it) { pool.push([it[0], it[1], it[2], it[3], it[4], c]); });
     }
-    if (!pool.length) return res.status(400).json({ error: "No questions in that category" });
-    const n = Math.min(Math.max(Number(body.count) || 5, 3), 10);
+    if (!pool.length) return res.status(400).json({ error: "No questions in selected categories" });
+
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
@@ -997,7 +1028,7 @@ app.post("/api/team/create", async (req, res) => {
         const j = Math.floor(Math.random() * (i + 1));
         const tmp = opts[i]; opts[i] = opts[j]; opts[j] = tmp;
       }
-      return { q: q[0], opts: opts, a: opts.indexOf(correct), cat: q[5] || body.category || "Quiz" };
+      return { q: q[0], opts: opts, a: opts.indexOf(correct), cat: q[5] || cats[0] || "Quiz" };
     });
 
     let matchCode = null;
@@ -1008,6 +1039,9 @@ app.post("/api/team/create", async (req, res) => {
     }
     if (!matchCode) return res.status(500).json({ error: "Could not generate code" });
 
+    let av = String(avatar || "G");
+    if (av.indexOf("data:image") === 0) av = av.slice(0, 45000); else av = av.slice(0, 16);
+
     const letters = ["A", "B", "C", "D"].slice(0, tc);
     const teams = {}, chat = {};
     for (const letter of letters) {
@@ -1017,7 +1051,7 @@ app.post("/api/team/create", async (req, res) => {
         headUid: letter === "A" ? uid : null,
         headName: letter === "A" ? name : null,
         score: 0,
-        members: letter === "A" ? ({}[uid] = { uid: uid, name: name, avatar: avatar || "G" }, { [uid]: { uid: uid, name: name, avatar: avatar || "G", joinedAt: Date.now() } }) : {},
+        members: letter === "A" ? { [uid]: { uid: uid, name: name, avatar: av, joinedAt: Date.now() } } : {},
         answer: null,
         answerText: null,
         answeredAt: null,
@@ -1032,7 +1066,8 @@ app.post("/api/team/create", async (req, res) => {
       hostUid: uid,
       hostName: name,
       status: "waiting",
-      category: body.category || "Mixed",
+      category: cats[0] === "Mixed" ? "Mixed" : cats.join(", "),
+      categories: cats,
       totalQuestions: n,
       currentIndex: 0,
       questions: questions,
@@ -1053,7 +1088,6 @@ app.post("/api/team/create", async (req, res) => {
     res.status(500).json({ error: "create failed" });
   }
 });
-
 app.post("/api/team/join-head", async (req, res) => {
   const body = req.body || {};
   if (!body.matchCode || !body.uid || !body.name) return res.status(400).json({ error: "matchCode, uid, name required" });

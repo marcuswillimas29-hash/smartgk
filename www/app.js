@@ -8713,3 +8713,263 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   // Also expose a manual helper
   window.sgkShowScorePrompt = openPrompt;
 })();
+
+
+/* AVATAR_EVERYWHERE_V52 */
+(function(){
+  if (window.__sgkAvatarEverywhereV52) return;
+  window.__sgkAvatarEverywhereV52 = true;
+
+  window.SGK_FEATURE_VERSION = 52;
+
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function avatarVal(p){
+    p = p || getP();
+    return p.avatarPhoto || p.avatar || "G";
+  }
+  function avatarHTML(p, size){
+    var av = avatarVal(p);
+    var s = size || 30;
+    if (String(av).indexOf("data:image") === 0 || String(av).indexOf("http") === 0) {
+      return '<img src="' + av + '" alt="avatar" style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle;border:2px solid var(--pen)">';
+    }
+    return '<span style="display:inline-flex;width:' + s + 'px;height:' + s + 'px;align-items:center;justify-content:center;font-size:' + Math.round(s * 0.7) + 'px;vertical-align:middle">' + String(av).replace(/[&<>"]/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]; }) + '</span>';
+  }
+
+  // Always send latest avatar/name/uid with score and live pings
+  var origFetch = window.fetch;
+  if (!window.__sgkAvatarFetchV52) {
+    window.__sgkAvatarFetchV52 = true;
+    window.fetch = function(url, opts){
+      try {
+        if (typeof url === "string" && opts && typeof opts.body === "string" &&
+            (url.indexOf("/api/score") >= 0 || url.indexOf("/api/live/ping") >= 0 || url.indexOf("/api/room/join") >= 0 || url.indexOf("/api/team/join") >= 0)) {
+          var b = JSON.parse(opts.body);
+          var p = getP();
+          if (!b.avatar) b.avatar = avatarVal(p);
+          if (!b.name && p.name) b.name = p.name;
+          if (!b.uid && p.syncId) b.uid = p.syncId;
+          opts.body = JSON.stringify(b);
+        }
+      } catch(e){}
+      return origFetch.apply(this, arguments);
+    };
+  }
+
+  // Repair avatars on Friend Rooms / Team screens / Leaderboard rows using latest profile
+  function patchVisibleAvatars(){
+    try {
+      var p = getP();
+      var av = avatarVal(p);
+      var myName = String(p.name || "").trim().toLowerCase();
+      if (!myName) return;
+
+      function fixSpan(el){
+        if (!el) return;
+        var first = el.querySelector(".profile-top > span:first-child");
+        if (!first) return;
+        var target = first.querySelector("span, img");
+        if (!target) return;
+        var html;
+        if (String(av).indexOf("data:image") === 0 || String(av).indexOf("http") === 0) {
+          var img = target.tagName === "IMG" ? target : document.createElement("img");
+          img.src = av;
+          img.className = "lb-avatar-img";
+          img.style.cssText = "width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;border:2px solid var(--pen);margin-right:6px";
+          if (target.tagName !== "IMG") target.replaceWith(img);
+        } else {
+          if (target.tagName === "IMG") {
+            var sp = document.createElement("span");
+            sp.textContent = av;
+            sp.style.marginRight = "6px";
+            target.replaceWith(sp);
+          } else {
+            target.textContent = av;
+          }
+        }
+      }
+
+      // Leaderboard rows + live rows where my name appears
+      document.querySelectorAll(".profile-card, .item-card, .team-res-card").forEach(function(card){
+        var txt = (card.innerText || "").toLowerCase();
+        if (txt.indexOf(myName) >= 0) fixSpan(card);
+      });
+    } catch(e){}
+  }
+
+  setInterval(patchVisibleAvatars, 900);
+
+  // ---------------- Custom room create UI with multi-subject + 1-20 count ----------------
+  window.__sgkRoomCategoriesUI = function(container, defaults){
+    try {
+      var cats = ["Math", "Science", "English", "History"];
+      var selected = new Set(defaults && defaults.categories ? defaults.categories : []);
+      var count = defaults && defaults.count ? defaults.count : 5;
+
+      var wrap = document.createElement("div");
+      wrap.style.cssText = "margin-top:10px;display:flex;flex-direction:column;gap:10px";
+
+      var title = document.createElement("p");
+      title.textContent = "Choose subjects (tap to select one or more):";
+      title.style.margin = "0";
+      wrap.appendChild(title);
+
+      var chipRow = document.createElement("div");
+      chipRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px";
+      cats.forEach(function(cat){
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = cat;
+        b.dataset.cat = cat;
+        b.style.cssText = "width:auto;margin:0;padding:8px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:600;cursor:pointer;text-align:center";
+        if (selected.has(cat)) { b.style.background = "#132A63"; b.style.color = "#F2C14E"; b.style.borderColor = "#F2C14E"; }
+        b.onclick = function(){
+          if (selected.has(cat)) { selected.delete(cat); b.style.background = "var(--card)"; b.style.color = "var(--ink)"; b.style.borderColor = "var(--line)"; }
+          else { selected.add(cat); b.style.background = "#132A63"; b.style.color = "#F2C14E"; b.style.borderColor = "#F2C14E"; }
+        };
+        chipRow.appendChild(b);
+      });
+      wrap.appendChild(chipRow);
+
+      var mixedBtn = document.createElement("button");
+      mixedBtn.type = "button";
+      mixedBtn.textContent = "Use Mixed (all subjects)";
+      mixedBtn.style.cssText = "width:auto;margin:0;padding:8px 12px;border-radius:999px;border:1.5px solid #F2C14E;background:var(--card);color:var(--ink);font-size:13.5px;font-weight:700;cursor:pointer;text-align:left";
+      mixedBtn.onclick = function(){
+        if (selected.size) {
+          selected.clear();
+          chipRow.querySelectorAll("button").forEach(function(x){ x.style.background = "var(--card)"; x.style.color = "var(--ink)"; x.style.borderColor = "var(--line)"; });
+        } else {
+          selected.add("__MIXED__");
+        }
+      };
+      wrap.appendChild(mixedBtn);
+
+      var countLabel = document.createElement("p");
+      countLabel.textContent = "Number of questions (1 - 20): " + count;
+      countLabel.style.margin = "4px 0 0";
+      wrap.appendChild(countLabel);
+
+      var range = document.createElement("input");
+      range.type = "range";
+      range.min = "1";
+      range.max = "20";
+      range.step = "1";
+      range.value = String(count);
+      range.style.width = "100%";
+      range.oninput = function(){ count = Number(range.value) || 5; countLabel.textContent = "Number of questions (1 - 20): " + count; };
+      wrap.appendChild(range);
+
+      container.appendChild(wrap);
+
+      return {
+        getCategories: function(){
+          if (!selected.size) return ["Mixed"];
+          if (selected.has("__MIXED__")) return ["Mixed"];
+          return Array.from(selected);
+        },
+        getCount: function(){ return count; }
+      };
+    } catch(e){
+      return { getCategories: function(){ return ["Mixed"]; }, getCount: function(){ return 5; } };
+    }
+  };
+
+  // Wrap createRoomScreen if present to allow multi-subject + 1-20
+  function wrapCreateRoom(){
+    if (typeof window.createRoomScreen !== "function") return;
+    if (window.createRoomScreen.__v52) return;
+    var orig = window.createRoomScreen;
+    window.createRoomScreen = function(){
+      clear("Create Room");
+      add("p", "Pick one or more subjects, then number of questions (1-20). Share the code with friends.");
+      var holder = document.createElement("div");
+      app.appendChild(holder);
+      var ui = window.__sgkRoomCategoriesUI(holder, { categories: [], count: 5 });
+
+      btn("Create Room", async function(){
+        var cats = ui.getCategories();
+        var cnt = ui.getCount();
+        try {
+          var res = await api("/api/room/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              uid: (typeof mpGetUid === "function") ? mpGetUid() : ((getP().syncId) || ""),
+              name: (getP().name) || "Guest",
+              avatar: avatarVal(getP()),
+              categories: cats,
+              category: cats[0],
+              count: cnt
+            })
+          });
+          window.mpRoom = res.room;
+          if (typeof showLobby === "function") showLobby();
+        } catch(e) { toast("Create failed: " + (e.message || "")); }
+      }, "main");
+      btn("Go back", multiplayerMenu);
+    };
+    window.createRoomScreen.__v52 = true;
+    try { createRoomScreen = window.createRoomScreen; } catch(e){}
+  }
+
+  // Wrap teamCreateScreen similarly
+  function wrapTeamCreate(){
+    if (typeof window.createRoomScreen !== "function" && typeof window.createRoomScreen !== "function") {}
+    if (typeof window.teamCreateScreen !== "function") return;
+    if (window.teamCreateScreen.__v52) return;
+    var origT = window.teamCreateScreen;
+    window.teamCreateScreen = function(){
+      clear("Create Team Match");
+      add("p", "You will be Team A Head. Pick subjects (1-20 questions) and team settings.");
+      var holder = document.createElement("div");
+      app.appendChild(holder);
+      var ui = window.__sgkRoomCategoriesUI(holder, { categories: [], count: 5 });
+
+      add("p", "Number of teams:");
+      var teamSel = document.createElement("select");
+      teamSel.style.cssText = "width:100%;margin-top:6px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+      [2,3,4].forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n + " teams"; teamSel.append(o); });
+      app.append(teamSel);
+
+      add("p", "Players per team:");
+      var pptSel = document.createElement("select");
+      pptSel.style.cssText = "width:100%;margin-top:6px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+      [1,2,3,4].forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n + " player" + (n>1?"s":""); pptSel.append(o); });
+      app.append(pptSel);
+
+      btn("Create Team Match", async function(){
+        var cats = ui.getCategories();
+        var cnt = ui.getCount();
+        try {
+          var res = await api("/api/team/create", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              uid: (typeof teamGetUid === "function") ? teamGetUid() : ((getP().syncId) || ""),
+              name: (getP().name) || "Guest",
+              avatar: avatarVal(getP()),
+              categories: cats,
+              category: cats[0],
+              count: cnt,
+              teamCount: Number(teamSel.value),
+              playersPerTeam: Number(pptSel.value)
+            })
+          });
+          window.teamRoom = res.room;
+          if (typeof showTeamLobby === "function") showTeamLobby();
+        } catch(e) { toast("Create failed: " + (e.message || "")); }
+      }, "main");
+      btn("Go back", teamMenu);
+    };
+    window.teamCreateScreen.__v52 = true;
+    try { teamCreateScreen = window.teamCreateScreen; } catch(e){}
+  }
+
+  setTimeout(function(){ wrapCreateRoom(); wrapTeamCreate(); }, 900);
+  setInterval(function(){ wrapCreateRoom(); wrapTeamCreate(); patchVisibleAvatars(); }, 1500);
+})();
