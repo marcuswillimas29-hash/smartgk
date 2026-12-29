@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 55;
+  window.SGK_FEATURE_VERSION = 57;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 55;
+  window.SGK_FEATURE_VERSION = 57;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 55;
+  window.SGK_FEATURE_VERSION = 57;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9172,7 +9172,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkTopPlayersV56) return;
   window.__sgkTopPlayersV56 = true;
 
-  window.SGK_FEATURE_VERSION = 56;
+  window.SGK_FEATURE_VERSION = 57;
   window.sgkPresenceMap = window.sgkPresenceMap || {};
 
   function escT(s){
@@ -9396,4 +9396,135 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   }
   captureLeaderboardData();
   setInterval(function(){ captureLeaderboardData(); patchLeaderboardLabels(); makeCardsClickable(); }, 1500);
+})();
+
+
+/* TOP_PLAYERS_STABLE_V57 */
+(function(){
+  if (window.__sgkTopPlayersStableV57) return;
+  window.__sgkTopPlayersStableV57 = true;
+
+  function escT(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function timeAgo(ts){
+    if (!ts) return "Offline";
+    var diff = Math.max(0, Date.now() - Number(ts));
+    var sec = Math.floor(diff / 1000);
+    if (sec < 60) return "Active now";
+    var min = Math.floor(sec / 60);
+    if (min < 60) return min + "m ago";
+    var hr = Math.floor(min / 60);
+    if (hr < 24) return hr + "h ago";
+    var d = Math.floor(hr / 24);
+    return d + "d ago";
+  }
+  function isActiveEntry(entry){
+    if (!entry) return false;
+    var now = Date.now();
+    if (entry.lastSeen && now - entry.lastSeen < 120000) return true;
+    var key = String(entry.uid || entry.name || "").trim();
+    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
+    if (p && p.at && now - p.at < 120000) return true;
+    return false;
+  }
+  function lastSeenFor(entry){
+    if (!entry) return 0;
+    if (entry.lastSeen) return entry.lastSeen;
+    var key = String(entry.uid || entry.name || "").trim();
+    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
+    if (p && p.at) return p.at;
+    return entry.at || 0;
+  }
+
+  function findEntryByName(nameTxt){
+    var all = window.__sgkLastLbData || [];
+    var clean = String(nameTxt || "").trim().toLowerCase();
+    for (var i = 0; i < all.length; i++) {
+      var en = String((all[i] && all[i].name) || "").trim().toLowerCase();
+      if (en && (en === clean || clean.indexOf(en) >= 0)) return all[i];
+    }
+    return null;
+  }
+
+  // Update dot + last seen IN PLACE without moving nodes
+  function updateCardIndicator(card){
+    if (!card) return;
+    var topSpan = card.querySelector(".profile-top > span:first-child");
+    if (!topSpan) return;
+
+    var rawText = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").trim();
+    var nameTxt = rawText.replace(/\s+(Active now|\d+[mhd] ago|Active|Offline)\s*$/i, "").trim();
+    var found = findEntryByName(nameTxt);
+    var active = isActiveEntry(found || { name: nameTxt });
+    var seen = found ? lastSeenFor(found) : 0;
+
+    var dot = topSpan.querySelector(".sgk-active-dot");
+    if (!dot) {
+      dot = document.createElement("span");
+      dot.className = "sgk-active-dot";
+      dot.style.cssText = "display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:middle";
+      topSpan.prepend(dot);
+    }
+    dot.style.background = active ? "#22c55e" : "#9ca3af";
+    dot.style.boxShadow = active ? "0 0 6px #22c55e" : "none";
+
+    var seenEl = topSpan.querySelector(".sgk-lastseen");
+    if (!seenEl) {
+      seenEl = document.createElement("span");
+      seenEl.className = "sgk-lastseen";
+      seenEl.style.cssText = "display:inline-block;font-size:11px;opacity:.7;margin-left:6px;font-weight:600";
+      topSpan.appendChild(seenEl);
+    }
+    seenEl.textContent = active ? "Active" : timeAgo(seen);
+  }
+
+  function patchLeaderboardLabelsStable(){
+    try {
+      var appEl = document.getElementById("app");
+      if (!appEl) return;
+      appEl.querySelectorAll("h2").forEach(function(h){
+        if (/^Top Today$/i.test((h.textContent || "").trim())) h.textContent = "Top Players";
+      });
+      appEl.querySelectorAll(".profile-card").forEach(function(card){
+        var txt = card.innerText || "";
+        if (/Tap to edit your profile/i.test(txt)) return;
+        if (txt.indexOf("pts") < 0 && txt.indexOf(" / ") < 0 && txt.indexOf("/") < 0) return;
+        updateCardIndicator(card);
+      });
+    } catch(e){}
+  }
+
+  function makeCardsClickableOnce(){
+    try {
+      document.querySelectorAll(".profile-card, .item-card").forEach(function(card){
+        if (card.dataset.sgkClickable === "1") return;
+        var txt = card.innerText || "";
+        if (/Tap to edit your profile/i.test(txt)) return;
+        if (txt.indexOf("pts") < 0 && txt.indexOf("Q ") < 0) return;
+        card.dataset.sgkClickable = "1";
+        card.style.cursor = "pointer";
+        card.onclick = function(){
+          var topSpan = card.querySelector(".profile-top > span:first-child");
+          var nameTxt = topSpan ? (topSpan.innerText || "").replace(/^\d+\.\s*/, "").replace(/^●\s*|^○\s*/, "").replace(/\s+(Active now|\d+[mhd] ago|Active|Offline)\s*$/i, "").trim() : "";
+          var found = findEntryByName(nameTxt);
+          if (!found) {
+            var scM = txt.match(/(\d+)\s*\/\s*(\d+)/) || txt.match(/(\d+)\s*pts/i);
+            var lvM = txt.match(/Lv\s*(\d+)/i);
+            var stM = txt.match(/(?:x|🔥\s*x?)\s*(\d+)/i);
+            found = { name: nameTxt || "Player", score: scM ? Number(scM[1]) : 0, total: scM && scM[2] ? Number(scM[2]) : 0, level: lvM ? Number(lvM[1]) : 1, streak: stM ? Number(stM[1]) : 0, avatar: "G" };
+          }
+          if (typeof window.sgkShowPlayerProfile === "function") window.sgkShowPlayerProfile(found);
+        };
+      });
+    } catch(e){}
+  }
+
+  // One light pass every 5s (only updates text/color, no DOM churn)
+  setInterval(function(){ patchLeaderboardLabelsStable(); makeCardsClickableOnce(); }, 5000);
+  document.addEventListener("click", function(){
+    setTimeout(function(){ patchLeaderboardLabelsStable(); makeCardsClickableOnce(); }, 250);
+  }, true);
 })();
