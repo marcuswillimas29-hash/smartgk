@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 66;
+  window.SGK_FEATURE_VERSION = 68;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 66;
+  window.SGK_FEATURE_VERSION = 68;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 66;
+  window.SGK_FEATURE_VERSION = 68;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9459,7 +9459,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkHomeChatV62) return;
   window.__sgkHomeChatV62 = true;
 
-  window.SGK_FEATURE_VERSION = 66;
+  window.SGK_FEATURE_VERSION = 68;
 
   function chatMenuOpen(){
     if (typeof window.chatMenu === "function") { window.chatMenu(); return; }
@@ -10337,7 +10337,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatMessengerV67) return;
   window.__sgkChatMessengerV67 = true;
 
-  window.SGK_FEATURE_VERSION = 67;
+  window.SGK_FEATURE_VERSION = 68;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -10651,4 +10651,221 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   // Badge refresh loop
   setInterval(refreshHomeChatBadge, 6000);
   setTimeout(refreshHomeChatBadge, 1500);
+})();
+
+
+/* CHAT_SEARCH_V68 */
+(function(){
+  if (window.__sgkChatSearchV68) return;
+  window.__sgkChatSearchV68 = true;
+
+  window.SGK_FEATURE_VERSION = 68;
+
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function fmtTime(ts){
+    try {
+      var d = new Date(Number(ts));
+      var now = new Date();
+      if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return d.toLocaleDateString([], { month: "short", day: "numeric" });
+    } catch(e){ return ""; }
+  }
+  function avHtml(av){
+    av = String(av || "G");
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) return '<img src="' + av + '" alt="av">';
+    return '<span>' + esc(av) + '</span>';
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return p.syncId;
+  }
+
+  var allPlayersCache = [];
+
+  async function fetchAllPlayers(){
+    try {
+      var r = await fetch(API_BASE + "/api/chat/players");
+      var d = await r.json();
+      allPlayersCache = (d && d.players) || [];
+    } catch(e) { allPlayersCache = []; }
+    return allPlayersCache;
+  }
+
+  // Replace chatDmListScreen with search + all players + threads
+  window.chatDmListScreen = async function(){
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    clear("Chats");
+
+    // Tabs
+    var tabs = document.createElement("div");
+    tabs.className = "chat-tabs";
+    var bLobby = document.createElement("button");
+    bLobby.textContent = "Lobby";
+    var bDm = document.createElement("button");
+    bDm.textContent = "Private Chats";
+    bDm.classList.add("active");
+    bLobby.onclick = function(){
+      if (typeof markRead === "function") markRead("global");
+      if (typeof window.openChatRoom === "function") window.openChatRoom("global", null);
+      if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+    };
+    tabs.append(bLobby, bDm);
+    app.appendChild(tabs);
+
+    // Search bar
+    var searchWrap = document.createElement("div");
+    searchWrap.style.cssText = "margin-bottom:10px";
+    var searchInp = document.createElement("input");
+    searchInp.type = "text";
+    searchInp.placeholder = "Search player by name...";
+    searchInp.style.cssText = "width:100%;margin:0;padding:12px;border-radius:12px;border:1.5px solid #F2C14E;background:var(--card);color:var(--ink);font-size:15px;outline:none;box-sizing:border-box";
+    searchWrap.appendChild(searchInp);
+    app.appendChild(searchWrap);
+
+    var wrap = document.createElement("div");
+    app.appendChild(wrap);
+    wrap.innerHTML = '<p style="opacity:.7">Loading conversations...</p>';
+
+    // Load threads + players
+    var threads = [];
+    try {
+      var r = await fetch(API_BASE + "/api/chat/threads?uid=" + encodeURIComponent(myUid()));
+      var d = await r.json();
+      threads = (d && d.threads) || [];
+    } catch(e) { threads = []; }
+
+    var players = await fetchAllPlayers();
+    var me = myUid();
+
+    // Build combined list: existing threads first (from server) + any players not in threads
+    var combined = [];
+    var seenUid = new Set();
+
+    threads.forEach(function(t){
+      if (t.kind === "dm") {
+        seenUid.add(String(t.uid));
+        combined.push({
+          kind: "dm",
+          uid: t.uid,
+          name: t.name || "Player",
+          avatar: t.avatar || "G",
+          lastText: t.lastText || "",
+          lastAt: t.lastAt || 0,
+          unread: t.unread || 0,
+          hasThread: true
+        });
+      } else if (t.kind === "lobby") {
+        combined.push({
+          kind: "lobby",
+          thread: "global",
+          name: "Lobby (All Players)",
+          avatar: "G",
+          lastText: t.lastText || "",
+          lastAt: t.lastAt || 0,
+          unread: t.unread || 0,
+          hasThread: true
+        });
+      }
+    });
+
+    players.forEach(function(p){
+      if (!p || !p.uid || p.uid === me) return;
+      if (seenUid.has(String(p.uid))) return;
+      combined.push({
+        kind: "dm",
+        uid: p.uid,
+        name: p.name || "Player",
+        avatar: p.avatar || "G",
+        lastText: "",
+        lastAt: 0,
+        unread: 0,
+        hasThread: false
+      });
+    });
+
+    function renderList(filterTxt){
+      wrap.replaceChildren();
+      var q = String(filterTxt || "").trim().toLowerCase();
+
+      var list = combined.slice().filter(function(item){
+        if (!q) return true;
+        var n = String(item.name || "").toLowerCase();
+        return n.indexOf(q) >= 0;
+      });
+
+      // Sort: unread first, then latest message time; then players with no thread by name
+      list.sort(function(a, b){
+        if ((b.unread > 0) !== (a.unread > 0)) return b.unread > 0 ? 1 : -1;
+        if ((b.lastAt || 0) !== (a.lastAt || 0)) return (b.lastAt || 0) - (a.lastAt || 0);
+        return String(a.name || "").localeCompare(String(b.name || ""));
+      });
+
+      if (!list.length) {
+        wrap.innerHTML = '<p style="opacity:.75">No players found.</p>';
+        return;
+      }
+
+      list.forEach(function(item){
+        var card = document.createElement("div");
+        card.className = "chat-list-item";
+        var isLobby = item.kind === "lobby";
+        var preview = item.lastText ? item.lastText : (isLobby ? "Open Lobby chat" : "Tap to start private chat");
+        card.innerHTML =
+          '<div class="chat-list-av">' + avHtml(item.avatar) + '</div>' +
+          '<div style="flex:1;min-width:0">' +
+            '<div style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+              esc(item.name || "Player") +
+              (item.unread > 0 ? '<span class="sgk-dm-badge">' + item.unread + '</span>' : '') +
+            '</div>' +
+            '<div style="font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(preview) + '</div>' +
+          '</div>' +
+          '<div style="font-size:11px;opacity:.65">' + (item.lastAt ? fmtTime(item.lastAt) : "") + '</div>';
+
+        card.onclick = async function(){
+          if (isLobby) {
+            if (typeof markRead === "function") await markRead("global");
+            if (typeof window.openChatRoom === "function") window.openChatRoom("global", null);
+          } else {
+            if (typeof markRead === "function") await markRead("dm:" + item.uid);
+            if (typeof rememberDmPeer === "function") rememberDmPeer(item.uid, item.name, item.avatar);
+            if (typeof window.openChatRoom === "function") window.openChatRoom("dm", { uid: item.uid, name: item.name, avatar: item.avatar });
+          }
+          if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+        };
+        wrap.appendChild(card);
+      });
+    }
+
+    searchInp.oninput = function(){ renderList(searchInp.value); };
+    renderList("");
+
+    btn("Go back", chatMenu, "main");
+  };
+
+  // Ensure chatMenu uses new list
+  if (typeof window.chatMenu === "function" && !window.__sgkChatMenuV68Wrapped) {
+    window.__sgkChatMenuV68Wrapped = true;
+    var origMenu = window.chatMenu;
+    window.chatMenu = function(){
+      clear("Chat");
+      add("p", "Chat with all players in Lobby, or search and start a private chat with any player.");
+      btn("Open Chats (Lobby & Private)", function(){ window.chatDmListScreen(); }, "main");
+      btn("Go back", home, "main");
+      if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+    };
+    try { chatMenu = window.chatMenu; } catch(e){}
+  }
 })();
