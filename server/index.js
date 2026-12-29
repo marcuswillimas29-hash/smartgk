@@ -187,6 +187,7 @@ app.post("/api/score", async (req, res) => {
             score: score,
             total: total,
             at: now,
+            lastSeen: now,
             avatar: av,
             level: Number(level) || 1,
             streak: Number(streak) || 0,
@@ -325,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 55,
-    featureNotes: "Welcome emoji removed from Start screen."
+    featureVersion: 56,
+    featureNotes: "Top Players board, green active status, last seen time, clickable player profiles."
   });
 });
 
@@ -1598,6 +1599,7 @@ app.get("/api/live", async (req, res) => {
       feed: feedRaw.slice(0, 20),
       top_all: allList.slice(0, 10),
       top_daily: dailyList.slice(0, 10),
+      top_players: dailyList.slice(0, 10),
     });
   } catch (e) {
     console.error("live get error:", e);
@@ -1723,6 +1725,34 @@ app.post("/api/leaderboard/avatar", async (req, res) => {
     console.error("avatar update error:", e);
     res.status(500).json({ error: "avatar update failed" });
   }
+});
+
+
+/* PRESENCE_V56 */
+app.post("/api/presence", async (req, res) => {
+  const { uid, name, avatar } = req.body || {};
+  if (!uid && !name) return res.status(400).json({ error: "uid or name required" });
+  try {
+    const key = "smartgk:presence:" + String(uid || name).slice(0, 48);
+    await redis.set(key, { uid: uid || "", name: name || "", avatar: avatar || "G", at: Date.now() }, { ex: 900 });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: "presence failed" }); }
+});
+
+app.get("/api/presence", async (req, res) => {
+  try {
+    const now = Date.now();
+    const keys = await redis.keys("smartgk:presence:*");
+    const out = {};
+    for (const k of keys || []) {
+      const v = await redis.get(k);
+      if (v && typeof v === "object") {
+        const id = String(k).replace("smartgk:presence:", "");
+        out[id] = { uid: v.uid || id, name: v.name || "", avatar: v.avatar || "G", at: v.at || 0 };
+      }
+    }
+    res.json({ ok: true, now, presence: out });
+  } catch (e) { res.status(500).json({ error: "presence failed" }); }
 });
 
 const port = process.env.PORT || 3000;
