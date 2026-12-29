@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 61,
-    featureNotes: "Chat with all players in Lobby and private 1-on-1 chats with any player."
+    featureVersion: 62,
+    featureNotes: "Chat with Players is now on Home; Daily Quiz moved into the three-lines menu."
   });
 });
 

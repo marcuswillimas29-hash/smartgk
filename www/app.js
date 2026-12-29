@@ -9452,3 +9452,79 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   }
   setTimeout(addChatMenuBtn, 900);
 })();
+
+
+/* HOME_CHAT_SWAP_V62 */
+(function(){
+  if (window.__sgkHomeChatV62) return;
+  window.__sgkHomeChatV62 = true;
+
+  window.SGK_FEATURE_VERSION = 62;
+
+  function chatMenuOpen(){
+    if (typeof window.chatMenu === "function") { window.chatMenu(); return; }
+    try { if (typeof chatMenu === "function") { chatMenu(); return; } } catch(e){}
+    if (typeof toast === "function") toast("Chat not loaded yet — reopen app once");
+  }
+
+  function dailyQuizStart(){
+    (async function(){
+      try {
+        var d = await api("/api/daily");
+        if (d.questions && d.questions.length) { start("Daily", d.questions); return; }
+        throw new Error("empty");
+      } catch(e) {
+        var s = Number(new Date().toLocaleDateString("en-CA").replaceAll("-", ""));
+        var rnd = function(){ return (s = (s * 16807) % 2147483647) / 2147483647; };
+        start("Daily", mix(Object.values(bank).flat(), rnd).slice(0, 5));
+      }
+    })();
+  }
+
+  function swapHomeButtons(){
+    try {
+      var appEl = document.getElementById("app");
+      if (!appEl) return;
+
+      // Find current Daily Quiz button on Home and replace it with Chat button
+      var dailyBtn = null;
+      appEl.querySelectorAll("button").forEach(function(b){
+        var t = (b.textContent || "").trim();
+        if (/Daily\s*Quiz/i.test(t)) dailyBtn = b;
+      });
+
+      if (dailyBtn && !document.getElementById("home-chat-btn")) {
+        dailyBtn.id = "home-chat-btn";
+        dailyBtn.innerHTML = "&#128172; Chat with Players";
+        dailyBtn.onclick = chatMenuOpen;
+      }
+
+      // Add Daily Quiz into ☰ menu drawer
+      if (typeof window.homeMenuOpen === "function" && !window.__sgkDailyDrawerWrapped) {
+        window.__sgkDailyDrawerWrapped = true;
+        var prev = window.homeMenuOpen;
+        window.homeMenuOpen = function(){
+          prev.apply(this, arguments);
+          setTimeout(function(){
+            var body = document.getElementById("home-drawer-body");
+            if (!body || document.getElementById("home-drawer-daily")) return;
+            var db = document.createElement("button");
+            db.id = "home-drawer-daily";
+            db.type = "button";
+            db.className = "home-drawer-btn";
+            db.innerHTML = "<span>&#9654;&#65039;</span><span>Daily Quiz</span>";
+            db.onclick = function(){
+              if (window.homeMenuClose) window.homeMenuClose();
+              dailyQuizStart();
+            };
+            body.insertBefore(db, body.firstChild);
+          }, 40);
+        };
+      }
+    } catch(e){}
+  }
+
+  setInterval(swapHomeButtons, 700);
+  document.addEventListener("DOMContentLoaded", swapHomeButtons);
+  setTimeout(swapHomeButtons, 300);
+})();
