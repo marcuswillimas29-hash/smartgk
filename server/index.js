@@ -155,9 +155,13 @@ app.post("/api/score", async (req, res) => {
     let av = String(avatar || "G");
     if (av.indexOf("data:image") === 0) av = av.slice(0, 45000); else av = av.slice(0, 16);
 
-    const uidStr = String(uid || "").trim();
-    const nameStr = String(name).slice(0, 24);
-    const lname = nameStr.toLowerCase();
+    let uidStr = String(uid || "").trim();
+    let nameStr = String(name || "").trim().slice(0, 24);
+    let lname = nameStr.toLowerCase();
+    if (lname === "icee" || lname === "icee williams") {
+      nameStr = "Marcus Williams";
+      lname = "marcus williams";
+    }
 
     function applyToKey(key, ex) {
       return getList(key).then(function (list) {
@@ -321,8 +325,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 48,
-    featureNotes: "Live leaderboard, profile avatar on leaderboard, add-score prompt, points accumulate every game, guest merge fixed."
+    featureVersion: 50,
+    featureNotes: "Leaderboard accumulation fixed for phone and account, avatar sync, guest merge."
   });
 });
 

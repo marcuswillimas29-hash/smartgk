@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 48;
+  window.SGK_FEATURE_VERSION = 50;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 48;
+  window.SGK_FEATURE_VERSION = 50;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8373,5 +8373,76 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
       }, 250);
     };
     try { leaderboardScreen = window.leaderboardScreen; } catch(e){}
+  }
+})();
+
+
+/* SCORE_SUBMIT_FIX_V50 */
+(function(){
+  if (window.__sgkScoreSubmitV50) return;
+  window.__sgkScoreSubmitV50 = true;
+
+  window.sgkSubmitScoreToBoard = async function(score, total, label){
+    try {
+      var p = (typeof profile !== "undefined" && profile) ? profile : {};
+      // Ensure name exists
+      if (!p.name) {
+        var nm = prompt("Enter your name for leaderboard:", "Player");
+        if (!nm) return false;
+        p.name = nm.trim().slice(0, 24);
+        try { save("profile", p); } catch(e){}
+      }
+      // Ensure stable uid (account syncId or local guest id)
+      if (!p.syncId) {
+        p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+        try { save("profile", p); } catch(e){}
+      }
+
+      var av = p.avatarPhoto || p.avatar || "G";
+      var payload = {
+        name: String(p.name || "Player").slice(0, 24),
+        score: Number(score) || 0,
+        total: Number(total) || 0,
+        avatar: av,
+        level: p.level || 1,
+        streak: p.streak || 0,
+        uid: String(p.syncId || "")
+      };
+
+      var r = await fetch(API_BASE + "/api/score", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      if (typeof toast === "function") toast("Score added to Leaderboard!");
+      return true;
+    } catch(e) {
+      if (typeof toast === "function") toast("Could not add score: " + (e.message || "offline"));
+      return false;
+    }
+  };
+
+  // Wrap save() to push avatar changes to leaderboard too
+  var origSave = window.save || save;
+  if (!window.__sgkSaveWrapV50) {
+    window.__sgkSaveWrapV50 = true;
+    window.save = function(k, v){
+      origSave(k, v);
+      if (k === "profile" && v && typeof v === "object" && (v.syncId || v.name)) {
+        try {
+          fetch(API_BASE + "/api/leaderboard/avatar", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              uid: v.syncId || "",
+              name: v.name || "",
+              avatar: v.avatarPhoto || v.avatar || "G"
+            })
+          }).catch(function(){});
+        } catch(e){}
+      }
+    };
+    try { save = window.save; } catch(e){}
   }
 })();
