@@ -8082,3 +8082,60 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     }
   };
 })();
+
+
+/* LB_MERGE_CLIENT_V47 */
+(function(){
+  if (window.__sgkLbMergeV47) return;
+  window.__sgkLbMergeV47 = true;
+
+  function rememberGuestIdentity(){
+    try {
+      var p = (typeof profile !== "undefined" && profile) ? profile : null;
+      if (!p) return;
+      var old = JSON.parse(localStorage.getItem("sgkOldGuestIds") || "[]");
+      if (p.syncId && !old.some(function(x){ return x.uid === p.syncId; })) {
+        old.push({ uid: p.syncId, name: p.name || "", at: Date.now() });
+        localStorage.setItem("sgkOldGuestIds", JSON.stringify(old.slice(-5)));
+      }
+    } catch(e){}
+  }
+
+  function mergeOldIntoNew(newSyncId, newName){
+    try {
+      var old = JSON.parse(localStorage.getItem("sgkOldGuestIds") || "[]");
+      if (!old.length) return;
+      var oldNames = [];
+      old.forEach(function(x){
+        if (x.name && x.name.toLowerCase() !== String(newName || "").toLowerCase()) {
+          oldNames.push(x.name);
+        }
+      });
+      var payload = {
+        uid: newSyncId,
+        name: newName,
+        oldUid: old.length ? old[old.length - 1].uid : "",
+        oldNames: oldNames
+      };
+      fetch(API_BASE + "/api/leaderboard/merge", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).catch(function(){});
+    } catch(e){}
+  }
+
+  // Expose helpers so afterAuthSuccess can call them
+  window.sgkRememberGuestIdentity = rememberGuestIdentity;
+  window.sgkMergeOldIntoSync = mergeOldIntoNew;
+
+  // Remember guest identity before account creation/login
+  var origAfter = (typeof afterAuthSuccess === "function") ? afterAuthSuccess : null;
+  if (origAfter && !window.__sgkAfterWrappedV47) {
+    window.__sgkAfterWrappedV47 = true;
+    afterAuthSuccess = async function(auth, opts){
+      try { mergeOldIntoNew(auth.syncId, auth.name || auth.username); } catch(e){}
+      return origAfter(auth, opts);
+    };
+  }
+})();

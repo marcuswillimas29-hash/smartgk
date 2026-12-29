@@ -1645,6 +1645,81 @@ app.get("/api/live", async (req, res) => {
   }
 });
 
+
+/* LB_MERGE_GUEST_V47 */
+app.post("/api/leaderboard/merge", async (req, res) => {
+  const body = req.body || {};
+  const newUid = String(body.uid || "").trim();
+  const newName = String(body.name || "").trim();
+  const oldUid = String(body.oldUid || "").trim();
+  const oldNames = Array.isArray(body.oldNames) ? body.oldNames.map(function(x){ return String(x || "").trim().toLowerCase(); }).filter(Boolean) : [];
+
+  if (!newUid && !newName) return res.status(400).json({ error: "uid or name required" });
+
+  function shouldMerge(e) {
+    if (!e) return false;
+    const euid = String(e.uid || "").trim();
+    const ename = String(e.name || "").trim().toLowerCase();
+    if (oldUid && euid === oldUid) return true;
+    if (oldNames.includes(ename)) return true;
+    return false;
+  }
+
+  try {
+    async function mergeList(key, ex) {
+      let list = await getList(key);
+      if (!list.length) return list;
+
+      let target = null;
+      if (newUid) target = list.find(function(e){ return e && String(e.uid || "") === newUid; });
+      if (!target && newName) target = list.find(function(e){ return e && String(e.name || "").trim().toLowerCase() === newName.toLowerCase(); });
+
+      let bestScore = target ? (target.score || 0) : 0;
+      let bestTotal = target ? (target.total || 0) : 0;
+      let bestAt = target ? (target.at || 0) : 0;
+
+      const filtered = [];
+      list.forEach(function(e){
+        if (!e) return;
+        if (shouldMerge(e)) {
+          if ((e.score || 0) > bestScore) {
+            bestScore = e.score || 0;
+            bestTotal = e.total || bestTotal;
+            bestAt = e.at || bestAt;
+          }
+          return;
+        }
+        filtered.push(e);
+      });
+
+      if (bestScore > 0 || target) {
+        const merged = Object.assign({}, target || {}, {
+          name: newName || (target && target.name) || "Player",
+          uid: newUid || (target && target.uid) || "",
+          score: bestScore,
+          total: bestTotal,
+          at: bestAt || Date.now()
+        });
+        filtered.push(merged);
+      }
+
+      filtered.sort(function(a, b){ return (b.score || 0) - (a.score || 0) || (a.at || 0) - (b.at || 0); });
+      const out = filtered.slice(0, 100);
+      if (ex) await redis.set(key, out, { ex: ex });
+      else await redis.set(key, out);
+      return out;
+    }
+
+    await mergeList(LB_ALL);
+    await mergeList("smartgk:lb:daily:" + todayKey(), 172800);
+
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("merge error:", e);
+    res.status(500).json({ error: "merge failed" });
+  }
+});
+
 const port = process.env.PORT || 3000;
 
 app.listen(port, () => console.log("SmartGK API v2 on", port));
