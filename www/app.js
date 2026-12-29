@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 65;
+  window.SGK_FEATURE_VERSION = 66;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 65;
+  window.SGK_FEATURE_VERSION = 66;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 65;
+  window.SGK_FEATURE_VERSION = 66;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9459,7 +9459,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkHomeChatV62) return;
   window.__sgkHomeChatV62 = true;
 
-  window.SGK_FEATURE_VERSION = 65;
+  window.SGK_FEATURE_VERSION = 66;
 
   function chatMenuOpen(){
     if (typeof window.chatMenu === "function") { window.chatMenu(); return; }
@@ -10097,4 +10097,236 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   document.addEventListener("click", function(){
     setTimeout(function(){ recountChatPeople(); patchPrivateListBadges(); }, 700);
   }, true);
+})();
+
+
+/* CHAT_ORDER_UNREAD_V66 */
+(function(){
+  if (window.__sgkChatOrderV66) return;
+  window.__sgkChatOrderV66 = true;
+
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return p.syncId;
+  }
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function fmtTime(ts){
+    try { return new Date(ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch(e){ return ""; }
+  }
+  function avHtml(av){
+    av = String(av || "G");
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) return '<img src="' + av + '" alt="av">';
+    return '<span>' + esc(av) + '</span>';
+  }
+  function getSeen(key){
+    try { return Number(localStorage.getItem("sgkSeen_" + key) || "0"); } catch(e){ return 0; }
+  }
+  function setSeen(key, ts){
+    try { localStorage.setItem("sgkSeen_" + key, String(ts)); } catch(e){}
+  }
+  function getDmPeers(){
+    try { return JSON.parse(localStorage.getItem("sgkDmPeers") || "[]") || []; } catch(e){ return []; }
+  }
+  function rememberDmPeer(uid, name, avatar){
+    if (!uid) return;
+    var peers = getDmPeers();
+    var f = peers.find(function(x){ return x.uid === uid; });
+    if (f) { f.name = name || f.name; f.avatar = avatar || f.avatar; }
+    else peers.push({ uid: uid, name: name || "Player", avatar: avatar || "G" });
+    try { localStorage.setItem("sgkDmPeers", JSON.stringify(peers.slice(-30))); } catch(e){}
+  }
+
+  // --- Rebuild private chat list sorted by latest message first ---
+  window.chatDmListScreen = async function(){
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    clear("Private Chats");
+    add("p", "Tap a player to open your private conversation.");
+
+    var wrap = document.createElement("div");
+    app.appendChild(wrap);
+    wrap.innerHTML = '<p style="opacity:.7">Loading...</p>';
+
+    var me = myUid();
+    var peers = getDmPeers();
+    var displayList = [];
+
+    try {
+      var rp = await fetch(API_BASE + "/api/chat/players");
+      var dp = await rp.json();
+      (dp.players || []).forEach(function(p){
+        if (!p || !p.uid || p.uid === me) return;
+        if (!displayList.some(function(x){ return x.uid === p.uid; })) {
+          displayList.push({ uid: p.uid, name: p.name || "Player", avatar: p.avatar || "G" });
+        }
+      });
+    } catch(e){}
+
+    peers.forEach(function(p){
+      var found = displayList.find(function(x){ return x.uid === p.uid; });
+      if (found) { found.name = p.name || found.name; found.avatar = p.avatar || found.avatar; }
+      else displayList.push(p);
+    });
+
+    for (var i = 0; i < displayList.length; i++) {
+      var p = displayList[i];
+      try {
+        var r = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(p.uid));
+        var d = await r.json();
+        var msgs = (d && d.messages) || [];
+        p.lastMsg = msgs.length ? msgs[msgs.length - 1] : null;
+        p.lastAt = p.lastMsg ? (p.lastMsg.at || 0) : 0;
+        var seen = getSeen("dm_" + me + "_" + p.uid);
+        p.hasUnread = msgs.some(function(m){ return m && m.at > seen && String(m.uid || "") === String(p.uid); });
+      } catch(e) { p.lastMsg = null; p.lastAt = 0; p.hasUnread = false; }
+    }
+
+    // Sort: 1) unread first, 2) latest message time desc
+    displayList.sort(function(a, b){
+      if (!!b.hasUnread !== !!a.hasUnread) return b.hasUnread ? 1 : -1;
+      return (b.lastAt || 0) - (a.lastAt || 0);
+    });
+
+    wrap.replaceChildren();
+    if (!displayList.length) {
+      wrap.innerHTML = '<p style="opacity:.75">No players yet. Play a quiz or wait for friends to join.</p>';
+    } else {
+      displayList.forEach(function(p){
+        var card = document.createElement("div");
+        card.className = "chat-list-item";
+        card.innerHTML =
+          '<div class="chat-list-av">' + avHtml(p.avatar) + '</div>' +
+          '<div style="flex:1;min-width:0">' +
+            '<div style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + esc(p.name || "Player") +
+              (p.hasUnread ? '<span class="sgk-dm-badge">1</span>' : '') + '</div>' +
+            '<div style="font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+              (p.lastMsg ? esc(p.lastMsg.text || "") : "No messages yet") + '</div>' +
+          '</div>' +
+          '<div style="font-size:11px;opacity:.65">' + (p.lastMsg ? fmtTime(p.lastMsg.at) : "") + '</div>';
+        card.onclick = function(){
+          rememberDmPeer(p.uid, p.name, p.avatar);
+          setSeen("dm_" + me + "_" + p.uid, Date.now());
+          if (typeof window.openPrivateChatWith === "function") window.openPrivateChatWith(p.uid, p.name, p.avatar);
+          setTimeout(recountHomeBadge, 500);
+        };
+        wrap.appendChild(card);
+      });
+    }
+    btn("Go back", chatMenu, "main");
+  };
+
+  // --- Count people/chats with unread messages, update Home "Chat with Players" badge ---
+  async function recountHomeBadge(){
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      var me = myUid();
+      var unreadPeople = 0;
+
+      // Lobby = 1 chat if unread
+      try {
+        var r1 = await fetch(API_BASE + "/api/chat/global");
+        var d1 = await r1.json();
+        var gmsgs = (d1 && d1.messages) || [];
+        var seenG = getSeen("global_" + me);
+        var hasLobby = gmsgs.some(function(m){ return m && m.at > seenG && String(m.uid || "") !== String(me); });
+        if (hasLobby) unreadPeople += 1;
+      } catch(e){}
+
+      // Private chats = 1 per peer with unread
+      var peers = getDmPeers();
+      for (var i = 0; i < peers.length; i++) {
+        var p = peers[i];
+        if (!p || !p.uid || p.uid === me) continue;
+        try {
+          var r2 = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(p.uid));
+          var d2 = await r2.json();
+          var msgs = (d2 && d2.messages) || [];
+          var seenD = getSeen("dm_" + me + "_" + p.uid);
+          var hasUnread = msgs.some(function(m){ return m && m.at > seenD && String(m.uid || "") === String(p.uid); });
+          if (hasUnread) unreadPeople += 1;
+        } catch(e){}
+      }
+
+      // Update any Chat with Players button badge
+      document.querySelectorAll("button").forEach(function(b){
+        var t = (b.textContent || "");
+        if (/Chat with Players/i.test(t)) {
+          var old = b.querySelector(".sgk-chat-badge");
+          if (unreadPeople > 0) {
+            if (!old) {
+              old = document.createElement("span");
+              old.className = "sgk-chat-badge";
+              b.appendChild(old);
+            }
+            old.textContent = String(unreadPeople);
+          } else if (old) old.remove();
+        }
+      });
+    } catch(e){}
+  }
+  window.sgkRecountHomeBadge = recountHomeBadge;
+
+  // Remember peers when sending or opening DM
+  var origFetch = window.fetch;
+  if (!window.__sgkPeerFetchV66) {
+    window.__sgkPeerFetchV66 = true;
+    window.fetch = function(url, opts){
+      try {
+        if (typeof url === "string" && url.indexOf("/api/chat/dm") >= 0 && opts && typeof opts.body === "string") {
+          var b = JSON.parse(opts.body);
+          if (b && b.to) rememberDmPeer(b.to, b.to);
+        }
+      } catch(e){}
+      return origFetch.apply(this, arguments);
+    };
+  }
+  if (typeof window.openPrivateChatWith === "function" && !window.__sgkPrivateSeenV66) {
+    window.__sgkPrivateSeenV66 = true;
+    var origPriv = window.openPrivateChatWith;
+    window.openPrivateChatWith = function(uid, name, avatar){
+      rememberDmPeer(uid, name, avatar);
+      setSeen("dm_" + myUid() + "_" + uid, Date.now());
+      var res = origPriv.apply(this, arguments);
+      setTimeout(recountHomeBadge, 500);
+      return res;
+    };
+    try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
+  }
+
+  // Patch chatMenu so opening Lobby marks Lobby read and recount after
+  if (typeof window.chatMenu === "function" && !window.__sgkChatMenuV66Wrapped) {
+    window.__sgkChatMenuV66Wrapped = true;
+    var origCM = window.chatMenu;
+    window.chatMenu = function(){
+      try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+      clear("Chat");
+      add("p", "Chat with all players in Lobby, or open a private chat.");
+      btn("Chat with All Players (Lobby)", function(){
+        var me = myUid();
+        setSeen("global_" + me, Date.now());
+        if (typeof window.openChatRoom === "function") window.openChatRoom("global", null);
+        setTimeout(recountHomeBadge, 500);
+      }, "main");
+      btn("Private Chats (Choose a Player)", window.chatDmListScreen);
+      btn("Go back", home, "main");
+      setTimeout(recountHomeBadge, 300);
+    };
+    try { chatMenu = window.chatMenu; } catch(e){}
+  }
+
+  // Keep badge fresh
+  setInterval(recountHomeBadge, 6000);
+  setTimeout(recountHomeBadge, 1800);
 })();
