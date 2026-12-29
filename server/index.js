@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 72,
-    featureNotes: "WhatsApp-style full chat screen with image sending in private chats."
+    featureVersion: 73,
+    featureNotes: "WhatsApp-style composer: emoji button, camera, green send/voice button, voice notes in chat."
   });
 });
 
@@ -1943,6 +1943,59 @@ app.get("/api/chat/threads", async (req, res) => {
     console.error("threads error:", e);
     res.status(500).json({ error: "threads failed" });
   }
-});const port = process.env.PORT || 3000;
+});/* DM_VOICE_V73 */
+const CHAT_VOICE_PREFIX = "smartgk:chatvoice:";
+
+app.post("/api/chat/dm/voice", async (req, res) => {
+  const body = req.body || {};
+  if (!body.uid || !body.to || !body.audioBase64) {
+    return res.status(400).json({ error: "uid, to, audioBase64 required" });
+  }
+  let mime = String(body.mime || "audio/webm").slice(0, 60);
+  let b64 = String(body.audioBase64 || "");
+  const dm = b64.match(/^data:(audio\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+  if (dm) { mime = dm[1]; b64 = dm[2]; }
+  b64 = b64.replace(/\s+/g, "");
+  if (b64.length < 100 || b64.length > 600000) {
+    return res.status(400).json({ error: "Voice note must be short (max ~15 seconds)" });
+  }
+  try {
+    const id = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await redis.set(CHAT_VOICE_PREFIX + id, { mime: mime, b64: b64, at: Date.now() }, { ex: 60 * 60 * 24 * 7 });
+
+    const key = chatDmKey(body.uid, body.to);
+    let list = await getList(key);
+    list.push({
+      uid: String(body.uid).slice(0, 48),
+      to: String(body.to).slice(0, 48),
+      name: String(body.name || "Guest").slice(0, 24),
+      avatar: String(body.avatar || "G").slice(0, 45000),
+      voiceId: id,
+      duration: Math.round(Number(body.duration) || 0),
+      at: Date.now()
+    });
+    list = list.slice(-60);
+    await redis.set(key, list, { ex: 60 * 60 * 24 * 7 });
+    res.json({ ok: true, voiceId: id });
+  } catch (e) {
+    console.error("dm voice upload error:", e);
+    res.status(500).json({ error: "voice upload failed" });
+  }
+});
+
+app.get("/api/chat/dm/voice/:id", async (req, res) => {
+  try {
+    const rec = await redis.get(CHAT_VOICE_PREFIX + String(req.params.id || ""));
+    if (!rec || !rec.b64) return res.status(404).json({ error: "Voice note not found" });
+    const buf = Buffer.from(rec.b64, "base64");
+    res.set("Content-Type", rec.mime || "audio/webm");
+    res.set("Cache-Control", "private, max-age=3600");
+    res.send(buf);
+  } catch (e) {
+    res.status(500).json({ error: "voice load failed" });
+  }
+});
+
+const port = process.env.PORT || 3000;
 
 app.listen(port, () => console.log("SmartGK API v2 on", port));

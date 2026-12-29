@@ -11970,3 +11970,476 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   }
   setInterval(patchThreadListImages, 3000);
 })();
+
+
+/* CHAT_WHATSAPP_BAR_V73 */
+(function(){
+  if (window.__sgkChatWaBarV73) return;
+  window.__sgkChatWaBarV73 = true;
+
+  window.SGK_FEATURE_VERSION = 73;
+
+  var st = document.createElement("style");
+  st.id = "sgk-chat-wa-bar-style";
+  st.textContent = `
+  .wa-composer { display: flex; align-items: flex-end; gap: 6px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); background: #1f2c34; border-top: 1px solid #2a3942; flex-shrink: 0; }
+  .wa-icon-btn { width: 40px !important; height: 40px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: transparent !important; color: #8696a0 !important; font-size: 21px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .wa-input-pill { flex: 1; display: flex; align-items: center; gap: 4px; background: #2a3942; border-radius: 24px; padding: 4px 6px 4px 12px; min-height: 42px; }
+  .wa-input-pill input { flex: 1; width: auto !important; margin: 0 !important; padding: 8px 4px !important; border: none !important; background: transparent !important; color: #e9edef !important; font-size: 15.5px !important; outline: none; }
+  .wa-pill-icon { width: 34px !important; height: 34px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: transparent !important; color: #8696a0 !important; font-size: 19px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .wa-send-main { width: 44px !important; height: 44px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: #00a884 !important; color: #fff !important; font-size: 20px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .wa-send-main.recording { background: #b3261e !important; animation: waRecPulse 1s infinite; }
+  @keyframes waRecPulse { 0%,100%{ transform: scale(1); } 50%{ transform: scale(1.08); } }
+  .wa-voice-bubble { display: flex; align-items: center; gap: 8px; padding: 4px 2px; min-width: 190px; }
+  .wa-voice-play { width: 32px !important; height: 32px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: rgba(255,255,255,.16) !important; color: #fff !important; font-size: 14px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .wa-voice-bar-wrap { flex: 1; display: flex; align-items: center; gap: 2px; height: 24px; }
+  .wa-voice-wave { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.3); position: relative; overflow: hidden; }
+  .wa-voice-wave-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: #25d366; border-radius: 4px; transition: width .15s linear; }
+  .wa-voice-dur { font-size: 11.5px; opacity: .8; margin-top: 3px; }
+  .wa-rec-status { position: absolute; left: 0; right: 0; bottom: 100%; background: #1f2c34; color: #ff6b6b; font-size: 12.5px; font-weight: 700; text-align: center; padding: 6px 10px; border-top: 1px solid #2a3942; }
+  .wa-composer-wrap { position: relative; flex-shrink: 0; }
+  `;
+  document.head.appendChild(st);
+
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function fmtTime(ts){
+    try { return new Date(Number(ts)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch(e){ return ""; }
+  }
+  function fmtDur(sec){
+    sec = Math.max(0, Math.round(Number(sec) || 0));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function avHtml(av){
+    av = String(av || "G");
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) return '<img src="' + av + '" alt="av">';
+    return '<span>' + esc(av) + '</span>';
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+  function rememberDmPeer(uid, name, avatar){
+    if (!uid) return;
+    try {
+      var peers = JSON.parse(localStorage.getItem("sgkDmPeers") || "[]") || [];
+      var found = peers.find(function(x){ return x.uid === uid; });
+      if (found) { found.name = name || found.name; found.avatar = avatar || found.avatar; }
+      else peers.push({ uid: uid, name: name || "Player", avatar: avatar || "G" });
+      localStorage.setItem("sgkDmPeers", JSON.stringify(peers.slice(-40)));
+    } catch(e){}
+  }
+  async function markRead(threadKey){
+    try {
+      await fetch(API_BASE + "/api/chat/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: myUid(), thread: threadKey, at: Date.now() })
+      });
+    } catch(e){}
+  }
+  function compressImage(file, cb){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        try {
+          var maxSide = 720;
+          var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          var cw = Math.max(1, Math.round(img.width * scale));
+          var ch = Math.max(1, Math.round(img.height * scale));
+          var c = document.createElement("canvas");
+          c.width = cw; c.height = ch;
+          c.getContext("2d").drawImage(img, 0, 0, cw, ch);
+          cb(null, c.toDataURL("image/jpeg", 0.72));
+        } catch(e){ cb(e); }
+      };
+      img.onerror = function(){ cb(new Error("Invalid image")); };
+      img.src = reader.result;
+    };
+    reader.onerror = function(){ cb(new Error("Read error")); };
+    reader.readAsDataURL(file);
+  }
+
+  window.openChatRoom = function(mode, other){
+    if (!other) {
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+      return;
+    }
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+
+    document.body.classList.add("sgk-wa-chat");
+    document.body.classList.remove("ai-chat-mode", "robot-mode");
+    if (typeof clear === "function") clear("Chat");
+    app.replaceChildren();
+
+    var me = myUid();
+    var lastSig = "";
+    var pendingImg = null;
+
+    var root = document.createElement("div");
+    root.className = "wa-root";
+
+    var header = document.createElement("div");
+    header.className = "wa-header";
+    var backBtn = document.createElement("button");
+    backBtn.className = "wa-back";
+    backBtn.textContent = "←";
+    backBtn.onclick = function(){
+      document.body.classList.remove("sgk-wa-chat");
+      if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+    };
+
+    var avEl = document.createElement("div");
+    avEl.className = "wa-av";
+    avEl.innerHTML = avHtml(other.avatar);
+
+    var titleEl = document.createElement("div");
+    titleEl.className = "wa-title";
+    titleEl.textContent = other.name || "Player";
+
+    header.append(backBtn, avEl, titleEl);
+    root.appendChild(header);
+
+    var previewWrap = document.createElement("div");
+    previewWrap.id = "wa-img-preview-wrap";
+    root.appendChild(previewWrap);
+
+    var msgBox = document.createElement("div");
+    msgBox.className = "wa-messages";
+    root.appendChild(msgBox);
+
+    var composerWrap = document.createElement("div");
+    composerWrap.className = "wa-composer-wrap";
+    var recStatus = document.createElement("div");
+    recStatus.className = "wa-rec-status";
+    recStatus.style.display = "none";
+    composerWrap.appendChild(recStatus);
+
+    var composer = document.createElement("div");
+    composer.className = "wa-composer";
+
+    var fileInp = document.createElement("input");
+    fileInp.type = "file";
+    fileInp.accept = "image/*";
+    fileInp.style.display = "none";
+    fileInp.onchange = function(){
+      var f = fileInp.files && fileInp.files[0];
+      if (!f) return;
+      compressImage(f, function(err, dataUrl){
+        if (err || !dataUrl) { if (typeof toast === "function") toast("Could not process image"); return; }
+        pendingImg = dataUrl;
+        renderPreview();
+        fileInp.value = "";
+      });
+    };
+
+    var leftBtn = document.createElement("button");
+    leftBtn.className = "wa-icon-btn";
+    leftBtn.textContent = "😊";
+    leftBtn.title = "Emoji";
+    leftBtn.onclick = function(){
+      var inp2 = document.getElementById("chat-inp");
+      if (inp2) {
+        inp2.value = (inp2.value || "") + " 😊 ";
+        inp2.focus();
+      }
+    };
+
+    var pill = document.createElement("div");
+    pill.className = "wa-input-pill";
+
+    var inp = document.createElement("input");
+    inp.id = "chat-inp";
+    inp.placeholder = "Message";
+    inp.maxLength = 500;
+
+    var camBtn = document.createElement("button");
+    camBtn.className = "wa-pill-icon";
+    camBtn.textContent = "📷";
+    camBtn.title = "Send Image";
+    camBtn.onclick = function(){ fileInp.click(); };
+
+    pill.append(inp, camBtn);
+
+    var sendBtn = document.createElement("button");
+    sendBtn.className = "wa-send-main";
+    sendBtn.textContent = "➤";
+
+    composer.append(leftBtn, pill, sendBtn, fileInp);
+    composerWrap.appendChild(composer);
+    root.appendChild(composerWrap);
+    app.appendChild(root);
+
+    // Voice recording state
+    var recActive = false;
+    var mediaRec = null, recChunks = [], recStream = null, recStart = 0, recTimer = null, recCancel = false;
+
+    function stopRecStream(){
+      try { if (recStream) recStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+      recStream = null;
+    }
+    function stopRecTimer(){ if (recTimer) { clearInterval(recTimer); recTimer = null; } }
+
+    async function startVoiceRec(){
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+        if (typeof toast === "function") toast("Voice recording not supported here");
+        return;
+      }
+      try {
+        recStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      } catch(e) {
+        if (typeof toast === "function") toast("Microphone permission denied");
+        return;
+      }
+      recChunks = []; recCancel = false; recStart = Date.now(); recActive = true;
+      sendBtn.classList.add("recording");
+      sendBtn.textContent = "■";
+      recStatus.style.display = "block";
+      recStatus.textContent = "Recording voice note... 0s (tap ■ to send)";
+
+      var mime = (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) ? "audio/webm;codecs=opus" : "";
+      try { mediaRec = mime ? new MediaRecorder(recStream, { mimeType: mime, audioBitsPerSecond: 24000 }) : new MediaRecorder(recStream); }
+      catch(e) { mediaRec = new MediaRecorder(recStream); }
+
+      mediaRec.ondataavailable = function(ev){ if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+      mediaRec.onstop = function(){
+        var dur = Math.max(1, Math.round((Date.now() - recStart) / 1000));
+        var usedMime = mediaRec.mimeType || "audio/webm";
+        stopRecTimer(); stopRecStream(); recActive = false;
+        sendBtn.classList.remove("recording");
+        sendBtn.textContent = "➤";
+        recStatus.style.display = "none";
+        if (recCancel) { mediaRec = null; return; }
+        var blob = new Blob(recChunks, { type: usedMime });
+        if (blob.size > 420000) {
+          if (typeof toast === "function") toast("Voice note too long (max 15s)");
+          mediaRec = null; return;
+        }
+        var fr = new FileReader();
+        fr.onload = function(){
+          var b64 = String(fr.result || "");
+          mediaRec = null;
+          sendVoiceNote(b64, usedMime, dur);
+        };
+        fr.readAsDataURL(blob);
+      };
+      mediaRec.start();
+      recTimer = setInterval(function(){
+        var el = Math.round((Date.now() - recStart) / 1000);
+        recStatus.textContent = "Recording voice note... " + el + "s (tap ■ to send)";
+        if (el >= 15 && mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch(e){} }
+      }, 300);
+    }
+
+    async function sendVoiceNote(dataUrl, mime, dur){
+      var p = getP();
+      try {
+        await fetch(API_BASE + "/api/chat/dm/voice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid: me, to: other.uid, name: p.name || "Guest", avatar: p.avatarPhoto || p.avatar || "G", audioBase64: dataUrl, mime: mime || "audio/webm", duration: dur || 0 })
+        });
+        rememberDmPeer(other.uid, other.name, other.avatar);
+        await loadMessages(true);
+        if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+      } catch(e) {
+        if (typeof toast === "function") toast("Could not send voice note");
+      }
+    }
+
+    function renderPreview(){
+      previewWrap.replaceChildren();
+      if (!pendingImg) return;
+      var row = document.createElement("div");
+      row.className = "wa-img-preview";
+      row.innerHTML = '<img src="' + pendingImg + '" alt="preview">';
+      var rm = document.createElement("button");
+      rm.textContent = "✕";
+      rm.onclick = function(){ pendingImg = null; renderPreview(); };
+      row.appendChild(rm);
+      previewWrap.appendChild(row);
+    }
+
+    async function loadMessages(scrollBottom){
+      try {
+        var r = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(other.uid));
+        var d = await r.json();
+        var msgs = (d && d.messages) || [];
+        var sig = msgs.map(function(m){ return (m.at||0) + ":" + (m.uid||"") + ":" + (m.text||"") + ":" + (m.image ? m.image.slice(0, 40) : "") + ":" + (m.voiceId || ""); }).join("|");
+        if (sig === lastSig && !scrollBottom) return;
+        lastSig = sig;
+
+        msgBox.replaceChildren();
+        if (!msgs.length) {
+          var em = document.createElement("div");
+          em.className = "wa-empty";
+          em.textContent = "No messages yet. Say hello!";
+          msgBox.appendChild(em);
+        } else {
+          msgs.forEach(function(m){
+            var mine = String(m.uid || "") === String(me);
+            var rowEl = document.createElement("div");
+            rowEl.className = "wa-row " + (mine ? "me" : "other");
+            var bub = document.createElement("div");
+            bub.className = "wa-bubble";
+
+            if (!mine) {
+              var nm = document.createElement("div");
+              nm.className = "wa-name";
+              nm.textContent = m.name || other.name || "Player";
+              bub.appendChild(nm);
+            }
+
+            if (m.image && m.image.indexOf("data:image") === 0) {
+              var im = document.createElement("img");
+              im.className = "wa-img-in-bubble";
+              im.src = m.image;
+              im.alt = "photo";
+              bub.appendChild(im);
+            }
+
+            if (m.voiceId) {
+              var vWrap = document.createElement("div");
+              vWrap.className = "wa-voice-bubble";
+              var playB = document.createElement("button");
+              playB.className = "wa-voice-play";
+              playB.textContent = "▶";
+              var waveWrap = document.createElement("div");
+              waveWrap.className = "wa-voice-wave";
+              var fill = document.createElement("div");
+              fill.className = "wa-voice-wave-fill";
+              waveWrap.appendChild(fill);
+              var durEl = document.createElement("div");
+              durEl.className = "wa-voice-dur";
+              durEl.textContent = fmtDur(m.duration || 0);
+              var audio = new Audio(API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId));
+              audio.preload = "none";
+              var durLoaded = false;
+              audio.addEventListener("loadedmetadata", function(){
+                durLoaded = true;
+                if (audio.duration && isFinite(audio.duration) && audio.duration > 0) durEl.textContent = fmtDur(audio.duration);
+              });
+              audio.addEventListener("timeupdate", function(){
+                var d = audio.duration && isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (m.duration || 1);
+                fill.style.width = Math.min(100, (audio.currentTime / d) * 100) + "%";
+              });
+              audio.addEventListener("ended", function(){
+                playB.textContent = "▶";
+                fill.style.width = "100%";
+                setTimeout(function(){ fill.style.width = "0%"; }, 400);
+              });
+              playB.onclick = function(){
+                if (audio.paused) {
+                  document.querySelectorAll("audio").forEach(function(a){ try { a.pause(); } catch(e){} });
+                  audio.play().catch(function(){});
+                  playB.textContent = "❚❚";
+                } else {
+                  audio.pause();
+                  playB.textContent = "▶";
+                }
+              };
+              vWrap.append(playB, waveWrap);
+              bub.appendChild(vWrap);
+              bub.appendChild(durEl);
+            }
+
+            if (m.text) {
+              var tx = document.createElement("div");
+              tx.textContent = m.text;
+              bub.appendChild(tx);
+            }
+
+            var mt = document.createElement("div");
+            mt.className = "wa-meta";
+            mt.textContent = fmtTime(m.at);
+            bub.appendChild(mt);
+
+            rowEl.appendChild(bub);
+            msgBox.appendChild(rowEl);
+          });
+        }
+        if (scrollBottom) {
+          requestAnimationFrame(function(){ msgBox.scrollTop = msgBox.scrollHeight; });
+        }
+        await markRead("dm:" + other.uid);
+      } catch(e){}
+    }
+
+    async function doSendText(){
+      var text = inp.value.trim();
+      var img = pendingImg;
+      if (!text && !img) {
+        // If input is empty and send button tapped, start/stop voice recording
+        if (!recActive) startVoiceRec();
+        else { if (mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch(e){} } }
+        return;
+      }
+      if (recActive) return;
+      inp.value = "";
+      pendingImg = null;
+      renderPreview();
+      var p = getP();
+      try {
+        await fetch(API_BASE + "/api/chat/dm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uid: me,
+            to: other.uid,
+            name: p.name || "Guest",
+            avatar: p.avatarPhoto || p.avatar || "G",
+            text: text,
+            image: img || undefined
+          })
+        });
+        rememberDmPeer(other.uid, other.name, other.avatar);
+        await loadMessages(true);
+        if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+      } catch(e) {
+        if (typeof toast === "function") toast("Send failed - check internet");
+      }
+    }
+
+    sendBtn.onclick = doSendText;
+    inp.addEventListener("keydown", function(ev){
+      if (ev.key === "Enter") { ev.preventDefault(); doSendText(); }
+    });
+
+    loadMessages(true);
+    window.__sgkChatPoll = setInterval(function(){
+      if (!document.body.classList.contains("sgk-wa-chat")) {
+        clearInterval(window.__sgkChatPoll);
+        window.__sgkChatPoll = null;
+        return;
+      }
+      loadMessages(false);
+    }, 2000);
+
+    markRead("dm:" + other.uid);
+  };
+
+  window.openPrivateChatWith = function(uid, name, avatar){
+    rememberDmPeer(uid, name, avatar);
+    markRead("dm:" + uid).then(function(){
+      window.openChatRoom("dm", { uid: uid, name: name || "Player", avatar: avatar || "G" });
+      if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+    });
+  };
+  try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
+})();
