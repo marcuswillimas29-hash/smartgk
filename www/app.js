@@ -10869,3 +10869,224 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     try { chatMenu = window.chatMenu; } catch(e){}
   }
 })();
+
+
+/* CHAT_FIX_BOTH_V69 */
+(function(){
+  if (window.__sgkChatBothV69) return;
+  window.__sgkChatBothV69 = true;
+
+  window.SGK_FEATURE_VERSION = 69;
+
+  function escC(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+  function fmtTime(ts){
+    try { return new Date(Number(ts)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch(e){ return ""; }
+  }
+  function avHtml(av){
+    av = String(av || "G");
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) return '<img src="' + av + '" alt="av">';
+    return '<span>' + escC(av) + '</span>';
+  }
+
+  async function markRead(threadKey){
+    try {
+      await fetch(API_BASE + "/api/chat/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: myUid(), thread: threadKey, at: Date.now() })
+      });
+    } catch(e){}
+  }
+
+  window.__sgkChatMode = window.__sgkChatMode || "global";
+  window.__sgkChatOther = window.__sgkChatOther || null;
+  window.__sgkChatLastSig = "";
+
+  async function renderMessages(){
+    var box = document.getElementById("chat-box");
+    if (!box) return;
+    var mode = window.__sgkChatMode || "global";
+    var other = window.__sgkChatOther || null;
+    var me = myUid();
+
+    try {
+      var url = (mode === "dm" && other)
+        ? (API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(other.uid))
+        : (API_BASE + "/api/chat/global");
+
+      var r = await fetch(url);
+      var d = await r.json();
+      var msgs = (d && d.messages) || [];
+
+      var sig = msgs.map(function(m){ return (m.at||0) + ":" + (m.uid||"") + ":" + (m.text||""); }).join("|");
+      if (sig === window.__sgkChatLastSig) return;
+      window.__sgkChatLastSig = sig;
+
+      box.replaceChildren();
+      if (!msgs.length) {
+        var p0 = document.createElement("p");
+        p0.style.opacity = ".65";
+        p0.textContent = "No messages yet. Say hello!";
+        box.appendChild(p0);
+      } else {
+        // newest on top
+        var sorted = msgs.slice().sort(function(a, b){ return (b.at || 0) - (a.at || 0); });
+        sorted.forEach(function(m){
+          var mine = String(m.uid || "") === String(me);
+          var rowEl = document.createElement("div");
+          rowEl.className = "chat-row " + (mine ? "me" : "other");
+
+          if (!mine) {
+            var av = document.createElement("div");
+            av.className = "chat-av";
+            av.innerHTML = avHtml(m.avatar);
+            rowEl.appendChild(av);
+          }
+
+          var bub = document.createElement("div");
+          bub.className = "chat-bubble";
+
+          var meta = document.createElement("div");
+          meta.className = "chat-meta";
+          meta.style.fontSize = "10.5px";
+          meta.style.opacity = ".7";
+          meta.textContent = (mine ? "You" : (m.name || "Player")) + " • " + fmtTime(m.at);
+          bub.appendChild(meta);
+
+          var txt = document.createElement("div");
+          txt.textContent = m.text || "";
+          bub.appendChild(txt);
+
+          rowEl.appendChild(bub);
+          box.appendChild(rowEl);
+        });
+      }
+
+      await markRead(mode === "global" ? "global" : ("dm:" + (other && other.uid)));
+    } catch(e){}
+  }
+
+  window.openChatRoom = function(mode, other){
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+
+    window.__sgkChatMode = mode;
+    window.__sgkChatOther = other;
+    window.__sgkChatLastSig = "";
+
+    clear(other ? ("Chat with " + other.name) : "Lobby (All Players)");
+
+    var tabs = document.createElement("div");
+    tabs.className = "chat-tabs";
+    var b1 = document.createElement("button");
+    b1.textContent = "Lobby";
+    var b2 = document.createElement("button");
+    b2.textContent = other ? ("Chat: " + other.name) : "Private Chats";
+    b1.classList.toggle("active", mode === "global");
+    b2.classList.toggle("active", mode === "dm");
+    b1.onclick = function(){
+      markRead("global").then(function(){
+        window.openChatRoom("global", null);
+        if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+      });
+    };
+    b2.onclick = function(){
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+    };
+    tabs.append(b1, b2);
+    app.appendChild(tabs);
+
+    var box = document.createElement("div");
+    box.id = "chat-box";
+    box.className = "chat-box";
+    app.appendChild(box);
+
+    var row = document.createElement("div");
+    row.className = "chat-input-row";
+    var inp = document.createElement("input");
+    inp.id = "chat-inp";
+    inp.placeholder = other ? ("Message " + other.name + "...") : "Message all players...";
+    inp.maxLength = 200;
+    var send = document.createElement("button");
+    send.textContent = "Send";
+
+    async function doSend(){
+      var text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      var p = getP();
+      var me = myUid();
+      try {
+        if (mode === "dm" && other) {
+          await fetch(API_BASE + "/api/chat/dm", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ uid: me, to: other.uid, name: p.name || "Guest", avatar: p.avatarPhoto || p.avatar || "G", text: text })
+          });
+        } else {
+          await fetch(API_BASE + "/api/chat/global", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ uid: me, name: p.name || "Guest", avatar: p.avatarPhoto || p.avatar || "G", text: text })
+          });
+        }
+        window.__sgkChatLastSig = "";
+        await renderMessages();
+        if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+      } catch(e) {
+        if (typeof toast === "function") toast("Send failed - check internet");
+      }
+    }
+
+    send.onclick = doSend;
+    inp.addEventListener("keydown", function(ev){
+      if (ev.key === "Enter") { ev.preventDefault(); doSend(); }
+    });
+    row.append(inp, send);
+    app.appendChild(row);
+    btn("Go back", function(){
+      if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+      else if (typeof chatMenu === "function") chatMenu();
+    });
+
+    renderMessages();
+    window.__sgkChatPoll = setInterval(function(){
+      if (!document.getElementById("chat-box")) {
+        clearInterval(window.__sgkChatPoll);
+        window.__sgkChatPoll = null;
+        return;
+      }
+      renderMessages();
+    }, 2000);
+
+    markRead(mode === "global" ? "global" : ("dm:" + (other && other.uid)));
+  };
+
+  // Ensure private chat helper uses fixed openChatRoom
+  window.openPrivateChatWith = function(uid, name, avatar){
+    if (typeof rememberDmPeer === "function") rememberDmPeer(uid, name, avatar);
+    markRead("dm:" + uid).then(function(){
+      window.openChatRoom("dm", { uid: uid, name: name || "Player", avatar: avatar || "G" });
+      if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+    });
+  };
+  try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
+})();

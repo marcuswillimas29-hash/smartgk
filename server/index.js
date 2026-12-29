@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 68,
-    featureNotes: "Private Chats search bar: search any player by name and start/continue a private chat."
+    featureVersion: 69,
+    featureNotes: "Fixed private chat: your own messages and friend replies both show reliably for both sides."
   });
 });
 
