@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 69,
-    featureNotes: "Fixed private chat: your own messages and friend replies both show reliably for both sides."
+    featureVersion: 70,
+    featureNotes: "Removed Lobby; kept only Private 1-on-1 chats with search, unread counts, and proper two-way message rendering."
   });
 });
 
@@ -1895,26 +1895,7 @@ app.get("/api/chat/threads", async (req, res) => {
   const me = String(req.query.uid || "");
   if (!me) return res.status(400).json({ error: "uid required" });
   try {
-    // global lobby unread
-    const seenGlobalObj = await redis.get(chatReadKey(me, "global"));
-    const seenGlobal = seenGlobalObj && seenGlobalObj.at ? Number(seenGlobalObj.at) : 0;
-    const gList = await getList(CHAT_GLOBAL_KEY);
-    const gUnread = gList.filter(function(m){ return m && m.at > seenGlobal && String(m.uid || "") !== me; }).length;
-    const gLast = gList.length ? gList[gList.length - 1] : null;
-
     const threads = [];
-    threads.push({
-      thread: "global",
-      kind: "lobby",
-      name: "Lobby (All Players)",
-      avatar: "G",
-      lastText: gLast ? (gLast.text || "") : "",
-      lastAt: gLast ? (gLast.at || 0) : 0,
-      lastFrom: gLast ? (gLast.name || "") : "",
-      unread: gUnread
-    });
-
-    // private threads from peers list
     const all = await getList(LB_ALL);
     const live = await getList("smartgk:live_players");
     const peerMap = new Map();
@@ -1956,8 +1937,6 @@ app.get("/api/chat/threads", async (req, res) => {
     console.error("threads error:", e);
     res.status(500).json({ error: "threads failed" });
   }
-});
-
-const port = process.env.PORT || 3000;
+});const port = process.env.PORT || 3000;
 
 app.listen(port, () => console.log("SmartGK API v2 on", port));

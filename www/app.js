@@ -11090,3 +11090,327 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   };
   try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
 })();
+
+
+/* DM_ONLY_V70 */
+(function(){
+  if (window.__sgkDmOnlyV70) return;
+  window.__sgkDmOnlyV70 = true;
+
+  window.SGK_FEATURE_VERSION = 70;
+
+  function escD(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function fmtTime(ts){
+    try {
+      var d = new Date(Number(ts));
+      var now = new Date();
+      if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      return d.toLocaleDateString([], { month: "short", day: "numeric" });
+    } catch(e){ return ""; }
+  }
+  function avHtml(av){
+    av = String(av || "G");
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) return '<img src="' + av + '" alt="av">';
+    return '<span>' + escD(av) + '</span>';
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+  function rememberDmPeer(uid, name, avatar){
+    if (!uid) return;
+    try {
+      var peers = JSON.parse(localStorage.getItem("sgkDmPeers") || "[]") || [];
+      var found = peers.find(function(x){ return x.uid === uid; });
+      if (found) { found.name = name || found.name; found.avatar = avatar || found.avatar; }
+      else peers.push({ uid: uid, name: name || "Player", avatar: avatar || "G" });
+      localStorage.setItem("sgkDmPeers", JSON.stringify(peers.slice(-40)));
+    } catch(e){}
+  }
+  async function markRead(threadKey){
+    try {
+      await fetch(API_BASE + "/api/chat/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: myUid(), thread: threadKey, at: Date.now() })
+      });
+    } catch(e){}
+  }
+
+  // ---------------- Home Chat Badge (Private DMs only) ----------------
+  async function refreshHomeChatBadge(){
+    try {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      var r = await fetch(API_BASE + "/api/chat/threads?uid=" + encodeURIComponent(myUid()));
+      var d = await r.json();
+      var threads = (d && d.threads) || [];
+      var unreadTotal = 0;
+      threads.forEach(function(t){ if (t && t.unread > 0) unreadTotal += t.unread; });
+
+      document.querySelectorAll("button").forEach(function(b){
+        var txt = (b.textContent || "");
+        if (/Chat with Players/i.test(txt)) {
+          var old = b.querySelector(".sgk-chat-badge");
+          if (unreadTotal > 0) {
+            if (!old) { old = document.createElement("span"); old.className = "sgk-chat-badge"; b.appendChild(old); }
+            old.textContent = String(unreadTotal);
+          } else if (old) old.remove();
+        }
+      });
+    } catch(e){}
+  }
+  window.sgkRefreshChatBadge = refreshHomeChatBadge;
+
+  // ---------------- Chat Menu (Private only) ----------------
+  window.chatMenu = function(){
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    clear("Chat with Players");
+    add("p", "Search any player or tap a conversation to chat privately 1-on-1.");
+    btn("Open Private Chats", window.chatDmListScreen, "main");
+    btn("Go back", home, "main");
+    refreshHomeChatBadge();
+  };
+  try { chatMenu = window.chatMenu; } catch(e){}
+
+  // ---------------- Private Chat List with Search ----------------
+  window.chatDmListScreen = async function(){
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+    clear("Private Chats");
+
+    var searchWrap = document.createElement("div");
+    searchWrap.style.cssText = "margin-bottom:10px";
+    var searchInp = document.createElement("input");
+    searchInp.type = "text";
+    searchInp.placeholder = "Search player by name...";
+    searchInp.style.cssText = "width:100%;margin:0;padding:12px;border-radius:12px;border:1.5px solid #F2C14E;background:var(--card);color:var(--ink);font-size:15px;outline:none;box-sizing:border-box";
+    searchWrap.appendChild(searchInp);
+    app.appendChild(searchWrap);
+
+    var wrap = document.createElement("div");
+    app.appendChild(wrap);
+    wrap.innerHTML = '<p style="opacity:.7">Loading players...</p>';
+
+    var me = myUid();
+    var threads = [];
+    try {
+      var rt = await fetch(API_BASE + "/api/chat/threads?uid=" + encodeURIComponent(me));
+      var dt = await rt.json();
+      threads = (dt && dt.threads) || [];
+    } catch(e){ threads = []; }
+
+    var players = [];
+    try {
+      var rp = await fetch(API_BASE + "/api/chat/players");
+      var dp = await rp.json();
+      players = (dp && dp.players) || [];
+    } catch(e){ players = []; }
+
+    var combined = [];
+    var seen = new Set();
+    threads.forEach(function(t){
+      if (!t || t.kind !== "dm") return;
+      seen.add(String(t.uid));
+      combined.push({
+        uid: t.uid, name: t.name || "Player", avatar: t.avatar || "G",
+        lastText: t.lastText || "", lastAt: t.lastAt || 0, unread: t.unread || 0
+      });
+    });
+    players.forEach(function(p){
+      if (!p || !p.uid || p.uid === me) return;
+      if (seen.has(String(p.uid))) return;
+      combined.push({
+        uid: p.uid, name: p.name || "Player", avatar: p.avatar || "G",
+        lastText: "", lastAt: 0, unread: 0
+      });
+    });
+
+    function render(filter){
+      wrap.replaceChildren();
+      var q = String(filter || "").trim().toLowerCase();
+      var list = combined.slice().filter(function(x){
+        return !q || String(x.name || "").toLowerCase().indexOf(q) >= 0;
+      });
+      list.sort(function(a, b){
+        if ((b.unread > 0) !== (a.unread > 0)) return b.unread > 0 ? 1 : -1;
+        if ((b.lastAt || 0) !== (a.lastAt || 0)) return (b.lastAt || 0) - (a.lastAt || 0);
+        return String(a.name || "").localeCompare(String(b.name || ""));
+      });
+
+      if (!list.length) {
+        wrap.innerHTML = '<p style="opacity:.75">No players found.</p>';
+        return;
+      }
+      list.forEach(function(item){
+        var card = document.createElement("div");
+        card.className = "chat-list-item";
+        var preview = item.lastText ? item.lastText : "Tap to start private chat";
+        card.innerHTML =
+          '<div class="chat-list-av">' + avHtml(item.avatar) + '</div>' +
+          '<div style="flex:1;min-width:0">' +
+            '<div style="font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' +
+              escD(item.name || "Player") +
+              (item.unread > 0 ? '<span class="sgk-dm-badge">' + item.unread + '</span>' : '') +
+            '</div>' +
+            '<div style="font-size:12px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escD(preview) + '</div>' +
+          '</div>' +
+          '<div style="font-size:11px;opacity:.65">' + (item.lastAt ? fmtTime(item.lastAt) : "") + '</div>';
+
+        card.onclick = async function(){
+          await markRead("dm:" + item.uid);
+          rememberDmPeer(item.uid, item.name, item.avatar);
+          window.openChatRoom("dm", { uid: item.uid, name: item.name, avatar: item.avatar });
+          refreshHomeChatBadge();
+        };
+        wrap.appendChild(card);
+      });
+    }
+
+    searchInp.oninput = function(){ render(searchInp.value); };
+    render("");
+
+    btn("Go back", chatMenu, "main");
+  };
+
+  // ---------------- Private Chat Screen (two-way messages fixed) ----------------
+  window.openChatRoom = function(mode, other){
+    if (!other) { window.chatDmListScreen(); return; }
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+
+    window.__sgkChatMode = "dm";
+    window.__sgkChatOther = other;
+    window.__sgkChatLastSig = "";
+
+    clear("Chat with " + (other.name || "Player"));
+
+    var box = document.createElement("div");
+    box.id = "chat-box";
+    box.className = "chat-box";
+    app.appendChild(box);
+
+    var row = document.createElement("div");
+    row.className = "chat-input-row";
+    var inp = document.createElement("input");
+    inp.id = "chat-inp";
+    inp.placeholder = "Message " + (other.name || "Player") + "...";
+    inp.maxLength = 200;
+    var send = document.createElement("button");
+    send.textContent = "Send";
+
+    async function doSend(){
+      var text = inp.value.trim();
+      if (!text) return;
+      inp.value = "";
+      var p = getP();
+      var me = myUid();
+      try {
+        await fetch(API_BASE + "/api/chat/dm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid: me, to: other.uid, name: p.name || "Guest", avatar: p.avatarPhoto || p.avatar || "G", text: text })
+        });
+        rememberDmPeer(other.uid, other.name, other.avatar);
+        window.__sgkChatLastSig = "";
+        await renderMessages();
+        refreshHomeChatBadge();
+      } catch(e) {
+        if (typeof toast === "function") toast("Send failed - check internet");
+      }
+    }
+
+    send.onclick = doSend;
+    inp.addEventListener("keydown", function(ev){
+      if (ev.key === "Enter") { ev.preventDefault(); doSend(); }
+    });
+    row.append(inp, send);
+    app.appendChild(row);
+    btn("Go back", window.chatDmListScreen);
+
+    async function renderMessages(){
+      var b = document.getElementById("chat-box");
+      if (!b) return;
+      var me = myUid();
+      try {
+        var r = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(other.uid));
+        var d = await r.json();
+        var msgs = (d && d.messages) || [];
+        var sig = msgs.map(function(m){ return (m.at||0) + ":" + (m.uid||"") + ":" + (m.text||""); }).join("|");
+        if (sig === window.__sgkChatLastSig) return;
+        window.__sgkChatLastSig = sig;
+
+        b.replaceChildren();
+        if (!msgs.length) {
+          var p0 = document.createElement("p");
+          p0.style.opacity = ".65";
+          p0.textContent = "No messages yet. Say hello!";
+          b.appendChild(p0);
+        } else {
+          var sorted = msgs.slice().sort(function(a, b2){ return (b2.at || 0) - (a.at || 0); });
+          sorted.forEach(function(m){
+            var mine = String(m.uid || "") === String(me);
+            var rowEl = document.createElement("div");
+            rowEl.className = "chat-row " + (mine ? "me" : "other");
+            if (!mine) {
+              var av = document.createElement("div");
+              av.className = "chat-av";
+              av.innerHTML = avHtml(m.avatar || other.avatar);
+              rowEl.appendChild(av);
+            }
+            var bub = document.createElement("div");
+            bub.className = "chat-bubble";
+            var meta = document.createElement("div");
+            meta.className = "chat-meta";
+            meta.style.fontSize = "10.5px";
+            meta.style.opacity = ".7";
+            meta.textContent = (mine ? "You" : (m.name || other.name || "Player")) + " • " + fmtTime(m.at);
+            bub.appendChild(meta);
+            var txt = document.createElement("div");
+            txt.textContent = m.text || "";
+            bub.appendChild(txt);
+            rowEl.appendChild(bub);
+            b.appendChild(rowEl);
+          });
+        }
+        await markRead("dm:" + other.uid);
+      } catch(e){}
+    }
+
+    renderMessages();
+    window.__sgkChatPoll = setInterval(function(){
+      if (!document.getElementById("chat-box")) {
+        clearInterval(window.__sgkChatPoll);
+        window.__sgkChatPoll = null;
+        return;
+      }
+      renderMessages();
+    }, 2000);
+
+    markRead("dm:" + other.uid);
+  };
+
+  window.openPrivateChatWith = function(uid, name, avatar){
+    rememberDmPeer(uid, name, avatar);
+    markRead("dm:" + uid).then(function(){
+      window.openChatRoom("dm", { uid: uid, name: name || "Player", avatar: avatar || "G" });
+      refreshHomeChatBadge();
+    });
+  };
+  try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
+
+  setInterval(refreshHomeChatBadge, 6000);
+  setTimeout(refreshHomeChatBadge, 1500);
+})();
