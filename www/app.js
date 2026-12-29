@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 59;
+  window.SGK_FEATURE_VERSION = 60;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 59;
+  window.SGK_FEATURE_VERSION = 60;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 59;
+  window.SGK_FEATURE_VERSION = 60;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9167,146 +9167,14 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 })();
 
 
-/* TOP_PLAYERS_TEXT_ONLY_V59 */
+/* REMOVE_PRESENCE_V60 */
 (function(){
-  if (window.__sgkTopPlayersTextV59) return;
-  window.__sgkTopPlayersTextV59 = true;
-
-  function esc(s){
-    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
-      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
-    });
-  }
-  function timeAgo(ts){
-    if (!ts) return "Offline";
-    var diff = Math.max(0, Date.now() - Number(ts));
-    var sec = Math.floor(diff / 1000);
-    if (sec < 60) return "Offline";
-    var min = Math.floor(sec / 60);
-    if (min < 60) return min + "m ago";
-    var hr = Math.floor(min / 60);
-    if (hr < 24) return hr + "h ago";
-    return Math.floor(hr / 24) + "d ago";
-  }
-  function findEntry(nameTxt){
-    var all = window.__sgkLastLbData || [];
-    var clean = String(nameTxt || "").trim().toLowerCase();
-    for (var i = 0; i < all.length; i++) {
-      var en = String((all[i] && all[i].name) || "").trim().toLowerCase();
-      if (en && (en === clean || clean.indexOf(en) >= 0)) return all[i];
-    }
-    return null;
-  }
-  function isActive(entry){
-    if (!entry) return false;
-    var now = Date.now();
-    if (entry.lastSeen && now - entry.lastSeen < 120000) return true;
-    var key = String(entry.uid || entry.name || "").trim();
-    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
-    if (p && p.at && now - p.at < 120000) return true;
-    return false;
-  }
-  function seenAt(entry){
-    if (!entry) return 0;
-    if (entry.lastSeen) return entry.lastSeen;
-    var key = String(entry.uid || entry.name || "").trim();
-    var p = window.sgkPresenceMap && (window.sgkPresenceMap[key] || window.sgkPresenceMap[String(entry.name || "").toLowerCase()]);
-    if (p && p.at) return p.at;
-    return entry.at || 0;
-  }
-
-  function getP(){
-    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
-    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
-    return {};
-  }
-  function sendPresence(){
+  function clean(){
     try {
-      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
-      var p = getP();
-      var uid = p.syncId || ("G-" + (p.name || "guest"));
-      fetch(API_BASE + "/api/presence", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uid: uid, name: p.name || "Guest", avatar: p.avatarPhoto || p.avatar || "G" })
-      }).catch(function(){});
+      document.querySelectorAll(".sgk-active-dot, .sgk-lastseen, .sgk-presence-line, .sgk-dot, .sgk-presence-text")
+        .forEach(function(el){ el.remove(); });
     } catch(e){}
   }
-  sendPresence();
-  setInterval(sendPresence, 20000);
-
-  function refreshPresence(){
-    try {
-      fetch(API_BASE + "/api/presence").then(function(r){ return r.json(); }).then(function(d){
-        if (d && d.presence) window.sgkPresenceMap = d.presence;
-      }).catch(function(){});
-    } catch(e){}
-  }
-  refreshPresence();
-  setInterval(refreshPresence, 25000);
-
-  function presenceText(entry){
-    var active = isActive(entry);
-    if (active) return "Active now";
-    var seen = seenAt(entry);
-    var ago = timeAgo(seen);
-    return ago === "Offline" ? "Offline" : "Offline - " + ago;
-  }
-
-  function ensureLine(card){
-    try {
-      if (!card || card.querySelector(".sgk-presence-line")) return;
-      if (/Tap to edit your profile/i.test(card.innerText || "")) return;
-      var topSpan = card.querySelector(".profile-top > span:first-child");
-      if (!topSpan) return;
-      var nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").trim();
-      var entry = findEntry(nameTxt);
-      var line = document.createElement("div");
-      line.className = "sgk-presence-line";
-      line.style.cssText = "height:16px;margin-top:3px;font-size:11.5px;line-height:16px;font-weight:600;opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis";
-      line.textContent = presenceText(entry || { name: nameTxt });
-      topSpan.parentNode.insertBefore(line, topSpan.nextSibling);
-    } catch(e){}
-  }
-
-  function updateLine(card){
-    try {
-      var line = card.querySelector(".sgk-presence-line");
-      if (!line) return;
-      var topSpan = card.querySelector(".profile-top > span:first-child");
-      if (!topSpan) return;
-      var nameTxt = (topSpan.innerText || "").replace(/^\d+\.\s*/, "").trim();
-      var entry = findEntry(nameTxt);
-      var next = presenceText(entry || { name: nameTxt });
-      if (line.textContent !== next) line.textContent = next;
-    } catch(e){}
-  }
-
-  function cleanOldDots(root){
-    try {
-      (root || document).querySelectorAll(".sgk-active-dot, .sgk-lastseen").forEach(function(el){ el.remove(); });
-    } catch(e){}
-  }
-
-  function patchCards(){
-    try {
-      var appEl = document.getElementById("app");
-      if (!appEl) return;
-      cleanOldDots(appEl);
-      appEl.querySelectorAll("h2").forEach(function(h){
-        if (/^Top Today$/i.test((h.textContent || "").trim())) h.textContent = "Top Players";
-      });
-      appEl.querySelectorAll(".profile-card").forEach(function(card){
-        if (/Tap to edit your profile/i.test(card.innerText || "")) return;
-        var txt = card.innerText || "";
-        if (txt.indexOf("pts") < 0 && txt.indexOf(" / ") < 0 && txt.indexOf("/") < 0) return;
-        if (!card.querySelector(".sgk-presence-line")) ensureLine(card);
-        else updateLine(card);
-      });
-    } catch(e){}
-  }
-
-  setInterval(patchCards, 4000);
-  document.addEventListener("click", function(){ setTimeout(patchCards, 250); }, true);
-  setTimeout(patchCards, 600);
+  clean();
+  setInterval(clean, 2500);
 })();
