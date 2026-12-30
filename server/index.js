@@ -43,27 +43,6 @@ async function getMergedPack() {
 }
 
 /* PACK_CACHE_V88 */
-let __sgkPackCache = null;
-let __sgkPackCacheAt = 0;
-async function getMergedPackFast() {
-  const now = Date.now();
-  if (__sgkPackCache && now - __sgkPackCacheAt < 60000) return __sgkPackCache;
-  const pack = await getMergedPack();
-  __sgkPackCache = pack;
-  __sgkPackCacheAt = now;
-  return pack;
-}
-
-async function getMergedPackFast() {
-  const now = Date.now();
-  if (__sgkPackCache && now - __sgkPackCacheAt < 60000) return __sgkPackCache;
-  const pack = await getMergedPackFast();
-  __sgkPackCache = pack;
-  __sgkPackCacheAt = now;
-  return pack;
-}
-
-
 app.get("/app.js", (req, res) => {
   res.set("Cache-Control", "no-store, max-age=0");
   res.type("application/javascript");
@@ -117,7 +96,7 @@ app.get("/api/daily", async (req, res) => {
     let questions = await redis.get(cacheKey);
 
     if (!questions) {
-      const pack = await getMergedPackFast();
+      const pack = await getMergedPack();
       let seed = Number(date.replaceAll("-", ""));
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const all = Object.values(pack).flat();
@@ -348,8 +327,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 90,
-    featureNotes: "Fixed maximum call stack error in question pack loader; Create Room and Team Create working."
+    featureVersion: 91,
+    featureNotes: "Removed recursive getMergedPackFast; Create Room and Team Create use clean getMergedPack()."
   });
 });
 
@@ -393,7 +372,7 @@ app.post("/api/room/create", async (req, res) => {
     let pack;
     try {
       if (typeof getMergedPackFast === "function") {
-        pack = await getMergedPackFast();
+        pack = await getMergedPack();
       } else if (typeof getMergedPack === "function") {
         pack = await getMergedPack();
       } else {
@@ -1059,7 +1038,7 @@ app.post("/api/team/create", async (req, res) => {
   if (cats.indexOf("Mixed") >= 0) cats = ["Mixed"];
 
   try {
-    const pack = await getMergedPackFast();
+    const pack = await getMergedPack();
     const wanted = cats[0] === "Mixed" ? Object.keys(pack) : cats;
     let pool = [];
     for (const c of wanted) {
@@ -1449,7 +1428,7 @@ app.post("/api/room/:code/tiebreak", async (req, res) => {
     const room = await redis.get(key);
     if (!room) return res.status(404).json({ error: "Room not found" });
     if (room.hostUid !== uid) return res.status(403).json({ error: "Only host can start tie-breaker" });
-    const pack = await getMergedPackFast();
+    const pack = await getMergedPack();
     const q = pickTieBreakQuestion(pack, room.category, room.questions);
     if (!q) return res.status(400).json({ error: "No question available" });
     room.questions.push(q);
@@ -1477,7 +1456,7 @@ app.post("/api/team/:code/tiebreak", async (req, res) => {
     const room = await redis.get(key);
     if (!room) return res.status(404).json({ error: "Match not found" });
     if (room.hostUid !== uid) return res.status(403).json({ error: "Only host can start tie-breaker" });
-    const pack = await getMergedPackFast();
+    const pack = await getMergedPack();
     const q = pickTieBreakQuestion(pack, room.category, room.questions);
     if (!q) return res.status(400).json({ error: "No question available" });
     room.questions.push(q);
