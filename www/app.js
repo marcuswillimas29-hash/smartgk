@@ -16035,3 +16035,76 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   try { showLobby = window.showLobby; stopMpPoll = window.stopMpPoll; } catch(e){}
   window.SGK_FEATURE_VERSION = 97;
 })();
+
+(function(){
+  var t = null, busy = false, lastSig = "";
+  var base = String(window.API_BASE || window.SGK_API || "https://smartgk-api.onrender.com").replace(/\/+$/, "");
+  function roomSig(r){
+    if (!r) return "";
+    var pl = r.players || {};
+    var ks = Object.keys(pl).sort();
+    return (r.code||"")+"|"+(r.status||"")+"|"+ks.map(function(k){
+      var x = pl[k] || {};
+      return k+":"+(x.name||"")+":"+(x.score||0);
+    }).join(",");
+  }
+  function clearLegacyTimers(){
+    if (window.mpPollTimer) { clearInterval(window.mpPollTimer); window.mpPollTimer = null; }
+    try { if (typeof mpPollTimer !== "undefined" && mpPollTimer) { clearInterval(mpPollTimer); mpPollTimer = null; } } catch(e){}
+  }
+  var origStop = window.stopMpPoll;
+  window.stopMpPoll = function(){
+    if (t) { clearTimeout(t); t = null; }
+    busy = false;
+    clearLegacyTimers();
+    if (typeof origStop === "function") { try { origStop(); } catch(e){} }
+    clearLegacyTimers();
+  };
+  var origLobby = window.showLobby;
+  window.showLobby = function(){
+    window.stopMpPoll();
+    try { if (typeof mpRoom !== "undefined" && mpRoom && !window.mpRoom) window.mpRoom = mpRoom; } catch(e){}
+    if (typeof origLobby === "function") origLobby();
+    clearLegacyTimers();
+    var r = window.mpRoom;
+    var code = r && r.code;
+    if (!code) return;
+    lastSig = roomSig(r);
+    function tick(){
+      if (!window.mpRoom || window.mpRoom.code !== code) return;
+      if (busy) { t = setTimeout(tick, 4500); return; }
+      busy = true;
+      var ctrl = (typeof AbortController !== "undefined") ? new AbortController() : null;
+      var abortId = ctrl ? setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, 7000) : null;
+      fetch(base + "/api/room/" + encodeURIComponent(code), { cache: "no-store", signal: ctrl ? ctrl.signal : undefined })
+        .then(function(res){ return res.ok ? res.json() : null; })
+        .then(function(d){
+          var next = d && (d.room || d);
+          if (!next || !next.players) return;
+          window.mpRoom = next;
+          try { if (typeof mpRoom !== "undefined") mpRoom = next; } catch(e){}
+          if (next.status === "playing" && typeof startMpGame === "function") {
+            window.stopMpPoll();
+            startMpGame();
+            return;
+          }
+          var s2 = roomSig(next);
+          if (s2 && s2 !== lastSig) {
+            lastSig = s2;
+            if (typeof origLobby === "function") origLobby();
+            clearLegacyTimers();
+          }
+        })
+        .catch(function(){})
+        .finally(function(){
+          if (abortId) clearTimeout(abortId);
+          busy = false;
+          if (window.mpRoom && window.mpRoom.code === code) t = setTimeout(tick, 4500);
+        });
+    }
+    t = setTimeout(tick, 2000);
+  };
+  try { showLobby = window.showLobby; stopMpPoll = window.stopMpPoll; } catch(e){}
+  window.SGK_FEATURE_VERSION = 98;
+})();
+
