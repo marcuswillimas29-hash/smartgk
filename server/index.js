@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 76,
-    featureNotes: "Stable Chat with Players badge (no self-changing number). Badge uses server read state."
+    featureVersion: 77,
+    featureNotes: "Fixed private chat avatars; clickable photos; Edit + Delete messages in chat action sheet."
   });
 });
 
@@ -2001,6 +2001,50 @@ app.get("/api/chat/dm/voice/:id", async (req, res) => {
     res.send(buf);
   } catch (e) {
     res.status(500).json({ error: "voice load failed" });
+  }
+});
+
+/* CHAT_EDIT_DELETE_V77 */
+app.post("/api/chat/dm/edit", async (req, res) => {
+  const body = req.body || {};
+  if (!body.uid || !body.to || !body.msgIndex && body.msgIndex !== 0 || typeof body.text !== "string") {
+    return res.status(400).json({ error: "uid, to, msgIndex, text required" });
+  }
+  try {
+    const key = chatDmKey(body.uid, body.to);
+    let list = await getList(key);
+    const idx = Number(body.msgIndex);
+    if (idx < 0 || idx >= list.length) return res.status(404).json({ error: "Message not found" });
+    const m = list[idx];
+    if (!m || String(m.uid) !== String(body.uid)) return res.status(403).json({ error: "Can only edit your own message" });
+    m.text = chatClean(body.text);
+    m.editedAt = Date.now();
+    await redis.set(key, list, { ex: 60 * 60 * 24 * 7 });
+    res.json({ ok: true, message: m });
+  } catch (e) {
+    console.error("edit error:", e);
+    res.status(500).json({ error: "edit failed" });
+  }
+});
+
+app.post("/api/chat/dm/delete", async (req, res) => {
+  const body = req.body || {};
+  if (!body.uid || !body.to || body.msgIndex === undefined || body.msgIndex === null) {
+    return res.status(400).json({ error: "uid, to, msgIndex required" });
+  }
+  try {
+    const key = chatDmKey(body.uid, body.to);
+    let list = await getList(key);
+    const idx = Number(body.msgIndex);
+    if (idx < 0 || idx >= list.length) return res.status(404).json({ error: "Message not found" });
+    const m = list[idx];
+    if (!m || String(m.uid) !== String(body.uid)) return res.status(403).json({ error: "Can only delete your own message" });
+    list.splice(idx, 1);
+    await redis.set(key, list, { ex: 60 * 60 * 24 * 7 });
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("delete error:", e);
+    res.status(500).json({ error: "delete failed" });
   }
 });
 
