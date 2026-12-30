@@ -7772,7 +7772,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 68;
+  window.SGK_FEATURE_VERSION = 92;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7937,7 +7937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 68;
+  window.SGK_FEATURE_VERSION = 92;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8720,7 +8720,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 68;
+  window.SGK_FEATURE_VERSION = 92;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9459,7 +9459,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkHomeChatV62) return;
   window.__sgkHomeChatV62 = true;
 
-  window.SGK_FEATURE_VERSION = 68;
+  window.SGK_FEATURE_VERSION = 92;
 
   function chatMenuOpen(){
     if (typeof window.chatMenu === "function") { window.chatMenu(); return; }
@@ -9537,7 +9537,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatMessengerV67) return;
   window.__sgkChatMessengerV67 = true;
 
-  window.SGK_FEATURE_VERSION = 68;
+  window.SGK_FEATURE_VERSION = 92;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9859,7 +9859,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatSearchV68) return;
   window.__sgkChatSearchV68 = true;
 
-  window.SGK_FEATURE_VERSION = 68;
+  window.SGK_FEATURE_VERSION = 92;
 
   function esc(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -10076,7 +10076,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatBothV69) return;
   window.__sgkChatBothV69 = true;
 
-  window.SGK_FEATURE_VERSION = 69;
+  window.SGK_FEATURE_VERSION = 92;
 
   function escC(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -10297,7 +10297,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkDmOnlyV70) return;
   window.__sgkDmOnlyV70 = true;
 
-  window.SGK_FEATURE_VERSION = 70;
+  window.SGK_FEATURE_VERSION = 92;
 
   function escD(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -10621,7 +10621,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatKbV71) return;
   window.__sgkChatKbV71 = true;
 
-  window.SGK_FEATURE_VERSION = 71;
+  window.SGK_FEATURE_VERSION = 92;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-kb-style";
@@ -10840,7 +10840,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatWhatsAppV72) return;
   window.__sgkChatWhatsAppV72 = true;
 
-  window.SGK_FEATURE_VERSION = 72;
+  window.SGK_FEATURE_VERSION = 92;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-wa-style";
@@ -11177,7 +11177,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatWaBarV73) return;
   window.__sgkChatWaBarV73 = true;
 
-  window.SGK_FEATURE_VERSION = 73;
+  window.SGK_FEATURE_VERSION = 92;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-wa-bar-style";
@@ -11650,7 +11650,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatWaV74) return;
   window.__sgkChatWaV74 = true;
 
-  window.SGK_FEATURE_VERSION = 74;
+  window.SGK_FEATURE_VERSION = 92;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-wa74-style";
@@ -12376,7 +12376,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatFixedV75) return;
   window.__sgkChatFixedV75 = true;
 
-  window.SGK_FEATURE_VERSION = 75;
+  window.SGK_FEATURE_VERSION = 92;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-fixed-v75-style";
@@ -12992,7 +12992,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatBadgeV76) return;
   window.__sgkChatBadgeV76 = true;
 
-  window.SGK_FEATURE_VERSION = 76;
+  window.SGK_FEATURE_VERSION = 92;
 
   // Stop any older competing badge intervals/functions by replacing them with no-ops
   try { window.sgkRecountChatPeople = function(){}; } catch(e){}
@@ -13087,7 +13087,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkBadgeFixV76) return;
   window.__sgkBadgeFixV76 = true;
 
-  window.SGK_FEATURE_VERSION = 76;
+  window.SGK_FEATURE_VERSION = 92;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -13193,7 +13193,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatFixV77) return;
   window.__sgkChatFixV77 = true;
 
-  window.SGK_FEATURE_VERSION = 77;
+  window.SGK_FEATURE_VERSION = 92;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-v77-style";
@@ -13864,7 +13864,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLobbyRealV81) return;
   window.__sgkLobbyRealV81 = true;
 
-  window.SGK_FEATURE_VERSION = 81;
+  window.SGK_FEATURE_VERSION = 92;
 
   function escR(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -14026,7 +14026,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateRoomFixV82) return;
   window.__sgkCreateRoomFixV82 = true;
 
-  window.SGK_FEATURE_VERSION = 82;
+  window.SGK_FEATURE_VERSION = 92;
 
   // 1) Disable v81 lobby observer from touching Create Room
   try {
@@ -14314,7 +14314,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateRoomV83) return;
   window.__sgkCreateRoomV83 = true;
 
-  window.SGK_FEATURE_VERSION = 83;
+  window.SGK_FEATURE_VERSION = 92;
 
   // Stop old wrappers/intervals that were replacing the button
   try {
@@ -14603,7 +14603,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateRoomV84) return;
   window.__sgkCreateRoomV84 = true;
 
-  window.SGK_FEATURE_VERSION = 84;
+  window.SGK_FEATURE_VERSION = 92;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -14856,7 +14856,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkCreateRoomV85) return;
   window.__sgkCreateRoomV85 = true;
-  window.SGK_FEATURE_VERSION = 85;
+  window.SGK_FEATURE_VERSION = 92;
 
   // Re-apply clean v84 screen functions as global references
   // (the clean functions are defined earlier in the v84 block and assigned to window.*)
@@ -14875,7 +14875,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateFastV86) return;
   window.__sgkCreateFastV86 = true;
 
-  window.SGK_FEATURE_VERSION = 86;
+  window.SGK_FEATURE_VERSION = 92;
 
   // Warm up Render when app loads so Create Room is fast
   try {
@@ -15165,7 +15165,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateFinalV88) return;
   window.__sgkCreateFinalV88 = true;
 
-  window.SGK_FEATURE_VERSION = 88;
+  window.SGK_FEATURE_VERSION = 92;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}

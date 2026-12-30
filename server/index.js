@@ -327,8 +327,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 91,
-    featureNotes: "Removed recursive getMergedPackFast; Create Room and Team Create use clean getMergedPack()."
+    featureVersion: 92,
+    featureNotes: "Create Room and Team Create working; question pack loader fixed; version synced."
   });
 });
 
