@@ -15865,3 +15865,105 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   }
   window.SGK_FEATURE_VERSION = 95;
 })();
+
+(function(){
+  function sgkBaseUrl(){
+    var b = (window.API_BASE || window.SGK_API || "https://smartgk-api.onrender.com");
+    return String(b).replace(/\/+$/, "");
+  }
+  async function sgkPostRoom(path, body, ms){
+    var ctrl = new AbortController();
+    var tm = setTimeout(function(){ try{ ctrl.abort(); }catch(e){} }, ms || 12000);
+    try {
+      var r = await fetch(sgkBaseUrl() + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: ctrl.signal
+      });
+      var txt = await r.text();
+      var d = {};
+      try { d = JSON.parse(txt); } catch(e){}
+      if (!r.ok || d.ok === false) throw new Error(d.error || ("HTTP " + r.status));
+      return d;
+    } finally {
+      clearTimeout(tm);
+    }
+  }
+  window.createRoomScreen = function(){
+    if (typeof stopMpPoll === "function") stopMpPoll();
+    window.mpRoom = null;
+    clear("Create Room");
+    add("p", "Pick a category and number of questions. Then share the code with friends.");
+
+    var catSel = document.createElement("select");
+    catSel.style.cssText = "width:100%;margin-top:10px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    ["Mixed","Science","English","Math","History"].forEach(function(c){
+      var o = document.createElement("option"); o.value = c; o.textContent = c; catSel.append(o);
+    });
+    app.append(catSel);
+
+    add("p", "Number of questions:");
+    var countBtns = document.createElement("div");
+    countBtns.className = "tabbar";
+    var chosenCount = 5;
+    [3,5,7,10].forEach(function(n){
+      var b = document.createElement("button");
+      b.textContent = String(n); b.dataset.n = n;
+      b.onclick = function(){ chosenCount = n; updateSel(); };
+      countBtns.append(b);
+    });
+    app.append(countBtns);
+    function updateSel(){
+      countBtns.querySelectorAll("button").forEach(function(b){
+        b.classList.toggle("active", Number(b.dataset.n) === chosenCount);
+      });
+    }
+    updateSel();
+
+    var msg = document.createElement("p");
+    msg.style.color = "#c62828";
+    app.append(msg);
+
+    var busy = false;
+    btn("Create Room", async function(b){
+      if (busy) return;
+      busy = true;
+      msg.textContent = "";
+      if (b) { b.disabled = true; b.textContent = "Creating..."; }
+      var tWake = setTimeout(function(){ if (busy && b) b.textContent = "Waking server..."; }, 3000);
+      var av = (profile && typeof profile.avatar === "string" && profile.avatar.length < 16) ? profile.avatar : "GK";
+      var payload = {
+        uid: (typeof mpGetUid === "function") ? mpGetUid() : ((profile && profile.syncId) || "guest"),
+        name: (profile && profile.name) || "Guest",
+        avatar: av,
+        category: catSel.value,
+        count: chosenCount
+      };
+      try {
+        var res;
+        try {
+          res = await sgkPostRoom("/api/room/create", payload, 12000);
+        } catch(e1) {
+          if (b) b.textContent = "Retrying...";
+          res = await sgkPostRoom("/api/room/create", payload, 15000);
+        }
+        window.mpRoom = res.room;
+        if (typeof showLobby === "function") showLobby();
+        else if (typeof window.showLobby === "function") window.showLobby();
+        else msg.textContent = "Room created (" + (res.code || "") + ") but lobby missing.";
+      } catch(e) {
+        var em = (e && e.name === "AbortError") ? "Request timed out. Tap Create Room again." : ((e && e.message) || "Server error");
+        msg.textContent = "Create failed: " + em;
+      } finally {
+        clearTimeout(tWake);
+        busy = false;
+        if (b) { b.disabled = false; b.textContent = "Create Room"; }
+      }
+    }, "main");
+
+    btn("Go back", multiplayerMenu);
+  };
+  try { createRoomScreen = window.createRoomScreen; } catch(e){}
+  window.SGK_FEATURE_VERSION = 96;
+})();
