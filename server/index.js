@@ -390,18 +390,32 @@ app.post("/api/room/create", async (req, res) => {
   const n = Math.min(20, Math.max(1, Number(body.count) || 5));
 
   try {
-    const pack = await getMergedPackFast();
+    let pack;
+    try {
+      if (typeof getMergedPackFast === "function") {
+        pack = await getMergedPackFast();
+      } else if (typeof getMergedPack === "function") {
+        pack = await getMergedPack();
+      } else {
+        throw new Error("No getMergedPack function defined on server");
+      }
+    } catch (packErr) {
+      console.error("ROOM CREATE PACK ERROR:", packErr);
+      throw new Error("Could not load question bank: " + (packErr.message || packErr));
+    }
+
     const wanted = cats[0] === "Mixed" ? Object.keys(pack) : cats;
     let pool = [];
     for (const c of wanted) {
       if (pack[c]) pack[c].forEach(function (item) { pool.push([item[0], item[1], item[2], item[3], item[4], c]); });
     }
-    if (!pool.length) return res.status(400).json({ error: "No questions in selected categories" });
+    if (!pool.length) throw new Error("No questions in selected categories: " + cats.join(","));
 
     for (let i = pool.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp;
     }
+
     const questions = pool.slice(0, n).map(function (q) {
       const correct = q[1];
       const opts = [correct, q[2], q[3], q[4]];
@@ -412,13 +426,15 @@ app.post("/api/room/create", async (req, res) => {
       return { q: q[0], opts: opts, a: opts.indexOf(correct), cat: q[5] || cats[0] || "Quiz" };
     });
 
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let code = null;
     for (let tries = 0; tries < 12; tries++) {
-      const tryCode = genRoomCode();
-      const exists = await redis.get("smartgk:room:" + tryCode);
-      if (!exists) { code = tryCode; break; }
+      let c = "";
+      for (let k = 0; k < 4; k++) c += chars[Math.floor(Math.random() * chars.length)];
+      const exists = await redis.get("smartgk:room:" + c);
+      if (!exists) { code = c; break; }
     }
-    if (!code) return res.status(500).json({ error: "Could not generate room code" });
+    if (!code) throw new Error("Could not generate unique room code");
 
     let av = String(avatar || "G");
     if (av.indexOf("data:image") === 0) av = av.slice(0, 45000); else av = av.slice(0, 16);
@@ -444,13 +460,24 @@ app.post("/api/room/create", async (req, res) => {
     };
 
     await redis.set("smartgk:room:" + code, room, { ex: 7200 });
-    res.json({ ok: true, code: code, room: sanitizeRoom(room) });
+
+    let outRoom = room;
+    try {
+      if (typeof sanitizeRoom === "function") outRoom = sanitizeRoom(room);
+    } catch (sanErr) {
+      console.error("sanitizeRoom error (continuing with raw room):", sanErr);
+    }
+
+    res.json({ ok: true, code: code, room: outRoom });
   } catch (e) {
-    console.error("room create error:", e);
-    res.status(500).json({ error: "create room failed" });
+    console.error("ROOM CREATE ERROR FULL:", e);
+    res.status(500).json({
+      error: "create room failed",
+      details: e.message || String(e),
+      stack: e.stack || ""
+    });
   }
-});
-app.post("/api/room/join", async (req, res) => {
+});app.post("/api/room/join", async (req, res) => {
   const { code, uid, name, avatar } = req.body || {};
   if (!code || !uid || !name) return res.status(400).json({ error: "code, uid, name required" });
   try {
