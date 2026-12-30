@@ -42,9 +42,18 @@ async function getMergedPack() {
   return out;
 }
 
-/* PACK_CACHE_V86 */
+/* PACK_CACHE_V88 */
 let __sgkPackCache = null;
 let __sgkPackCacheAt = 0;
+async function getMergedPackFast() {
+  const now = Date.now();
+  if (__sgkPackCache && now - __sgkPackCacheAt < 60000) return __sgkPackCache;
+  const pack = await getMergedPack();
+  __sgkPackCache = pack;
+  __sgkPackCacheAt = now;
+  return pack;
+}
+
 async function getMergedPackFast() {
   const now = Date.now();
   if (__sgkPackCache && now - __sgkPackCacheAt < 60000) return __sgkPackCache;
@@ -339,8 +348,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 86,
-    featureNotes: "Faster room creation: cached question pack, clear progress timer, auto retry if Render is slow."
+    featureVersion: 88,
+    featureNotes: "Fixed getMergedPackFast infinite recursion so Create Room and Team Create work again."
   });
 });
 
