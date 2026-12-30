@@ -14009,3 +14009,164 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   document.addEventListener("click", function(){ setTimeout(runAll, 250); }, true);
   setTimeout(runAll, 400);
 })();
+
+
+/* LOBBY_AVATAR_V79 */
+(function(){
+  if (window.__sgkLobbyAvatarV79) return;
+  window.__sgkLobbyAvatarV79 = true;
+
+  window.SGK_FEATURE_VERSION = 79;
+
+  function escL(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+
+  function safeAvatarHTML(av, size){
+    av = String(av || "🎓").trim();
+    var s = size || 26;
+    if (av.indexOf("data:image") === 0 || av.indexOf("http://") === 0 || av.indexOf("https://") === 0) {
+      return '<img src="' + av + '" alt="avatar" style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle;border:2px solid #F2C14E;flex-shrink:0">';
+    }
+    if (av.indexOf(";base64,") >= 0 || av.length > 8) av = "🎓";
+    return '<span style="display:inline-flex;width:' + s + 'px;height:' + s + 'px;align-items:center;justify-content:center;font-size:' + Math.round(s * 0.68) + 'px;vertical-align:middle;border-radius:50%;background:#132A63;color:#F2C14E;border:2px solid #F2C14E;flex-shrink:0">' + escL(av) + '</span>';
+  }
+  window.sgkSafeAvatarHTML = safeAvatarHTML;
+
+  function cleanName(name){
+    return String(name || "Player").replace(/data:image[^\s]*/g, "").replace(/;base64,[^\s]*/g, "").trim() || "Player";
+  }
+
+  function cleanTextNode(node){
+    if (!node) return;
+    var t = node.nodeValue || "";
+    if (t.indexOf("data:image") >= 0 || t.indexOf(";base64,") >= 0) {
+      node.nodeValue = t.replace(/data:image[^\s]*/g, "").replace(/;base64,[^\s]*/g, "").replace(/[A-Za-z0-9+/=]{20,}/g, "").trim();
+    }
+  }
+
+  function scrubDomBase64(){
+    try {
+      var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
+      var nodes = [];
+      var n;
+      while ((n = walker.nextNode())) {
+        var t = n.nodeValue || "";
+        if (t.indexOf("data:image") >= 0 || t.indexOf(";base64,") >= 0) nodes.push(n);
+      }
+      nodes.forEach(cleanTextNode);
+    } catch(e){}
+  }
+
+  // Rebuild player cards in Lobby (Friends room + Team lobby)
+  function fixLobbyPlayerCards(){
+    try {
+      var appEl = document.getElementById("app");
+      if (!appEl) return;
+
+      // Friends lobby: "Players (1/4)" cards
+      var headings = appEl.querySelectorAll("h2");
+      headings.forEach(function(h){
+        if (!/Players\s*\(/i.test((h.textContent || "").trim())) return;
+        var next = h.nextElementSibling;
+        while (next && next.classList && next.classList.contains("profile-card")) {
+          var card = next;
+          next = next.nextElementSibling;
+
+          var html = card.innerHTML || "";
+          if (html.indexOf("data:image") < 0 && html.indexOf(";base64,") < 0) continue;
+
+          // Extract name + pts
+          var txt = (card.innerText || "").replace(/data:image[^\s]*/g, "").replace(/;base64,[^\s]*/g, "").replace(/[A-Za-z0-9+/=]{20,}/g, "");
+          var mPts = txt.match(/(\d+)\s*pts/i);
+          var pts = mPts ? mPts[1] : "0";
+          var cleanTxt = txt.replace(/\d+\s*pts/i, "").replace(/👑/g, "").trim();
+          var parts = cleanTxt.split(/\s+/).filter(Boolean);
+          var pname = parts.join(" ") || "Player";
+          var isHost = txt.indexOf("👑") >= 0;
+
+          // Try to match avatar from profile or default
+          var av = "🎓";
+          try {
+            var prof = (typeof profile !== "undefined" && profile) ? profile : {};
+            if (prof.name && prof.name.trim().toLowerCase() === pname.toLowerCase()) {
+              av = prof.avatarPhoto || prof.avatar || "🎓";
+            }
+          } catch(e){}
+
+          card.innerHTML =
+            '<div class="profile-top">' +
+              '<span style="display:flex;align-items:center;gap:8px;min-width:0">' +
+                safeAvatarHTML(av, 26) +
+                '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escL(pname) + (isHost ? " 👑" : "") + '</strong>' +
+              '</span>' +
+              '<span style="white-space:nowrap;flex-shrink:0">' + pts + ' pts</span>' +
+            '</div>';
+        }
+      });
+    } catch(e){}
+  }
+
+  // Fix any generic card with raw base64 in Friends game / Team game / Team results
+  function fixGenericCards(){
+    try {
+      var appEl = document.getElementById("app");
+      if (!appEl) return;
+      appEl.querySelectorAll(".profile-card, .item-card, .team-res-card").forEach(function(card){
+        var html = card.innerHTML || "";
+        if (html.indexOf("data:image") < 0 && html.indexOf(";base64,") < 0) return;
+
+        // Team results card
+        if (card.classList.contains("team-res-card")) {
+          var nameEl = card.querySelector(".team-res-name");
+          var ptsEl = card.querySelector(".team-res-pts");
+          var rankEl = card.querySelector(".team-res-rank");
+          var info = card.querySelector("div:last-child");
+          if (nameEl) nameEl.textContent = cleanName(nameEl.textContent);
+          if (ptsEl && (ptsEl.textContent || "").indexOf("data:image") >= 0) ptsEl.textContent = "0 pts";
+          if (info) info.textContent = cleanName(info.textContent).replace(/data:image[^\s]*/g, "");
+          if (rankEl) rankEl.textContent = (rankEl.textContent || "").replace(/data:image[^\s]*/g, "");
+          return;
+        }
+
+        // Generic profile card
+        var top = card.querySelector(".profile-top");
+        if (top) {
+          var txt = (card.innerText || "").replace(/data:image[^\s]*/g, "").replace(/;base64,[^\s]*/g, "").replace(/[A-Za-z0-9+/=]{20,}/g, "");
+          var mPts = txt.match(/(\d+)\s*pts/i);
+          var pts = mPts ? mPts[1] : "0";
+          var nameTxt = txt.replace(/\d+\s*pts/i, "").replace(/^[●○\d\.\s]+/, "").trim() || "Player";
+          var av = "🎓";
+          try {
+            var prof = (typeof profile !== "undefined" && profile) ? profile : {};
+            if (prof.name && prof.name.trim().toLowerCase() === nameTxt.toLowerCase()) av = prof.avatarPhoto || prof.avatar || "🎓";
+          } catch(e){}
+          top.innerHTML =
+            '<span style="display:flex;align-items:center;gap:6px;min-width:0">' +
+              safeAvatarHTML(av, 24) +
+              '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escL(nameTxt) + '</strong>' +
+            '</span>' +
+            '<span style="white-space:nowrap;flex-shrink:0">' + pts + ' pts</span>';
+          return;
+        }
+
+        // Fallback: strip raw base64 text from card
+        card.innerHTML = card.innerHTML
+          .replace(/data:image\/[a-z+]+;base64,[A-Za-z0-9+/=]+/gi, "")
+          .replace(/([A-Za-z0-9+/=]{30,})/g, "");
+      });
+    } catch(e){}
+  }
+
+  function runFix(){
+    scrubDomBase64();
+    fixLobbyPlayerCards();
+    fixGenericCards();
+  }
+
+  setInterval(runFix, 500);
+  document.addEventListener("click", function(){ setTimeout(runFix, 200); }, true);
+  setTimeout(runFix, 200);
+})();
