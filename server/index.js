@@ -8,6 +8,7 @@ const { Redis } = require("@upstash/redis");
 const app = express();
 app.use(cors());
 app.use(express.json({ limit: "10mb" }));
+app.use(express.text({ type: "text/plain", limit: "10mb" }));
 
 const redis = Redis.fromEnv();
 const basePack = require("./questions.json");
@@ -22,7 +23,12 @@ function todayKey() {
   return new Date().toISOString().slice(0, 10);
 }
 
+let __packCache93 = null;
+let __packCache93At = 0;
+
 async function getMergedPack() {
+  const now = Date.now();
+  if (__packCache93 && now - __packCache93At < 120000) return __packCache93;
   const out = JSON.parse(JSON.stringify(basePack));
   try {
     const remote = await redis.get(REMOTE_PACKS);
@@ -39,6 +45,8 @@ async function getMergedPack() {
   } catch (e) {
     console.error("merge remote packs error:", e.message);
   }
+  __packCache93 = out;
+  __packCache93At = now;
   return out;
 }
 
@@ -327,8 +335,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 92,
-    featureNotes: "Create Room and Team Create working; question pack loader fixed; version synced."
+    featureVersion: 93,
+    featureNotes: "Create Room fast mode: no CORS preflight, cached pack, single Redis save."
   });
 });
 
@@ -352,7 +360,8 @@ function sanitizeRoom(room) {
 }
 
 app.post("/api/room/create", async (req, res) => {
-  const body = req.body || {};
+  let body = req.body || {};
+  if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = {}; } }
   const uid = body.uid, name = body.name, avatar = body.avatar;
   if (!uid || !name) return res.status(400).json({ error: "uid and name required" });
 
@@ -406,14 +415,8 @@ app.post("/api/room/create", async (req, res) => {
     });
 
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    let code = null;
-    for (let tries = 0; tries < 12; tries++) {
-      let c = "";
-      for (let k = 0; k < 4; k++) c += chars[Math.floor(Math.random() * chars.length)];
-      const exists = await redis.get("smartgk:room:" + c);
-      if (!exists) { code = c; break; }
-    }
-    if (!code) throw new Error("Could not generate unique room code");
+    let code = "";
+    for (let k = 0; k < 4; k++) code += chars[Math.floor(Math.random() * chars.length)];
 
     let av = String(avatar || "G");
     if (av.indexOf("data:image") === 0) av = av.slice(0, 45000); else av = av.slice(0, 16);
@@ -1019,7 +1022,8 @@ function teamSanitize(room, viewerUid) {
 }
 
 app.post("/api/team/create", async (req, res) => {
-  const body = req.body || {};
+  let body = req.body || {};
+  if (typeof body === "string") { try { body = JSON.parse(body); } catch (e) { body = {}; } }
   const uid = body.uid, name = body.name, avatar = body.avatar;
   if (!uid || !name) return res.status(400).json({ error: "uid and name required" });
 
