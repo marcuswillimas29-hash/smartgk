@@ -15598,7 +15598,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   window.showLobby = function(){
     if (typeof stopMpPoll === "function") stopMpPoll();
     function render(){
-      if (typeof mpRoom === "undefined" || !mpRoom) return;
+      var r = window.mpRoom || (typeof mpRoom !== "undefined" ? mpRoom : null); if (!r) return; try { mpRoom = r; } catch(e){} window.mpRoom = r;
       if (typeof clearKeepMp === "function") clearKeepMp("Room: " + mpRoom.code);
       else if (typeof clear === "function") clear("Room: " + mpRoom.code);
 
@@ -15675,20 +15675,35 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     }
 
     render();
-    window.mpPollTimer = setInterval(async function(){
-      if (!window.mpRoom) return;
-      try {
-        var res = await api("/api/room/" + window.mpRoom.code, {}, 8000);
-        var prevStatus = window.mpRoom.status;
-        window.mpRoom = res.room;
-        if (window.mpRoom.status === "playing" && prevStatus === "waiting") {
-          if (typeof stopMpPoll === "function") stopMpPoll();
-          if (typeof showGame === "function") showGame();
-          return;
-        }
-        render();
-      } catch(e){}
-    }, 1500);
+    var sgkBusy = false;
+    function sgkPoll(){
+      if (!window.mpRoom || !window.mpRoom.code) return;
+      if (sgkBusy) { window.mpPollTimer = setTimeout(sgkPoll, 2500); return; }
+      sgkBusy = true;
+      var code = window.mpRoom.code;
+      api("/api/room/" + code, {}, 8000)
+        .then(function(res){
+          var next = res && (res.room || res);
+          if (!next || !next.players) return;
+          var prevStatus = window.mpRoom ? window.mpRoom.status : "waiting";
+          window.mpRoom = next;
+          try { if (typeof mpRoom !== "undefined") mpRoom = next; } catch(e){}
+          if (next.status === "playing" && prevStatus === "waiting") {
+            if (typeof stopMpPoll === "function") stopMpPoll();
+            if (typeof showGame === "function") showGame();
+            return;
+          }
+          render();
+        })
+        .catch(function(){})
+        .finally(function(){
+          sgkBusy = false;
+          if (window.mpRoom && window.mpRoom.code === code) {
+            window.mpPollTimer = setTimeout(sgkPoll, 2500);
+          }
+        });
+    }
+    window.mpPollTimer = setTimeout(sgkPoll, 1500);
   };
   try { showLobby = window.showLobby; } catch(e){}
 
@@ -16014,9 +16029,9 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
           if (sig && sig !== sgkLastSig) {
             sgkLastSig = sig;
             window.mpRoom = next;
-            if (next.status === "playing" && typeof startMpGame === "function") {
+            if (next.status === "playing" && typeof showGame === "function") {
               window.stopMpPoll();
-              startMpGame();
+              showGame();
               return;
             }
             if (typeof origShowLobby === "function") origShowLobby();
@@ -16083,9 +16098,9 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
           if (!next || !next.players) return;
           window.mpRoom = next;
           try { if (typeof mpRoom !== "undefined") mpRoom = next; } catch(e){}
-          if (next.status === "playing" && typeof startMpGame === "function") {
+          if (next.status === "playing" && typeof showGame === "function") {
             window.stopMpPoll();
-            startMpGame();
+            showGame();
             return;
           }
           var s2 = roomSig(next);
