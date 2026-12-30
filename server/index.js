@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 79,
-    featureNotes: "Fixed lobby/game cards printing raw base64 photo text; renders clean circular avatars in Friends and Team modes."
+    featureVersion: 80,
+    featureNotes: "Fixed lobby player cards to render real profile photos as circular images and never print base64 text."
   });
 });
 
