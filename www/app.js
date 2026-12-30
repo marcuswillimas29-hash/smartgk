@@ -16387,3 +16387,156 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   }
   setInterval(rehookHomeButtons, 1000);
 })();
+
+
+/* PHONE_LOBBY_FIX_V96 */
+(function(){
+  if (window.__sgkPhoneLobbyV96) return;
+  window.__sgkPhoneLobbyV96 = true;
+  window.SGK_FEATURE_VERSION = 96;
+
+  function escP(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+  function avSafe(av, size){
+    av = String(av || "🎓").trim();
+    var s = size || 26;
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) {
+      return '<img src="' + av + '" alt="av" style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle;border:2px solid #F2C14E;flex-shrink:0">';
+    }
+    if (av.indexOf(";base64,") >= 0 || av.length > 8) av = "🎓";
+    return '<span style="display:inline-flex;width:' + s + 'px;height:' + s + 'px;align-items:center;justify-content:center;font-size:' + Math.round(s*0.68) + 'px;vertical-align:middle;border-radius:50%;background:#132A63;color:#F2C14E;border:2px solid #F2C14E;flex-shrink:0">' + escP(av) + '</span>';
+  }
+
+  var lobbyPoller = null;
+  var currentCode = null;
+
+  function stopLobbyPoller(){
+    if (lobbyPoller) { clearInterval(lobbyPoller); lobbyPoller = null; }
+  }
+
+  function renderLobby(room){
+    if (!room) return;
+    if (typeof clearKeepMp === "function") clearKeepMp("Room: " + room.code);
+    else clear("Room: " + room.code);
+
+    var codeBox = document.createElement("div");
+    codeBox.className = "profile-card";
+    codeBox.style.textAlign = "center";
+    codeBox.innerHTML =
+      '<div style="font-size:14px;opacity:.75">Room Code</div>' +
+      '<div style="font-size:44px;font-weight:800;letter-spacing:8px;color:var(--pen)">' + escP(room.code) + '</div>' +
+      '<div style="font-size:13px;opacity:.8;margin-top:4px">' + escP(room.category || "Mixed") + ' • ' + (room.totalQuestions || 5) + ' questions</div>';
+    app.append(codeBox);
+
+    var actBar = document.createElement("div");
+    actBar.className = "small-actions";
+    var copyBtn = document.createElement("button");
+    copyBtn.textContent = "📋 Copy Code";
+    copyBtn.onclick = async function(){
+      try { await navigator.clipboard.writeText(room.code); if (typeof toast === "function") toast("Code copied: " + room.code); }
+      catch(e){ if (typeof toast === "function") toast("Code: " + room.code); }
+    };
+    var shareBtn = document.createElement("button");
+    shareBtn.textContent = "📲 Share Code";
+    shareBtn.onclick = async function(){
+      var txt = "Join my Smart GK quiz room! Code: " + room.code + " — Open Smart GK → Play with Friends → Join Room.";
+      try {
+        if (navigator.share) await navigator.share({ title: "Smart GK Room", text: txt });
+        else { await navigator.clipboard.writeText(txt); if (typeof toast === "function") toast("Invite copied"); }
+      } catch(e){}
+    };
+    actBar.append(copyBtn, shareBtn);
+    app.append(actBar);
+
+    var players = Object.values(room.players || {});
+    add("h2", "Players (" + players.length + "/4)");
+    players.forEach(function(p){
+      var card = document.createElement("div");
+      card.className = "profile-card";
+      card.innerHTML =
+        '<div class="profile-top">' +
+          '<span style="display:flex;align-items:center;gap:8px;min-width:0">' +
+            avSafe(p.avatar, 26) +
+            '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escP(p.name || "Player") + (p.uid === room.hostUid ? ' 👑' : '') + '</strong>' +
+          '</span>' +
+          '<span style="white-space:nowrap;flex-shrink:0">' + (p.score || 0) + ' pts</span>' +
+        '</div>';
+      app.append(card);
+    });
+
+    var isHost = room.hostUid === myUid();
+    if (room.status === "waiting") {
+      if (isHost) {
+        var b = btn("▶️ Start Game (" + players.length + " player" + (players.length > 1 ? "s" : "") + ")", async function(btnEl){
+          btnEl.disabled = true; btnEl.textContent = "Starting...";
+          try {
+            var res = await fetch(API_BASE + "/api/room/" + room.code + "/start", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ uid: myUid() })
+            });
+            var d = await res.json();
+            if (!res.ok || d.error) throw new Error(d.error || ("HTTP " + res.status));
+            window.mpRoom = d.room;
+            stopLobbyPoller();
+            if (typeof showGame === "function") showGame();
+          } catch(e) {
+            if (typeof toast === "function") toast("Start failed: " + (e.message || ""));
+            btnEl.disabled = false; btnEl.textContent = "▶️ Start Game";
+          }
+        }, "main");
+      } else {
+        add("p", "⏳ Waiting for host " + escP(room.hostName || "Host") + " to start...");
+      }
+    }
+    btn("Leave Room", function(){
+      stopLobbyPoller();
+      window.mpRoom = null;
+      if (typeof multiplayerMenu === "function") multiplayerMenu();
+    });
+  }
+
+  async function pollRoom(){
+    if (!currentCode) return;
+    try {
+      // cache-buster + no-store so phone never reuses an old response
+      var r = await fetch(API_BASE + "/api/room/" + currentCode + "?ts=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return;
+      var d = await r.json();
+      if (!d || !d.room) return;
+      var prevStatus = window.mpRoom ? window.mpRoom.status : "waiting";
+      window.mpRoom = d.room;
+      renderLobby(d.room);
+      if (d.room.status === "playing" && prevStatus === "waiting") {
+        stopLobbyPoller();
+        if (typeof showGame === "function") showGame();
+      }
+    } catch(e){}
+  }
+
+  window.showLobby = function(){
+    stopLobbyPoller();
+    if (!window.mpRoom) return;
+    currentCode = window.mpRoom.code;
+    renderLobby(window.mpRoom);
+    pollRoom();
+    lobbyPoller = setInterval(pollRoom, 1000);
+  };
+  try { showLobby = window.showLobby; } catch(e){}
+})();
