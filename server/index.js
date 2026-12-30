@@ -335,8 +335,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 94,
-    featureNotes: "Restored simple fast Create Room and Team Create (category dropdown + 3/5/7/10 buttons). Old wrapper disabled."
+    featureVersion: 95,
+    featureNotes: "Fixed lobby player list, Start Game, and Leaderboard button; stable leaderboard screen."
   });
 });
 

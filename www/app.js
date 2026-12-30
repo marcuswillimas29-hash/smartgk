@@ -16123,3 +16123,267 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   window.SGK_FEATURE_VERSION = 98;
 })();
 
+
+/* FINAL_FIX_V95 */
+(function(){
+  if (window.__sgkFinalFixV95) return;
+  window.__sgkFinalFixV95 = true;
+  window.SGK_FEATURE_VERSION = 95;
+
+  function escF(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+  function avSafe(av, size){
+    av = String(av || "🎓").trim();
+    var s = size || 26;
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) {
+      return '<img src="' + av + '" alt="av" style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle;border:2px solid #F2C14E;flex-shrink:0">';
+    }
+    if (av.indexOf(";base64,") >= 0 || av.length > 8) av = "🎓";
+    return '<span style="display:inline-flex;width:' + s + 'px;height:' + s + 'px;align-items:center;justify-content:center;font-size:' + Math.round(s*0.68) + 'px;vertical-align:middle;border-radius:50%;background:#132A63;color:#F2C14E;border:2px solid #F2C14E;flex-shrink:0">' + escF(av) + '</span>';
+  }
+
+  // ---------- 1) REBUILD LOBBY (Friends) using window.mpRoom + reliable poll ----------
+  function renderRoomLobby(){
+    try {
+      var room = window.mpRoom;
+      if (!room) return;
+      if (typeof clearKeepMp === "function") clearKeepMp("Room: " + room.code);
+      else clear("Room: " + room.code);
+
+      var codeBox = document.createElement("div");
+      codeBox.className = "profile-card";
+      codeBox.style.textAlign = "center";
+      codeBox.innerHTML =
+        '<div style="font-size:14px;opacity:.75">Room Code</div>' +
+        '<div style="font-size:44px;font-weight:800;letter-spacing:8px;color:var(--pen)">' + escF(room.code) + '</div>' +
+        '<div style="font-size:13px;opacity:.8;margin-top:4px">' + escF(room.category || "Mixed") + ' • ' + (room.totalQuestions || 5) + ' questions</div>';
+      app.append(codeBox);
+
+      var actBar = document.createElement("div");
+      actBar.className = "small-actions";
+      var copyBtn = document.createElement("button");
+      copyBtn.textContent = "📋 Copy Code";
+      copyBtn.onclick = async function(){
+        try { await navigator.clipboard.writeText(room.code); toast("Code copied: " + room.code); } catch(e){ toast("Code: " + room.code); }
+      };
+      var shareBtn = document.createElement("button");
+      shareBtn.textContent = "📲 Share Code";
+      shareBtn.onclick = async function(){
+        var txt = "Join my Smart GK quiz room! Code: " + room.code + " — Open Smart GK → Play with Friends → Join Room.";
+        try {
+          if (navigator.share) await navigator.share({ title: "Smart GK Room", text: txt });
+          else { await navigator.clipboard.writeText(txt); toast("Invite copied"); }
+        } catch(e){}
+      };
+      actBar.append(copyBtn, shareBtn);
+      app.append(actBar);
+
+      var players = Object.values(room.players || {});
+      add("h2", "Players (" + players.length + "/4)");
+      players.forEach(function(p){
+        var card = document.createElement("div");
+        card.className = "profile-card";
+        card.innerHTML =
+          '<div class="profile-top">' +
+            '<span style="display:flex;align-items:center;gap:8px;min-width:0">' +
+              avSafe(p.avatar, 26) +
+              '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escF(p.name || "Player") + (p.uid === room.hostUid ? ' 👑' : '') + '</strong>' +
+            '</span>' +
+            '<span style="white-space:nowrap;flex-shrink:0">' + (p.score || 0) + ' pts</span>' +
+          '</div>';
+        app.append(card);
+      });
+
+      var isHost = room.hostUid === myUid();
+      if (room.status === "waiting") {
+        if (isHost) {
+          var startBtn = btn("▶️ Start Game (" + players.length + " player" + (players.length > 1 ? "s" : "") + ")", async function(b){
+            b.disabled = true; b.textContent = "Starting...";
+            try {
+              var res = await api("/api/room/" + room.code + "/start", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ uid: myUid() })
+              }, 15000);
+              window.mpRoom = res.room;
+              if (typeof showGame === "function") showGame();
+            } catch(e) {
+              toast("Start failed: " + (e.message || ""));
+              b.disabled = false; b.textContent = "▶️ Start Game";
+            }
+          }, "main");
+        } else {
+          add("p", "⏳ Waiting for host " + escF(room.hostName || "Host") + " to start...");
+        }
+      }
+      btn("Leave Room", function(){
+        if (typeof stopMpPoll === "function") stopMpPoll();
+        window.mpRoom = null;
+        if (typeof multiplayerMenu === "function") multiplayerMenu();
+      });
+    } catch(e){}
+  }
+
+  window.showLobby = function(){
+    if (typeof stopMpPoll === "function") stopMpPoll();
+    renderRoomLobby();
+    window.mpPollTimer = setInterval(async function(){
+      if (!window.mpRoom) return;
+      try {
+        var res = await api("/api/room/" + window.mpRoom.code, {}, 8000);
+        var prevStatus = window.mpRoom.status;
+        window.mpRoom = res.room;
+        if (window.mpRoom.status === "playing" && prevStatus === "waiting") {
+          if (typeof stopMpPoll === "function") stopMpPoll();
+          if (typeof showGame === "function") showGame();
+          return;
+        }
+        renderRoomLobby();
+      } catch(e){}
+    }, 1200);
+  };
+  try { showLobby = window.showLobby; } catch(e){}
+
+  // ---------- 2) REBUILD LEADERBOARD SCREEN cleanly ----------
+  window.leaderboardScreen = function(scope){
+    try { if (typeof stopMpPoll === "function") stopMpPoll(); } catch(e){}
+    if (window.__sgkLbPoll) { clearInterval(window.__sgkLbPoll); window.__sgkLbPoll = null; }
+    scope = scope || "live";
+    clear("🏆 Leaderboard");
+
+    var bar = document.createElement("div");
+    bar.className = "tabbar";
+    var bLive = document.createElement("button");
+    bLive.textContent = "🔴 Live";
+    var bDaily = document.createElement("button");
+    bDaily.textContent = "Top Players";
+    var bAll = document.createElement("button");
+    bAll.textContent = "All-time";
+    bLive.onclick = function(){ window.leaderboardScreen("live"); };
+    bDaily.onclick = function(){ window.leaderboardScreen("daily"); };
+    bAll.onclick = function(){ window.leaderboardScreen("all"); };
+    if (scope === "live") bLive.classList.add("active");
+    if (scope === "daily") bDaily.classList.add("active");
+    if (scope === "all") bAll.classList.add("active");
+    bar.append(bLive, bDaily, bAll);
+    app.append(bar);
+
+    var wrap = document.createElement("div");
+    app.append(wrap);
+
+    function rowCard(entry, idx){
+      var card = document.createElement("div");
+      card.className = "profile-card";
+      card.innerHTML =
+        '<div class="profile-top">' +
+          '<span style="display:flex;align-items:center;gap:8px;min-width:0">' +
+            '<span style="opacity:.8;font-weight:700">' + (idx != null ? (idx + 1) + "." : "") + '</span>' +
+            avSafe(entry.avatar, 26) +
+            '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escF(entry.name || "Player") + '</strong>' +
+          '</span>' +
+          '<span style="white-space:nowrap;flex-shrink:0">' + (entry.score || 0) + '/' + (entry.total || 0) + (entry.level ? " • Lv " + entry.level : "") + '</span>' +
+        '</div>';
+      return card;
+    }
+
+    function loadLive(){
+      api("/api/live", {}, 8000).then(function(d){
+        wrap.replaceChildren();
+        var h1 = document.createElement("h2"); h1.textContent = "🔴 Playing right now (" + ((d.active || []).length) + ")"; wrap.append(h1);
+        if (!d.active || !d.active.length) {
+          var p0 = document.createElement("p"); p0.textContent = "No one is playing at this moment."; wrap.append(p0);
+        } else {
+          d.active.forEach(function(p, i){
+            var card = document.createElement("div");
+            card.className = "profile-card";
+            card.innerHTML =
+              '<div class="profile-top">' +
+                '<span style="display:flex;align-items:center;gap:8px;min-width:0">' +
+                  avSafe(p.avatar, 26) +
+                  '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escF(p.name || "Player") + '</strong>' +
+                '</span>' +
+                '<span style="white-space:nowrap;flex-shrink:0">' + (p.score || 0) + ' pts • x' + (p.streak || 0) + '</span>' +
+              '</div>' +
+              '<div style="margin-top:4px;font-size:13px;opacity:.8">' + escF(p.category || "Quiz") + ' • Q ' + (p.current || 0) + '/' + (p.total || 0) + '</div>';
+            wrap.append(card);
+          });
+        }
+
+        var h2 = document.createElement("h2"); h2.textContent = "Top Players Today"; wrap.append(h2);
+        if (!d.top_daily || !d.top_daily.length) {
+          var p1 = document.createElement("p"); p1.textContent = "No scores yet today."; wrap.append(p1);
+        } else {
+          d.top_daily.slice(0, 10).forEach(function(s, i){ wrap.append(rowCard(s, i)); });
+        }
+
+        var h3 = document.createElement("h2"); h3.textContent = "Top All-time"; wrap.append(h3);
+        if (!d.top_all || !d.top_all.length) {
+          var p2 = document.createElement("p"); p2.textContent = "No scores yet."; wrap.append(p2);
+        } else {
+          d.top_all.slice(0, 10).forEach(function(s, i){ wrap.append(rowCard(s, i)); });
+        }
+      }).catch(function(){
+        wrap.replaceChildren();
+        var p = document.createElement("p"); p.textContent = "Live server unavailable. Try again."; wrap.append(p);
+      });
+    }
+
+    function loadScope(){
+      api("/api/leaderboard?scope=" + scope, {}, 8000).then(function(d){
+        wrap.replaceChildren();
+        var h = document.createElement("h2");
+        h.textContent = scope === "daily" ? "🏆 Top Players Today" : "🏆 All-time Leaderboard";
+        wrap.append(h);
+        var list = d.top || [];
+        if (!list.length) {
+          var p = document.createElement("p"); p.textContent = "No scores yet."; wrap.append(p);
+        } else {
+          list.slice(0, 10).forEach(function(s, i){ wrap.append(rowCard(s, i)); });
+        }
+      }).catch(function(){
+        wrap.replaceChildren();
+        var p = document.createElement("p"); p.textContent = "Leaderboard unavailable. Try again."; wrap.append(p);
+      });
+    }
+
+    if (scope === "live") {
+      loadLive();
+      window.__sgkLbPoll = setInterval(loadLive, 4000);
+    } else {
+      loadScope();
+    }
+
+    btn("Go back", home, "main");
+  };
+  try { leaderboardScreen = window.leaderboardScreen; } catch(e){}
+
+  // Re-hook Home Leaderboard button to use new function
+  function rehookHomeButtons(){
+    try {
+      document.querySelectorAll("button").forEach(function(b){
+        var t = (b.textContent || "");
+        if (/🏆 Leaderboard|Leaderboard/i.test(t) && !b.dataset.lbHookedV95) {
+          b.dataset.lbHookedV95 = "1";
+          b.onclick = function(){ window.leaderboardScreen("live"); };
+        }
+      });
+    } catch(e){}
+  }
+  setInterval(rehookHomeButtons, 1000);
+})();
