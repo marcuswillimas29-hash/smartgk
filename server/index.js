@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 74,
-    featureNotes: "WhatsApp-style composer (no emoji, mic + camera + send fixed), swipe-to-reply, long-press Reply/Copy/Forward."
+    featureVersion: 75,
+    featureNotes: "Fixed WhatsApp composer: picture button left, text input middle, green send right; mic removed for now; swipe-to-reply, Reply/Copy/Forward."
   });
 });
 
