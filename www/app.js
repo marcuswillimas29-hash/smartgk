@@ -14868,3 +14868,293 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     if (typeof teamCreateScreen === "function") teamCreateScreen.__v52 = true;
   } catch(e){}
 })();
+
+
+/* CREATE_ROOM_FAST_V86 */
+(function(){
+  if (window.__sgkCreateFastV86) return;
+  window.__sgkCreateFastV86 = true;
+
+  window.SGK_FEATURE_VERSION = 86;
+
+  // Warm up Render when app loads so Create Room is fast
+  try {
+    setTimeout(function(){
+      if (typeof navigator !== "undefined" && navigator.onLine !== false) {
+        fetch(API_BASE + "/health").catch(function(){});
+      }
+    }, 800);
+  } catch(e){}
+
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function avVal(){ var p = getP(); return p.avatarPhoto || p.avatar || "🎓"; }
+  function uidVal(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+
+  // Fast API helper with 10s timeout and readable error
+  async function fastApi(path, body, ms){
+    var ctrl = new AbortController();
+    var t = setTimeout(function(){ ctrl.abort(); }, ms || 10000);
+    try {
+      var r = await fetch(API_BASE + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: ctrl.signal
+      });
+      clearTimeout(t);
+      var d = await r.json().catch(function(){ return {}; });
+      if (!r.ok) throw new Error(d.error || ("HTTP " + r.status));
+      return d;
+    } catch(e) {
+      clearTimeout(t);
+      if (e && e.name === "AbortError") throw new Error("Server is slow right now — please tap Create again");
+      throw e;
+    }
+  }
+
+  function wireCreateButton(btnEl, msgEl, doCreate){
+    var busy = false;
+    var timerId = null;
+    btnEl.onclick = async function(){
+      if (busy) return;
+      busy = true;
+      msgEl.textContent = "";
+      btnEl.disabled = true;
+      var start = Date.now();
+      btnEl.textContent = "Creating... (0s)";
+      timerId = setInterval(function(){
+        var s = Math.floor((Date.now() - start) / 1000);
+        btnEl.textContent = "Creating... (" + s + "s)";
+        if (s >= 6) msgEl.textContent = "Server is waking up, please wait...";
+      }, 400);
+
+      try {
+        await doCreate();
+      } catch(e) {
+        msgEl.textContent = (e && e.message) ? e.message : "Create failed — please try again";
+        btnEl.disabled = false;
+        btnEl.textContent = "Create Room";
+        busy = false;
+      } finally {
+        if (timerId) { clearInterval(timerId); timerId = null; }
+      }
+    };
+  }
+
+  // Rebuild Create Room with fast button
+  window.createRoomScreen = function(){
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    clear("Create Room");
+    add("p", "Pick subjects, choose 1-20 questions, then tap Create Room.");
+
+    var selected = new Set();
+    var count = 6;
+
+    add("p", "Choose subjects:");
+    var chipRow = document.createElement("div");
+    chipRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px";
+    app.appendChild(chipRow);
+
+    ["Math", "Science", "English", "History"].forEach(function(cat){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = cat;
+      b.style.cssText = "width:auto;margin:0;padding:8px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:600;cursor:pointer;text-align:center";
+      b.onclick = function(){
+        if (selected.has(cat)) {
+          selected.delete(cat);
+          b.style.background = "var(--card)";
+          b.style.color = "var(--ink)";
+          b.style.borderColor = "var(--line)";
+        } else {
+          selected.add(cat);
+          b.style.background = "#132A63";
+          b.style.color = "#F2C14E";
+          b.style.borderColor = "#F2C14E";
+        }
+      };
+      chipRow.appendChild(b);
+    });
+
+    var mixedBtn = document.createElement("button");
+    mixedBtn.type = "button";
+    mixedBtn.textContent = "Use Mixed (all subjects)";
+    mixedBtn.style.cssText = "width:100%;margin:6px 0 10px 0;padding:10px 12px;border-radius:999px;border:1.5px solid #F2C14E;background:var(--card);color:var(--ink);font-size:13.5px;font-weight:700;cursor:pointer;text-align:center";
+    mixedBtn.onclick = function(){
+      selected.clear();
+      chipRow.querySelectorAll("button").forEach(function(x){
+        x.style.background = "var(--card)";
+        x.style.color = "var(--ink)";
+        x.style.borderColor = "var(--line)";
+      });
+      selected.add("Mixed");
+      mixedBtn.style.background = "#132A63";
+      mixedBtn.style.color = "#F2C14E";
+    };
+    app.appendChild(mixedBtn);
+
+    var countLabel = document.createElement("p");
+    countLabel.textContent = "Number of questions (1 - 20): " + count;
+    countLabel.style.margin = "8px 0 4px";
+    app.appendChild(countLabel);
+
+    var range = document.createElement("input");
+    range.type = "range";
+    range.min = "1";
+    range.max = "20";
+    range.step = "1";
+    range.value = String(count);
+    range.style.width = "100%";
+    range.oninput = function(){
+      count = Number(range.value) || 6;
+      countLabel.textContent = "Number of questions (1 - 20): " + count;
+    };
+    app.appendChild(range);
+
+    var msg = document.createElement("p");
+    msg.style.color = "#ff6b6b";
+    msg.style.fontSize = "13px";
+    app.appendChild(msg);
+
+    var createBtn = btn("Create Room", function(){}, "main");
+    wireCreateButton(createBtn, msg, async function(){
+      var cats = selected.size ? Array.from(selected) : ["Mixed"];
+      if (cats.indexOf("Mixed") >= 0) cats = ["Mixed"];
+      var res = await fastApi("/api/room/create", {
+        uid: uidVal(),
+        name: (getP().name) || "Guest",
+        avatar: avVal(),
+        categories: cats,
+        category: cats[0],
+        count: count
+      }, 12000);
+      if (!res || !res.code) throw new Error("No room code returned");
+      window.mpRoom = res.room;
+      if (typeof showLobby === "function") showLobby();
+    });
+
+    btn("Go back", multiplayerMenu);
+  };
+  try { createRoomScreen = window.createRoomScreen; } catch(e){}
+
+  // Rebuild Team Create with same fast button
+  window.teamCreateScreen = function(){
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    clear("Create Team Match");
+    add("p", "You will be Team A Head. Pick subjects, teams, players and question count.");
+
+    var selected = new Set();
+    var count = 6;
+
+    add("p", "Choose subjects:");
+    var chipRow = document.createElement("div");
+    chipRow.style.cssText = "display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px";
+    app.appendChild(chipRow);
+
+    ["Math", "Science", "English", "History"].forEach(function(cat){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.textContent = cat;
+      b.style.cssText = "width:auto;margin:0;padding:8px 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:13.5px;font-weight:600;cursor:pointer;text-align:center";
+      b.onclick = function(){
+        if (selected.has(cat)) {
+          selected.delete(cat);
+          b.style.background = "var(--card)";
+          b.style.color = "var(--ink)";
+          b.style.borderColor = "var(--line)";
+        } else {
+          selected.add(cat);
+          b.style.background = "#132A63";
+          b.style.color = "#F2C14E";
+          b.style.borderColor = "#F2C14E";
+        }
+      };
+      chipRow.appendChild(b);
+    });
+
+    var mixedBtn = document.createElement("button");
+    mixedBtn.type = "button";
+    mixedBtn.textContent = "Use Mixed (all subjects)";
+    mixedBtn.style.cssText = "width:100%;margin:6px 0 10px 0;padding:10px 12px;border-radius:999px;border:1.5px solid #F2C14E;background:var(--card);color:var(--ink);font-size:13.5px;font-weight:700;cursor:pointer;text-align:center";
+    mixedBtn.onclick = function(){
+      selected.clear();
+      chipRow.querySelectorAll("button").forEach(function(x){
+        x.style.background = "var(--card)";
+        x.style.color = "var(--ink)";
+        x.style.borderColor = "var(--line)";
+      });
+      selected.add("Mixed");
+      mixedBtn.style.background = "#132A63";
+      mixedBtn.style.color = "#F2C14E";
+    };
+    app.appendChild(mixedBtn);
+
+    var countLabel = document.createElement("p");
+    countLabel.textContent = "Number of questions (1 - 20): " + count;
+    countLabel.style.margin = "8px 0 4px";
+    app.appendChild(countLabel);
+
+    var range = document.createElement("input");
+    range.type = "range";
+    range.min = "1";
+    range.max = "20";
+    range.step = "1";
+    range.value = String(count);
+    range.style.width = "100%";
+    range.oninput = function(){
+      count = Number(range.value) || 6;
+      countLabel.textContent = "Number of questions (1 - 20): " + count;
+    };
+    app.appendChild(range);
+
+    add("p", "Number of teams:");
+    var teamSel = document.createElement("select");
+    teamSel.style.cssText = "width:100%;margin-top:6px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    [2,3,4].forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n + " teams"; teamSel.append(o); });
+    app.append(teamSel);
+
+    add("p", "Players per team:");
+    var pptSel = document.createElement("select");
+    pptSel.style.cssText = "width:100%;margin-top:6px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    [1,2,3,4].forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n + " player" + (n>1?"s":""); pptSel.append(o); });
+    app.append(pptSel);
+
+    var msg = document.createElement("p");
+    msg.style.color = "#ff6b6b";
+    msg.style.fontSize = "13px";
+    app.appendChild(msg);
+
+    var createBtn = btn("Create Team Match", function(){}, "main");
+    wireCreateButton(createBtn, msg, async function(){
+      var cats = selected.size ? Array.from(selected) : ["Mixed"];
+      if (cats.indexOf("Mixed") >= 0) cats = ["Mixed"];
+      var res = await fastApi("/api/team/create", {
+        uid: uidVal(),
+        name: (getP().name) || "Guest",
+        avatar: avVal(),
+        categories: cats,
+        category: cats[0],
+        count: count,
+        teamCount: Number(teamSel.value),
+        playersPerTeam: Number(pptSel.value)
+      }, 12000);
+      if (!res || !res.matchCode) throw new Error("No match code returned");
+      window.teamRoom = res.room;
+      if (typeof showTeamLobby === "function") showTeamLobby();
+    });
+
+    btn("Go back", teamMenu);
+  };
+  try { teamCreateScreen = window.teamCreateScreen; } catch(e){}
+})();

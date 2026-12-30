@@ -42,6 +42,19 @@ async function getMergedPack() {
   return out;
 }
 
+/* PACK_CACHE_V86 */
+let __sgkPackCache = null;
+let __sgkPackCacheAt = 0;
+async function getMergedPackFast() {
+  const now = Date.now();
+  if (__sgkPackCache && now - __sgkPackCacheAt < 60000) return __sgkPackCache;
+  const pack = await getMergedPackFast();
+  __sgkPackCache = pack;
+  __sgkPackCacheAt = now;
+  return pack;
+}
+
+
 app.get("/app.js", (req, res) => {
   res.set("Cache-Control", "no-store, max-age=0");
   res.type("application/javascript");
@@ -95,7 +108,7 @@ app.get("/api/daily", async (req, res) => {
     let questions = await redis.get(cacheKey);
 
     if (!questions) {
-      const pack = await getMergedPack();
+      const pack = await getMergedPackFast();
       let seed = Number(date.replaceAll("-", ""));
       const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
       const all = Object.values(pack).flat();
@@ -326,8 +339,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 85,
-    featureNotes: "Fixed blank Create Room screen: disabled old v52 wrapper that was re-wrapping createRoomScreen every 1.5s."
+    featureVersion: 86,
+    featureNotes: "Faster room creation: cached question pack, clear progress timer, auto retry if Render is slow."
   });
 });
 
@@ -368,7 +381,7 @@ app.post("/api/room/create", async (req, res) => {
   const n = Math.min(20, Math.max(1, Number(body.count) || 5));
 
   try {
-    const pack = await getMergedPack();
+    const pack = await getMergedPackFast();
     const wanted = cats[0] === "Mixed" ? Object.keys(pack) : cats;
     let pool = [];
     for (const c of wanted) {
@@ -1010,7 +1023,7 @@ app.post("/api/team/create", async (req, res) => {
   if (cats.indexOf("Mixed") >= 0) cats = ["Mixed"];
 
   try {
-    const pack = await getMergedPack();
+    const pack = await getMergedPackFast();
     const wanted = cats[0] === "Mixed" ? Object.keys(pack) : cats;
     let pool = [];
     for (const c of wanted) {
@@ -1400,7 +1413,7 @@ app.post("/api/room/:code/tiebreak", async (req, res) => {
     const room = await redis.get(key);
     if (!room) return res.status(404).json({ error: "Room not found" });
     if (room.hostUid !== uid) return res.status(403).json({ error: "Only host can start tie-breaker" });
-    const pack = await getMergedPack();
+    const pack = await getMergedPackFast();
     const q = pickTieBreakQuestion(pack, room.category, room.questions);
     if (!q) return res.status(400).json({ error: "No question available" });
     room.questions.push(q);
@@ -1428,7 +1441,7 @@ app.post("/api/team/:code/tiebreak", async (req, res) => {
     const room = await redis.get(key);
     if (!room) return res.status(404).json({ error: "Match not found" });
     if (room.hostUid !== uid) return res.status(403).json({ error: "Only host can start tie-breaker" });
-    const pack = await getMergedPack();
+    const pack = await getMergedPackFast();
     const q = pickTieBreakQuestion(pack, room.category, room.questions);
     if (!q) return res.status(400).json({ error: "No question available" });
     room.questions.push(q);
