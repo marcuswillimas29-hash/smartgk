@@ -348,8 +348,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 88,
-    featureNotes: "Create Room / Create Team Match fixed with direct fetch (no closure helper), 25s timeout, clear error messages."
+    featureVersion: 90,
+    featureNotes: "Fixed maximum call stack error in question pack loader; Create Room and Team Create working."
   });
 });
 
