@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 75,
-    featureNotes: "Fixed WhatsApp composer: picture button left, text input middle, green send right; mic removed for now; swipe-to-reply, Reply/Copy/Forward."
+    featureVersion: 76,
+    featureNotes: "Stable Chat with Players unread badge: single server source, no jumping numbers."
   });
 });
 

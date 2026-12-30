@@ -13785,3 +13785,98 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   };
   try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
 })();
+
+
+/* CHAT_BADGE_STABLE_V76 */
+(function(){
+  if (window.__sgkChatBadgeV76) return;
+  window.__sgkChatBadgeV76 = true;
+
+  window.SGK_FEATURE_VERSION = 76;
+
+  // Stop any older competing badge intervals/functions by replacing them with no-ops
+  try { window.sgkRecountChatPeople = function(){}; } catch(e){}
+  try { window.sgkRecountHomeBadge = function(){}; } catch(e){}
+
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+
+  var lastBadgeValue = -1;
+  var checking = false;
+
+  function setBadge(count){
+    count = Number(count) || 0;
+    if (count === lastBadgeValue) return;
+    lastBadgeValue = count;
+
+    document.querySelectorAll("button").forEach(function(b){
+      var txt = (b.textContent || "");
+      if (/Chat with Players/i.test(txt)) {
+        var old = b.querySelector(".sgk-chat-badge");
+        if (count > 0) {
+          if (!old) {
+            old = document.createElement("span");
+            old.className = "sgk-chat-badge";
+            b.appendChild(old);
+          }
+          if (old.textContent !== String(count)) old.textContent = String(count);
+        } else if (old) {
+          old.remove();
+        }
+      }
+    });
+  }
+
+  async function refreshBadgeOnce(){
+    if (checking) return;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+    checking = true;
+    try {
+      var r = await fetch(API_BASE + "/api/chat/threads?uid=" + encodeURIComponent(myUid()));
+      var d = await r.json();
+      var threads = (d && d.threads) || [];
+      var total = 0;
+      threads.forEach(function(t){
+        if (!t) return;
+        if (t.kind && t.kind !== "dm") return; // ignore lobby
+        total += Number(t.unread) || 0;
+      });
+      setBadge(total);
+    } catch(e) {
+      // keep last badge on network error
+    } finally {
+      checking = false;
+    }
+  }
+
+  // Expose a single stable refresh function for other parts of the app
+  window.sgkRefreshChatBadge = refreshBadgeOnce;
+
+  // Refresh once on load, every 8 seconds, and after chat actions
+  setTimeout(refreshBadgeOnce, 1500);
+  setInterval(refreshBadgeOnce, 8000);
+
+  // When the user taps anything in chat, recount shortly after (after markRead fires)
+  document.addEventListener("click", function(ev){
+    try {
+      var b = ev.target;
+      while (b && b !== document.body && b.tagName !== "BUTTON") b = b.parentElement;
+      if (!b) return;
+      var t = (b.textContent || "");
+      if (/Chat with Players|Private Chats|Send|Go back/i.test(t)) {
+        setTimeout(refreshBadgeOnce, 700);
+      }
+    } catch(e){}
+  }, true);
+})();
