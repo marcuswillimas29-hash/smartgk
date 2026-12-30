@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 81,
-    featureNotes: "Fix lobby base64 flicker: rebuild player cards after lobby render with safe circular avatars (real photos or emoji)."
+    featureVersion: 82,
+    featureNotes: "Fixed Create Room and Create Team Match buttons after lobby avatar observer wiped their click handlers."
   });
 });
 
