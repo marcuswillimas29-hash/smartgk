@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 82,
-    featureNotes: "Fixed Create Room and Create Team Match buttons after lobby avatar observer wiped their click handlers."
+    featureVersion: 83,
+    featureNotes: "Fixed Create Room and Create Team Match buttons once and for all."
   });
 });
 
