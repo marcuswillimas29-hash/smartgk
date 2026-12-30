@@ -13859,122 +13859,163 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 })();
 
 
-/* LOBBY_SOURCE_FIX_V80 */
+/* LOBBY_REAL_V81 */
 (function(){
-  if (window.__sgkLobbySourceV80) return;
-  window.__sgkLobbySourceV80 = true;
+  if (window.__sgkLobbyRealV81) return;
+  window.__sgkLobbyRealV81 = true;
 
-  window.SGK_FEATURE_VERSION = 80;
+  window.SGK_FEATURE_VERSION = 81;
 
-  function escS(s){
+  function escR(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
       return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
     });
   }
 
-  // Safe avatar HTML: ALWAYS an <img> for photos, small circle for emoji, never raw base64 text
-  window.sgkAvHTML = function(av, size){
+  function avValue(av){
     av = String(av || "🎓").trim();
+    if (av.indexOf("data:image") === 0 || av.indexOf("http://") === 0 || av.indexOf("https://") === 0) return av;
+    if (av.indexOf(";base64,") >= 0 || av.length > 8) return "🎓";
+    return av;
+  }
+
+  function avHTML(av, size){
+    av = avValue(av);
     var s = size || 26;
-    if (av.indexOf("data:image") === 0 || av.indexOf("http://") === 0 || av.indexOf("https://") === 0) {
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) {
       return '<img src="' + av + '" alt="avatar" style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle;border:2px solid #F2C14E;flex-shrink:0">';
     }
-    if (av.indexOf(";base64,") >= 0 || av.length > 8) av = "🎓";
-    return '<span style="display:inline-flex;width:' + s + 'px;height:' + s + 'px;align-items:center;justify-content:center;font-size:' + Math.round(s * 0.68) + 'px;vertical-align:middle;border-radius:50%;background:#132A63;color:#F2C14E;border:2px solid #F2C14E;flex-shrink:0">' + escS(av) + '</span>';
-  };
-
-  // Also provide avatar inner for profile objects
-  window.sgkProfileAvHTML = function(p, size){
-    p = p || {};
-    return window.sgkAvHTML(p.avatarPhoto || p.avatar || "🎓", size);
-  };
-
-  // Force server-returned players to store real avatar safely
-  function safeAvatarValue(v){
-    if (!v) return "🎓";
-    v = String(v);
-    if (v.indexOf("data:image") === 0) return v;
-    if (v.indexOf("http") === 0) return v;
-    if (v.indexOf(";base64,") >= 0 || v.length > 8) return "🎓";
-    return v;
+    return '<span style="display:inline-flex;width:' + s + 'px;height:' + s + 'px;align-items:center;justify-content:center;font-size:' + Math.round(s * 0.68) + 'px;vertical-align:middle;border-radius:50%;background:#132A63;color:#F2C14E;border:2px solid #F2C14E;flex-shrink:0">' + escR(av) + '</span>';
   }
-  window.sgkSafeAvatarValue = safeAvatarValue;
 
-  // Rebuild the visible card DOM safely (fallback for any card that already leaked base64)
-  function fixLeakedCards(){
+  // 1) Patch the solo Friends room showLobby player cards
+  if (typeof window.showLobby === "function" && !window.__sgkShowLobbyV81) {
+    window.__sgkShowLobbyV81 = true;
+    var origShowLobby = window.showLobby;
+    window.showLobby = function(){
+      // Let original build the UI, then fix only the player cards cleanly (without polling flicker)
+      var res = origShowLobby.apply(this, arguments);
+      fixLobbyCardsNow();
+      return res;
+    };
+    try { showLobby = window.showLobby; } catch(e){}
+  }
+
+  // 2) Patch the team lobby showTeamLobby
+  if (typeof window.showTeamLobby === "function" && !window.__sgkShowTeamLobbyV81) {
+    window.__sgkShowTeamLobbyV81 = true;
+    var origTeamLobby = window.showTeamLobby;
+    window.showTeamLobby = function(){
+      var res = origTeamLobby.apply(this, arguments);
+      fixLobbyCardsNow();
+      return res;
+    };
+    try { showTeamLobby = window.showTeamLobby; } catch(e){}
+  }
+
+  // Rebuild lobby / game player cards immediately after they render
+  function fixLobbyCardsNow(){
     try {
       var appEl = document.getElementById("app");
       if (!appEl) return;
-      appEl.querySelectorAll(".profile-card, .item-card, .team-res-card").forEach(function(card){
-        var raw = card.innerHTML || "";
-        if (raw.indexOf("data:image") < 0 && raw.indexOf(";base64,") < 0) return;
 
-        // Determine this player's info from text
-        var cleanTxt = (card.innerText || "")
-          .replace(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/gi, "")
-          .replace(/data:image[^\s]*/g, "")
-          .replace(/;base64,[^\s]*/g, "")
-          .replace(/[A-Za-z0-9+/=]{24,}/g, "");
-
-        var top = card.querySelector(".profile-top");
-        if (top) {
-          var parts = cleanTxt.split("\n").map(function(s){ return s.trim(); }).filter(Boolean);
-          var leftTxt = parts[0] || "Player";
-          var rightTxt = "";
-          var mPts = cleanTxt.match(/(\d+)\s*pts/i);
-          if (mPts) rightTxt = mPts[1] + " pts";
-          var isHost = leftTxt.indexOf("👑") >= 0;
-          var pname = leftTxt.replace(/👑/g, "").replace(/^\d+\.\s*/, "").trim() || "Player";
-
-          // Decide avatar: current user profile if names match, otherwise default
-          var prof = (typeof profile !== "undefined" && profile) ? profile : {};
-          var isMe = prof.name && prof.name.trim().toLowerCase() === pname.toLowerCase();
-          var av = isMe ? (prof.avatarPhoto || prof.avatar || "🎓") : "🎓";
-
-          top.innerHTML =
-            '<span style="display:flex;align-items:center;gap:8px;min-width:0">' +
-              window.sgkAvHTML(av, 26) +
-              '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escS(pname) + (isHost ? " 👑" : "") + '</strong>' +
-            '</span>' +
-            '<span style="white-space:nowrap;flex-shrink:0">' + escS(rightTxt) + '</span>';
-          return;
+      // Friends lobby + Team lobby "Players (x/y)" cards
+      var heads = appEl.querySelectorAll("h2");
+      heads.forEach(function(h){
+        if (!/Players\s*\(/i.test((h.textContent || "").trim()) && !/^Players/i.test((h.textContent || "").trim())) return;
+        var next = h.nextElementSibling;
+        while (next && next.classList && next.classList.contains("profile-card")) {
+          rewriteCard(next, 26);
+          next = next.nextElementSibling;
         }
+      });
 
-        // Fallback scrub: remove base64 text but keep layout
-        card.innerHTML = raw
-          .replace(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/gi, "")
-          .replace(/data:image[^\s]*/g, "")
-          .replace(/;base64,[^\s]*/g, "")
-          .replace(/>[A-Za-z0-9+/=]{24,}</g, ">🎓<");
+      // Team lobby section cards: "Team A" cards with members
+      appEl.querySelectorAll(".profile-card").forEach(function(card){
+        if ((card.innerHTML || "").indexOf("data:image") >= 0) rewriteCard(card, 26);
       });
     } catch(e){}
   }
 
-  // Also clean any raw text nodes left behind
-  function stripRawBase64Nodes(){
+  function rewriteCard(card, size){
+    try {
+      var raw = card.innerHTML || "";
+      if (raw.indexOf("data:image") < 0 && raw.indexOf(";base64,") < 0) return;
+
+      var top = card.querySelector(".profile-top");
+      if (!top) return;
+
+      // Extract clean text
+      var plain = (card.innerText || "")
+        .replace(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/gi, "")
+        .replace(/data:image[^\s]*/g, "")
+        .replace(/;base64,[^\s]*/g, "")
+        .replace(/[A-Za-z0-9+/=]{24,}/g, "");
+
+      var lines = plain.split("\n").map(function(s){ return s.trim(); }).filter(Boolean);
+      var firstLine = lines[0] || "Player";
+      var ptsMatch = plain.match(/(\d+)\s*pts/i);
+      var pts = ptsMatch ? ptsMatch[1] + " pts" : "0 pts";
+      var isHost = firstLine.indexOf("👑") >= 0;
+      var name = firstLine.replace(/👑/g, "").replace(/^\d+\.\s*/, "").trim() || "Player";
+
+      // Choose avatar: if this card is the current user, use their real photo/emoji; else default or find from teamRoom/mpRoom
+      var av = "🎓";
+      try {
+        var prof = (typeof profile !== "undefined" && profile) ? profile : {};
+        if (prof.name && prof.name.trim().toLowerCase() === name.toLowerCase()) {
+          av = prof.avatarPhoto || prof.avatar || "🎓";
+        } else {
+          // Try mpRoom / teamRoom player objects
+          if (typeof mpRoom !== "undefined" && mpRoom && mpRoom.players) {
+            Object.values(mpRoom.players).forEach(function(p){
+              if (p && p.name && p.name.trim().toLowerCase() === name.toLowerCase()) av = p.avatar || av;
+            });
+          }
+          if (typeof teamRoom !== "undefined" && teamRoom && teamRoom.teams) {
+            Object.values(teamRoom.teams).forEach(function(t){
+              Object.values(t.members || {}).forEach(function(p){
+                if (p && p.name && p.name.trim().toLowerCase() === name.toLowerCase()) av = p.avatar || av;
+              });
+            });
+          }
+        }
+      } catch(e){}
+
+      top.innerHTML =
+        '<span style="display:flex;align-items:center;gap:8px;min-width:0">' +
+          avHTML(av, size) +
+          '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escR(name) + (isHost ? " 👑" : "") + '</strong>' +
+        '</span>' +
+        '<span style="white-space:nowrap;flex-shrink:0">' + escR(pts) + '</span>';
+    } catch(e){}
+  }
+
+  // 3) Stop any existing poll loops from writing raw avatar text: patch setInterval? No.
+  // Instead, run fixLobbyCardsNow right after each poll tick via MutationObserver (lightweight, no DOM churn).
+  if (typeof MutationObserver !== "undefined" && !window.__sgkLobbyObserverV81) {
+    window.__sgkLobbyObserverV81 = true;
+    var mo = new MutationObserver(function(){
+      if (document.getElementById("app")) fixLobbyCardsNow();
+    });
+    mo.observe(document.getElementById("app") || document.body, { childList: true, subtree: true });
+  }
+
+  // Clean any raw base64 text nodes that might flash briefly
+  setInterval(function(){
     try {
       var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false);
-      var list = [], n;
+      var n;
       while ((n = w.nextNode())) {
         var t = n.nodeValue || "";
-        if (t.indexOf("data:image") >= 0 || t.indexOf(";base64,") >= 0) list.push(n);
+        if (t.indexOf("data:image") >= 0 || t.indexOf(";base64,") >= 0) {
+          n.nodeValue = t.replace(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/gi, "")
+            .replace(/data:image[^\s]*/g, "")
+            .replace(/;base64,[^\s]*/g, "")
+            .replace(/[A-Za-z0-9+/=]{24,}/g, "");
+        }
       }
-      list.forEach(function(node){
-        node.nodeValue = String(node.nodeValue || "")
-          .replace(/data:image\/[a-z+.-]+;base64,[A-Za-z0-9+/=]+/gi, "")
-          .replace(/data:image[^\s]*/g, "")
-          .replace(/;base64,[^\s]*/g, "")
-          .replace(/[A-Za-z0-9+/=]{24,}/g, "");
-      });
+      fixLobbyCardsNow();
     } catch(e){}
-  }
-
-  function runAll(){
-    stripRawBase64Nodes();
-    fixLeakedCards();
-  }
-
-  setInterval(runAll, 700);
-  document.addEventListener("click", function(){ setTimeout(runAll, 250); }, true);
-  setTimeout(runAll, 300);
+  }, 450);
 })();
