@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 73,
-    featureNotes: "WhatsApp-style composer: emoji button, camera, green send/voice button, voice notes in chat."
+    featureVersion: 74,
+    featureNotes: "WhatsApp-style composer (no emoji, mic + camera + send fixed), swipe-to-reply, long-press Reply/Copy/Forward."
   });
 });
 
@@ -1825,6 +1825,7 @@ app.get("/api/chat/dm", async (req, res) => {
 });
 
 /* chatDmV72 */
+/* CHAT_WA_V74 */
 app.post("/api/chat/dm", async (req, res) => {
   const body = req.body || {};
   const text = chatClean(body.text);
@@ -1844,9 +1845,16 @@ app.post("/api/chat/dm", async (req, res) => {
       text: text,
       at: Date.now()
     };
-    if (img && img.indexOf("data:image") === 0 && img.length < 900000) {
-      msg.image = img;
+    if (img && img.indexOf("data:image") === 0 && img.length < 900000) msg.image = img;
+    if (body.replyTo && typeof body.replyTo === "object") {
+      msg.replyTo = {
+        name: String(body.replyTo.name || "").slice(0, 24),
+        text: String(body.replyTo.text || "").slice(0, 120),
+        isImage: Boolean(body.replyTo.isImage),
+        isVoice: Boolean(body.replyTo.isVoice)
+      };
     }
+    if (body.forwarded) msg.forwarded = true;
     list.push(msg);
     list = list.slice(-60);
     await redis.set(key, list, { ex: 60 * 60 * 24 * 7 });

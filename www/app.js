@@ -12443,3 +12443,729 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   };
   try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
 })();
+
+
+/* CHAT_WA_V74 */
+(function(){
+  if (window.__sgkChatWaV74) return;
+  window.__sgkChatWaV74 = true;
+
+  window.SGK_FEATURE_VERSION = 74;
+
+  var st = document.createElement("style");
+  st.id = "sgk-chat-wa74-style";
+  st.textContent = `
+  body.sgk-wa-chat { overflow: hidden !important; padding: 0 !important; background: #0b141a !important; }
+  body.sgk-wa-chat main { max-width: 760px; width: 100%; margin: 0 auto; padding: 0 !important; height: 100dvh; display: flex; flex-direction: column; background: #0b141a !important; border-radius: 0 !important; }
+  body.sgk-wa-chat main > h1 { display: none !important; }
+  body.sgk-wa-chat #app { flex: 1; display: flex; flex-direction: column; min-height: 0; width: 100%; }
+  .wa-root { display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; background: #0b141a; color: #e9edef; font: 15.5px/1.4 system-ui, sans-serif; }
+  .wa-header { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 10px 10px; background: #1f2c34; border-bottom: 1px solid #2a3942; flex-shrink: 0; }
+  .wa-back { width: 36px !important; height: 36px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: transparent !important; color: #e9edef !important; font-size: 22px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; }
+  .wa-av { width: 38px; height: 38px; border-radius: 50%; background: #132A63; color: #F2C14E; display: grid; place-items: center; overflow: hidden; flex-shrink: 0; font-weight: 700; border: 1.5px solid #F2C14E; }
+  .wa-av img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+  .wa-title { flex: 1; min-width: 0; font-weight: 700; font-size: 17px; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wa-messages { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 10px; display: flex; flex-direction: column; gap: 6px; background: #0b141a; -webkit-overflow-scrolling: touch; }
+  .wa-row { display: flex; width: 100%; position: relative; touch-action: pan-y; }
+  .wa-row.me { justify-content: flex-end; }
+  .wa-row.other { justify-content: flex-start; }
+  .wa-bubble { max-width: 82%; padding: 7px 10px 6px; border-radius: 10px; font-size: 15px; line-height: 1.38; word-wrap: break-word; overflow-wrap: anywhere; position: relative; transition: transform .15s ease; }
+  .wa-row.me .wa-bubble { background: #005c4b; color: #e9edef; border-top-right-radius: 2px; }
+  .wa-row.other .wa-bubble { background: #202c33; color: #e9edef; border-top-left-radius: 2px; }
+  .wa-row.swiping .wa-bubble { transform: translateX(42px); }
+  .wa-swipe-arrow { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 30px; height: 30px; border-radius: 50%; background: rgba(255,255,255,.14); color: #e9edef; display: grid; place-items: center; font-size: 15px; opacity: 0; pointer-events: none; transition: opacity .15s; }
+  .wa-row.swiping .wa-swipe-arrow { opacity: 1; }
+  .wa-meta { font-size: 11px; opacity: .68; margin-top: 3px; text-align: right; white-space: nowrap; }
+  .wa-name { font-size: 11.5px; font-weight: 700; color: #F2C14E; margin-bottom: 2px; }
+  .wa-img-in-bubble { display: block; max-width: 220px; max-height: 280px; border-radius: 8px; margin-bottom: 4px; object-fit: cover; border: 1px solid rgba(255,255,255,.15); }
+  .wa-reply-quote { border-left: 3px solid #25d366; padding: 4px 8px; margin-bottom: 5px; background: rgba(0,0,0,.22); border-radius: 6px; font-size: 12.5px; opacity: .92; }
+  .wa-reply-quote strong { display: block; color: #25d366; font-size: 11.5px; margin-bottom: 1px; }
+  .wa-forwarded { font-size: 11px; font-style: italic; opacity: .7; margin-bottom: 2px; }
+  .wa-voice-bubble { display: flex; align-items: center; gap: 8px; padding: 4px 2px; min-width: 185px; }
+  .wa-voice-play { width: 32px !important; height: 32px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: rgba(255,255,255,.16) !important; color: #fff !important; font-size: 14px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .wa-voice-wave { flex: 1; height: 4px; border-radius: 4px; background: rgba(255,255,255,.3); position: relative; overflow: hidden; }
+  .wa-voice-wave-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0%; background: #25d366; border-radius: 4px; transition: width .15s linear; }
+  .wa-voice-dur { font-size: 11.5px; opacity: .8; margin-top: 3px; }
+  .wa-composer-wrap { position: relative; flex-shrink: 0; background: #1f2c34; border-top: 1px solid #2a3942; }
+  .wa-reply-bar { display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid #2a3942; background: #1a242b; }
+  .wa-reply-bar .rb-line { border-left: 3px solid #25d366; padding-left: 8px; flex: 1; min-width: 0; font-size: 12.5px; color: #cbd5e1; }
+  .wa-reply-bar .rb-line strong { display: block; color: #25d366; font-size: 11.5px; }
+  .wa-reply-bar .rb-close { width: 26px !important; height: 26px !important; margin: 0 !important; padding: 0 !important; border-radius: 50% !important; border: none !important; background: transparent !important; color: #8696a0 !important; font-size: 18px !important; cursor: pointer; text-align: center !important; }
+  .wa-composer { display: flex; align-items: flex-end; gap: 6px; padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); background: #1f2c34; }
+  .wa-mic-btn { width: 42px !important; height: 42px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: transparent !important; color: #8696a0 !important; font-size: 20px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .wa-mic-btn.recording { color: #ff4d4d !important; animation: waRecPulse 1s infinite; }
+  @keyframes waRecPulse { 0%,100%{ transform: scale(1); } 50%{ transform: scale(1.1); } }
+  .wa-input-pill { flex: 1; display: flex; align-items: center; gap: 4px; background: #2a3942; border-radius: 24px; padding: 4px 6px 4px 14px; min-height: 42px; }
+  .wa-input-pill input { flex: 1; width: auto !important; margin: 0 !important; padding: 8px 4px !important; border: none !important; background: transparent !important; color: #e9edef !important; font-size: 15.5px !important; outline: none; }
+  .wa-pill-icon { width: 34px !important; height: 34px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: transparent !important; color: #8696a0 !important; font-size: 19px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .wa-send-main { width: 44px !important; height: 44px !important; padding: 0 !important; margin: 0 !important; border-radius: 50% !important; border: none !important; background: #00a884 !important; color: #fff !important; font-size: 20px !important; display: grid; place-items: center; cursor: pointer; text-align: center !important; flex-shrink: 0; }
+  .wa-send-main.recording { background: #b3261e !important; }
+  .wa-rec-status { background: #1f2c34; color: #ff6b6b; font-size: 12.5px; font-weight: 700; text-align: center; padding: 5px 10px; border-top: 1px solid #2a3942; display: none; }
+  .wa-img-preview { padding: 8px 10px; background: #1a242b; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #2a3942; }
+  .wa-img-preview img { width: 48px; height: 48px; border-radius: 6px; object-fit: cover; }
+  .wa-img-preview button { margin: 0 !important; width: 28px !important; height: 28px !important; padding: 0 !important; border-radius: 50% !important; border: none !important; background: #b3261e !important; color: #fff !important; font-weight: 700; cursor: pointer; text-align: center !important; }
+  .wa-action-sheet { position: fixed; inset: 0; z-index: 22000; background: rgba(0,0,0,.55); display: flex; align-items: flex-end; justify-content: center; }
+  .wa-action-card { width: 100%; max-width: 420px; background: #1f2c34; color: #e9edef; border-radius: 16px 16px 0 0; padding: 10px 10px calc(12px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 6px; }
+  .wa-action-btn { width: 100% !important; margin: 0 !important; padding: 14px !important; border-radius: 12px !important; border: none !important; background: #2a3942 !important; color: #e9edef !important; font-size: 15.5px !important; font-weight: 600; text-align: left !important; cursor: pointer; }
+  .wa-action-btn.cancel { background: transparent !important; color: #8696a0 !important; text-align: center !important; }
+  .wa-empty { margin: auto; text-align: center; opacity: .6; font-size: 13.5px; padding: 20px; }
+  `;
+  document.head.appendChild(st);
+
+  function esc(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function fmtTime(ts){
+    try { return new Date(Number(ts)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch(e){ return ""; }
+  }
+  function fmtDur(sec){
+    sec = Math.max(0, Math.round(Number(sec) || 0));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function avHtml(av){
+    av = String(av || "G");
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) return '<img src="' + av + '" alt="av">';
+    return '<span>' + esc(av) + '</span>';
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+  function rememberDmPeer(uid, name, avatar){
+    if (!uid) return;
+    try {
+      var peers = JSON.parse(localStorage.getItem("sgkDmPeers") || "[]") || [];
+      var found = peers.find(function(x){ return x.uid === uid; });
+      if (found) { found.name = name || found.name; found.avatar = avatar || found.avatar; }
+      else peers.push({ uid: uid, name: name || "Player", avatar: avatar || "G" });
+      localStorage.setItem("sgkDmPeers", JSON.stringify(peers.slice(-40)));
+    } catch(e){}
+  }
+  async function markRead(threadKey){
+    try {
+      await fetch(API_BASE + "/api/chat/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: myUid(), thread: threadKey, at: Date.now() })
+      });
+    } catch(e){}
+  }
+  function compressImage(file, cb){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        try {
+          var maxSide = 720;
+          var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          var cw = Math.max(1, Math.round(img.width * scale));
+          var ch = Math.max(1, Math.round(img.height * scale));
+          var c = document.createElement("canvas");
+          c.width = cw; c.height = ch;
+          c.getContext("2d").drawImage(img, 0, 0, cw, ch);
+          cb(null, c.toDataURL("image/jpeg", 0.72));
+        } catch(e){ cb(e); }
+      };
+      img.onerror = function(){ cb(new Error("Invalid image")); };
+      img.src = reader.result;
+    };
+    reader.onerror = function(){ cb(new Error("Read error")); };
+    reader.readAsDataURL(file);
+  }
+
+  window.openChatRoom = function(mode, other){
+    if (!other) {
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+      return;
+    }
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+
+    document.body.classList.add("sgk-wa-chat");
+    document.body.classList.remove("ai-chat-mode", "robot-mode");
+    if (typeof clear === "function") clear("Chat");
+    app.replaceChildren();
+
+    var me = myUid();
+    var lastSig = "";
+    var pendingImg = null;
+    var replyTo = null;
+
+    var root = document.createElement("div");
+    root.className = "wa-root";
+
+    var header = document.createElement("div");
+    header.className = "wa-header";
+    var backBtn = document.createElement("button");
+    backBtn.className = "wa-back";
+    backBtn.textContent = "←";
+    backBtn.onclick = function(){
+      document.body.classList.remove("sgk-wa-chat");
+      if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+    };
+    var avEl = document.createElement("div");
+    avEl.className = "wa-av";
+    avEl.innerHTML = avHtml(other.avatar);
+    var titleEl = document.createElement("div");
+    titleEl.className = "wa-title";
+    titleEl.textContent = other.name || "Player";
+    header.append(backBtn, avEl, titleEl);
+    root.appendChild(header);
+
+    var previewWrap = document.createElement("div");
+    previewWrap.id = "wa-img-preview-wrap";
+    root.appendChild(previewWrap);
+
+    var msgBox = document.createElement("div");
+    msgBox.className = "wa-messages";
+    root.appendChild(msgBox);
+
+    var composerWrap = document.createElement("div");
+    composerWrap.className = "wa-composer-wrap";
+
+    var replyBar = document.createElement("div");
+    replyBar.className = "wa-reply-bar";
+    replyBar.style.display = "none";
+    composerWrap.appendChild(replyBar);
+
+    var recStatus = document.createElement("div");
+    recStatus.className = "wa-rec-status";
+    composerWrap.appendChild(recStatus);
+
+    var composer = document.createElement("div");
+    composer.className = "wa-composer";
+
+    var fileInp = document.createElement("input");
+    fileInp.type = "file";
+    fileInp.accept = "image/*";
+    fileInp.style.display = "none";
+    fileInp.onchange = function(){
+      var f = fileInp.files && fileInp.files[0];
+      if (!f) return;
+      compressImage(f, function(err, dataUrl){
+        if (err || !dataUrl) { if (typeof toast === "function") toast("Could not process image"); return; }
+        pendingImg = dataUrl;
+        renderPreview();
+        fileInp.value = "";
+      });
+    };
+
+    var micBtn = document.createElement("button");
+    micBtn.className = "wa-mic-btn";
+    micBtn.textContent = "🎤";
+    micBtn.title = "Record voice note";
+
+    var pill = document.createElement("div");
+    pill.className = "wa-input-pill";
+
+    var inp = document.createElement("input");
+    inp.id = "chat-inp";
+    inp.placeholder = "Message";
+    inp.maxLength = 500;
+
+    var camBtn = document.createElement("button");
+    camBtn.className = "wa-pill-icon";
+    camBtn.textContent = "📷";
+    camBtn.title = "Send Image";
+    camBtn.onclick = function(){ fileInp.click(); };
+
+    pill.append(inp, camBtn);
+
+    var sendBtn = document.createElement("button");
+    sendBtn.className = "wa-send-main";
+    sendBtn.textContent = "➤";
+
+    composer.append(micBtn, pill, sendBtn, fileInp);
+    composerWrap.appendChild(composer);
+    root.appendChild(composerWrap);
+    app.appendChild(root);
+
+    // voice recording
+    var recActive = false;
+    var mediaRec = null, recChunks = [], recStream = null, recStart = 0, recTimer = null, recCancel = false;
+
+    function stopRecStream(){ try { if (recStream) recStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){} recStream = null; }
+    function stopRecTimer(){ if (recTimer) { clearInterval(recTimer); recTimer = null; } }
+
+    async function startVoiceRec(){
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+        if (typeof toast === "function") toast("Voice recording not supported here");
+        return;
+      }
+      try { recStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch(e) { if (typeof toast === "function") toast("Microphone permission denied"); return; }
+      recChunks = []; recCancel = false; recStart = Date.now(); recActive = true;
+      micBtn.classList.add("recording");
+      sendBtn.classList.add("recording");
+      sendBtn.textContent = "■";
+      recStatus.style.display = "block";
+      recStatus.textContent = "Recording voice note... 0s (tap ■ to send)";
+
+      var mime = (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm;codecs=opus")) ? "audio/webm;codecs=opus" : "";
+      try { mediaRec = mime ? new MediaRecorder(recStream, { mimeType: mime, audioBitsPerSecond: 24000 }) : new MediaRecorder(recStream); }
+      catch(e) { mediaRec = new MediaRecorder(recStream); }
+
+      mediaRec.ondataavailable = function(ev){ if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+      mediaRec.onstop = function(){
+        var dur = Math.max(1, Math.round((Date.now() - recStart) / 1000));
+        var usedMime = mediaRec.mimeType || "audio/webm";
+        stopRecTimer(); stopRecStream(); recActive = false;
+        micBtn.classList.remove("recording");
+        sendBtn.classList.remove("recording");
+        sendBtn.textContent = "➤";
+        recStatus.style.display = "none";
+        if (recCancel) { mediaRec = null; return; }
+        var blob = new Blob(recChunks, { type: usedMime });
+        if (blob.size > 420000) { if (typeof toast === "function") toast("Voice note too long (max 15s)"); mediaRec = null; return; }
+        var fr = new FileReader();
+        fr.onload = function(){
+          var b64 = String(fr.result || "");
+          mediaRec = null;
+          sendVoiceNote(b64, usedMime, dur);
+        };
+        fr.readAsDataURL(blob);
+      };
+      mediaRec.start();
+      recTimer = setInterval(function(){
+        var el = Math.round((Date.now() - recStart) / 1000);
+        recStatus.textContent = "Recording voice note... " + el + "s (tap ■ to send)";
+        if (el >= 15 && mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch(e){} }
+      }, 300);
+    }
+
+    async function sendVoiceNote(dataUrl, mime, dur){
+      var p = getP();
+      try {
+        await fetch(API_BASE + "/api/chat/dm/voice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid: me, to: other.uid, name: p.name || "Guest", avatar: p.avatarPhoto || p.avatar || "G", audioBase64: dataUrl, mime: mime || "audio/webm", duration: dur || 0 })
+        });
+        rememberDmPeer(other.uid, other.name, other.avatar);
+        await loadMessages(true);
+        if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+      } catch(e) {
+        if (typeof toast === "function") toast("Could not send voice note");
+      }
+    }
+
+    micBtn.onclick = function(){
+      if (!recActive) startVoiceRec();
+      else { if (mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch(e){} } }
+    };
+
+    function renderPreview(){
+      previewWrap.replaceChildren();
+      if (!pendingImg) return;
+      var row = document.createElement("div");
+      row.className = "wa-img-preview";
+      row.innerHTML = '<img src="' + pendingImg + '" alt="preview">';
+      var rm = document.createElement("button");
+      rm.textContent = "✕";
+      rm.onclick = function(){ pendingImg = null; renderPreview(); };
+      row.appendChild(rm);
+      previewWrap.appendChild(row);
+    }
+
+    function renderReplyBar(){
+      replyBar.replaceChildren();
+      if (!replyTo) { replyBar.style.display = "none"; return; }
+      replyBar.style.display = "flex";
+      var line = document.createElement("div");
+      line.className = "rb-line";
+      line.innerHTML = '<strong>' + esc(replyTo.name || "Replying") + '</strong>' +
+        esc(replyTo.isImage ? "📷 Photo" : (replyTo.isVoice ? "🎤 Voice note" : (replyTo.text || "")));
+      var close = document.createElement("button");
+      close.className = "rb-close";
+      close.textContent = "✕";
+      close.onclick = function(){ replyTo = null; renderReplyBar(); };
+      replyBar.append(line, close);
+    }
+
+    function setReplyTo(m){
+      replyTo = {
+        name: m.name || other.name || "Player",
+        text: m.text || "",
+        isImage: Boolean(m.image),
+        isVoice: Boolean(m.voiceId)
+      };
+      renderReplyBar();
+      inp.focus();
+    }
+
+    async function forwardMessage(m){
+      var peers = [];
+      try {
+        var rp = await fetch(API_BASE + "/api/chat/players");
+        var dp = await rp.json();
+        peers = (dp.players || []).filter(function(p){ return p && p.uid && p.uid !== me; });
+      } catch(e){}
+      if (!peers.length) { if (typeof toast === "function") toast("No players to forward to"); return; }
+
+      var bd = document.createElement("div");
+      bd.className = "wa-action-sheet";
+      var card = document.createElement("div");
+      card.className = "wa-action-card";
+      var h = document.createElement("div");
+      h.style.cssText = "font-weight:700;padding:4px 8px 8px;color:#F2C14E";
+      h.textContent = "Forward to...";
+      card.appendChild(h);
+
+      var listWrap = document.createElement("div");
+      listWrap.style.cssText = "max-height:50vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px";
+      peers.forEach(function(p){
+        var b = document.createElement("button");
+        b.className = "wa-action-btn";
+        b.textContent = p.name || "Player";
+        b.onclick = async function(){
+          bd.remove();
+          try {
+            await fetch(API_BASE + "/api/chat/dm", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                uid: me,
+                to: p.uid,
+                name: (getP().name) || "Guest",
+                avatar: (getP().avatarPhoto || getP().avatar || "G"),
+                text: m.text || "",
+                image: m.image || undefined,
+                forwarded: true
+              })
+            });
+            if (typeof toast === "function") toast("Forwarded to " + (p.name || "Player"));
+            if (p.uid === other.uid) await loadMessages(true);
+          } catch(e){ if (typeof toast === "function") toast("Forward failed"); }
+        };
+        listWrap.appendChild(b);
+      });
+      card.appendChild(listWrap);
+
+      var cancel = document.createElement("button");
+      cancel.className = "wa-action-btn cancel";
+      cancel.textContent = "Cancel";
+      cancel.onclick = function(){ bd.remove(); };
+      card.appendChild(cancel);
+
+      bd.appendChild(card);
+      document.body.appendChild(bd);
+      bd.onclick = function(ev){ if (ev.target === bd) bd.remove(); };
+    }
+
+    function copyMessage(m){
+      var text = m.text || (m.image ? "[Photo]" : (m.voiceId ? "[Voice note]" : ""));
+      try {
+        navigator.clipboard.writeText(text).then(function(){
+          if (typeof toast === "function") toast("Copied");
+        }).catch(function(){ if (typeof toast === "function") toast("Could not copy"); });
+      } catch(e){ if (typeof toast === "function") toast("Could not copy"); }
+    }
+
+    function openActionSheet(m){
+      var bd = document.createElement("div");
+      bd.className = "wa-action-sheet";
+      var card = document.createElement("div");
+      card.className = "wa-action-card";
+
+      var bReply = document.createElement("button");
+      bReply.className = "wa-action-btn";
+      bReply.textContent = "↩ Reply";
+      bReply.onclick = function(){ bd.remove(); setReplyTo(m); };
+
+      var bCopy = document.createElement("button");
+      bCopy.className = "wa-action-btn";
+      bCopy.textContent = "⧉ Copy";
+      bCopy.onclick = function(){ bd.remove(); copyMessage(m); };
+
+      var bFwd = document.createElement("button");
+      bFwd.className = "wa-action-btn";
+      bFwd.textContent = "➦ Forward";
+      bFwd.onclick = function(){ bd.remove(); forwardMessage(m); };
+
+      var bCancel = document.createElement("button");
+      bCancel.className = "wa-action-btn cancel";
+      bCancel.textContent = "Cancel";
+      bCancel.onclick = function(){ bd.remove(); };
+
+      card.append(bReply, bCopy, bFwd, bCancel);
+      bd.appendChild(card);
+      document.body.appendChild(bd);
+      bd.onclick = function(ev){ if (ev.target === bd) bd.remove(); };
+    }
+
+    function attachSwipeAndLongPress(rowEl, m){
+      var bub = rowEl.querySelector(".wa-bubble");
+      if (!bub) return;
+
+      var startX = 0, startY = 0, dragging = false, swiped = false, moved = false;
+      var holdTimer = null;
+
+      rowEl.addEventListener("touchstart", function(ev){
+        var t = ev.touches && ev.touches[0];
+        if (!t) return;
+        startX = t.clientX; startY = t.clientY; dragging = true; swiped = false; moved = false;
+        holdTimer = setTimeout(function(){
+          holdTimer = null;
+          if (!moved) openActionSheet(m);
+        }, 550);
+      }, { passive: true });
+
+      rowEl.addEventListener("touchmove", function(ev){
+        var t = ev.touches && ev.touches[0];
+        if (!t || !dragging) return;
+        var dx = t.clientX - startX, dy = t.clientY - startY;
+        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) {
+          moved = true;
+          if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        }
+        if (dx > 18 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          swiped = true;
+          rowEl.classList.add("swiping");
+        } else if (dx < 8) {
+          rowEl.classList.remove("swiping");
+        }
+      }, { passive: true });
+
+      rowEl.addEventListener("touchend", function(ev){
+        dragging = false;
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        if (swiped) {
+          rowEl.classList.remove("swiping");
+          setReplyTo(m);
+        }
+      });
+
+      // Desktop mouse support (swipe right + right click)
+      rowEl.addEventListener("mousedown", function(ev){
+        if (ev.button !== 0) return;
+        startX = ev.clientX; startY = ev.clientY; dragging = true; swiped = false; moved = false;
+      });
+      rowEl.addEventListener("mousemove", function(ev){
+        if (!dragging) return;
+        var dx = ev.clientX - startX, dy = ev.clientY - startY;
+        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved = true;
+        if (dx > 18 && Math.abs(dx) > Math.abs(dy)) { swiped = true; rowEl.classList.add("swiping"); }
+        else if (dx < 8) rowEl.classList.remove("swiping");
+      });
+      rowEl.addEventListener("mouseup", function(){
+        if (!dragging) return;
+        dragging = false;
+        if (swiped) { rowEl.classList.remove("swiping"); setReplyTo(m); }
+      });
+      rowEl.addEventListener("contextmenu", function(ev){
+        ev.preventDefault();
+        openActionSheet(m);
+      });
+    }
+
+    async function loadMessages(scrollBottom){
+      try {
+        var r = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(other.uid));
+        var d = await r.json();
+        var msgs = (d && d.messages) || [];
+        var sig = msgs.map(function(m){ return (m.at||0) + ":" + (m.uid||"") + ":" + (m.text||"") + ":" + (m.image ? m.image.slice(0, 40) : "") + ":" + (m.voiceId || "") + ":" + (m.replyTo ? m.replyTo.text : ""); }).join("|");
+        if (sig === lastSig && !scrollBottom) return;
+        lastSig = sig;
+
+        msgBox.replaceChildren();
+        if (!msgs.length) {
+          var em = document.createElement("div");
+          em.className = "wa-empty";
+          em.textContent = "No messages yet. Say hello!";
+          msgBox.appendChild(em);
+        } else {
+          var lastOtherName = null;
+          msgs.forEach(function(m){
+            var mine = String(m.uid || "") === String(me);
+            var rowEl = document.createElement("div");
+            rowEl.className = "wa-row " + (mine ? "me" : "other");
+
+            var arrow = document.createElement("div");
+            arrow.className = "wa-swipe-arrow";
+            arrow.textContent = "↩";
+            rowEl.appendChild(arrow);
+
+            var bub = document.createElement("div");
+            bub.className = "wa-bubble";
+
+            if (!mine) {
+              var senderName = m.name || other.name || "Player";
+              if (senderName !== lastOtherName) {
+                var nm = document.createElement("div");
+                nm.className = "wa-name";
+                nm.textContent = senderName;
+                bub.appendChild(nm);
+                lastOtherName = senderName;
+              }
+            } else {
+              lastOtherName = null;
+            }
+
+            if (m.forwarded) {
+              var fwd = document.createElement("div");
+              fwd.className = "wa-forwarded";
+              fwd.textContent = "Forwarded";
+              bub.appendChild(fwd);
+            }
+
+            if (m.replyTo) {
+              var q = document.createElement("div");
+              q.className = "wa-reply-quote";
+              q.innerHTML = '<strong>' + esc(m.replyTo.name || "Reply") + '</strong>' +
+                esc(m.replyTo.isImage ? "📷 Photo" : (m.replyTo.isVoice ? "🎤 Voice note" : (m.replyTo.text || "")));
+              bub.appendChild(q);
+            }
+
+            if (m.image && m.image.indexOf("data:image") === 0) {
+              var im = document.createElement("img");
+              im.className = "wa-img-in-bubble";
+              im.src = m.image;
+              im.alt = "photo";
+              bub.appendChild(im);
+            }
+
+            if (m.voiceId) {
+              var vWrap = document.createElement("div");
+              vWrap.className = "wa-voice-bubble";
+              var playB = document.createElement("button");
+              playB.className = "wa-voice-play";
+              playB.textContent = "▶";
+              var waveWrap = document.createElement("div");
+              waveWrap.className = "wa-voice-wave";
+              var fill = document.createElement("div");
+              fill.className = "wa-voice-wave-fill";
+              waveWrap.appendChild(fill);
+              var durEl = document.createElement("div");
+              durEl.className = "wa-voice-dur";
+              durEl.textContent = fmtDur(m.duration || 0);
+              var audio = new Audio(API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId));
+              audio.preload = "none";
+              audio.addEventListener("loadedmetadata", function(){
+                if (audio.duration && isFinite(audio.duration) && audio.duration > 0) durEl.textContent = fmtDur(audio.duration);
+              });
+              audio.addEventListener("timeupdate", function(){
+                var d = audio.duration && isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (m.duration || 1);
+                fill.style.width = Math.min(100, (audio.currentTime / d) * 100) + "%";
+              });
+              audio.addEventListener("ended", function(){
+                playB.textContent = "▶";
+                fill.style.width = "100%";
+                setTimeout(function(){ fill.style.width = "0%"; }, 400);
+              });
+              playB.onclick = function(){
+                if (audio.paused) {
+                  document.querySelectorAll("audio").forEach(function(a){ try { a.pause(); } catch(e){} });
+                  audio.play().catch(function(){});
+                  playB.textContent = "❚❚";
+                } else {
+                  audio.pause();
+                  playB.textContent = "▶";
+                }
+              };
+              vWrap.append(playB, waveWrap);
+              bub.appendChild(vWrap);
+              bub.appendChild(durEl);
+            }
+
+            if (m.text) {
+              var tx = document.createElement("div");
+              tx.textContent = m.text;
+              bub.appendChild(tx);
+            }
+
+            var mt = document.createElement("div");
+            mt.className = "wa-meta";
+            mt.textContent = fmtTime(m.at);
+            bub.appendChild(mt);
+
+            rowEl.appendChild(bub);
+            attachSwipeAndLongPress(rowEl, m);
+            msgBox.appendChild(rowEl);
+          });
+        }
+        if (scrollBottom) {
+          requestAnimationFrame(function(){ msgBox.scrollTop = msgBox.scrollHeight; });
+        }
+        await markRead("dm:" + other.uid);
+      } catch(e){}
+    }
+
+    async function doSend(){
+      var text = inp.value.trim();
+      var img = pendingImg;
+      if (!text && !img) return;
+      inp.value = "";
+      pendingImg = null;
+      renderPreview();
+      var p = getP();
+      var payload = {
+        uid: me,
+        to: other.uid,
+        name: p.name || "Guest",
+        avatar: p.avatarPhoto || p.avatar || "G",
+        text: text,
+        image: img || undefined
+      };
+      if (replyTo) payload.replyTo = replyTo;
+      replyTo = null;
+      renderReplyBar();
+      try {
+        await fetch(API_BASE + "/api/chat/dm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        rememberDmPeer(other.uid, other.name, other.avatar);
+        await loadMessages(true);
+        if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+      } catch(e) {
+        if (typeof toast === "function") toast("Send failed - check internet");
+      }
+    }
+
+    sendBtn.onclick = function(){
+      if (recActive) {
+        if (mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch(e){} }
+      } else {
+        doSend();
+      }
+    };
+    inp.addEventListener("keydown", function(ev){
+      if (ev.key === "Enter") { ev.preventDefault(); doSend(); }
+    });
+
+    loadMessages(true);
+    window.__sgkChatPoll = setInterval(function(){
+      if (!document.body.classList.contains("sgk-wa-chat")) {
+        clearInterval(window.__sgkChatPoll);
+        window.__sgkChatPoll = null;
+        return;
+      }
+      loadMessages(false);
+    }, 2000);
+
+    markRead("dm:" + other.uid);
+  };
+
+  window.openPrivateChatWith = function(uid, name, avatar){
+    rememberDmPeer(uid, name, avatar);
+    markRead("dm:" + uid).then(function(){
+      window.openChatRoom("dm", { uid: uid, name: name || "Player", avatar: avatar || "G" });
+      if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge();
+    });
+  };
+  try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
+})();
