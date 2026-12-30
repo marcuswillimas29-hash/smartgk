@@ -327,7 +327,7 @@ app.get("/api/app-info", (req, res) => {
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
     featureVersion: 76,
-    featureNotes: "Stable Chat with Players unread badge: single server source, no jumping numbers."
+    featureNotes: "Stable Chat with Players badge (no self-changing number). Badge uses server read state."
   });
 });
 
