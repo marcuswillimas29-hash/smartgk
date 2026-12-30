@@ -349,7 +349,7 @@ app.get("/api/app-info", (req, res) => {
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
     featureVersion: 88,
-    featureNotes: "Fixed getMergedPackFast infinite recursion so Create Room and Team Create work again."
+    featureNotes: "Create Room / Create Team Match fixed with direct fetch (no closure helper), 25s timeout, clear error messages."
   });
 });
 
