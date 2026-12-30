@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 77,
-    featureNotes: "Fixed private chat avatars; clickable photos; Edit + Delete messages in chat action sheet."
+    featureVersion: 78,
+    featureNotes: "Fixed photo avatar display in Play with Friends and Team Mode — no more raw base64 text on player cards."
   });
 });
 
