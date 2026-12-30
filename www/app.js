@@ -8880,7 +8880,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   };
 
   // Wrap createRoomScreen if present to allow multi-subject + 1-20
-  function wrapCreateRoom(){
+  function wrapCreateRoom(){ return; /* v85 disabled old v52 wrapper */
     if (typeof window.createRoomScreen !== "function") return;
     if (window.createRoomScreen.__v52) return;
     var orig = window.createRoomScreen;
@@ -8918,7 +8918,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   }
 
   // Wrap teamCreateScreen similarly
-  function wrapTeamCreate(){
+  function wrapTeamCreate(){ return; /* v85 disabled old v52 wrapper */
     if (typeof window.createRoomScreen !== "function" && typeof window.createRoomScreen !== "function") {}
     if (typeof window.teamCreateScreen !== "function") return;
     if (window.teamCreateScreen.__v52) return;
@@ -14318,7 +14318,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 
   // Stop old wrappers/intervals that were replacing the button
   try {
-    window.__sgkRoomCategoriesUI = null;
+    /* v85 keep __sgkRoomCategoriesUI */
     window.__sgkCreateRoomV82 = null;
   } catch(e){}
   // Disable old intervals by clearing known interval ids is not possible; instead we override screens every time user enters them
@@ -14593,7 +14593,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     for (var i = 1; i < 9999; i++) {
       // Cannot clear unknown ids safely; instead make wrappers no-ops
     }
-    window.__sgkRoomCategoriesUI = null;
+    /* v85 keep __sgkRoomCategoriesUI */
   } catch(e){}
 })();
 
@@ -14849,4 +14849,22 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     btn("Go back", teamMenu);
   };
   try { teamCreateScreen = window.teamCreateScreen; } catch(e){}
+})();
+
+
+/* CREATE_ROOM_V85 */
+(function(){
+  if (window.__sgkCreateRoomV85) return;
+  window.__sgkCreateRoomV85 = true;
+  window.SGK_FEATURE_VERSION = 85;
+
+  // Re-apply clean v84 screen functions as global references
+  // (the clean functions are defined earlier in the v84 block and assigned to window.*)
+  // Just ensure old wrapper flags are set so no other wrapper replaces them.
+  if (typeof window.createRoomScreen === "function") window.createRoomScreen.__v52 = true;
+  if (typeof window.teamCreateScreen === "function") window.teamCreateScreen.__v52 = true;
+  try {
+    if (typeof createRoomScreen === "function") createRoomScreen.__v52 = true;
+    if (typeof teamCreateScreen === "function") teamCreateScreen.__v52 = true;
+  } catch(e){}
 })();

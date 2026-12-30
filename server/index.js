@@ -326,8 +326,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 84,
-    featureNotes: "Create Room / Team Create controls appended directly to #app; buttons fixed."
+    featureVersion: 85,
+    featureNotes: "Fixed blank Create Room screen: disabled old v52 wrapper that was re-wrapping createRoomScreen every 1.5s."
   });
 });
 
