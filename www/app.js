@@ -15845,3 +15845,23 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   window.teamCreateScreen.__v52 = true;
   try { teamCreateScreen = window.teamCreateScreen; teamCreateScreen.__v52 = true; } catch(e){}
 })();
+
+(function(){
+  var origCreate = window.createRoomScreen;
+  if (typeof origCreate === "function") {
+    window.createRoomScreen = function(){
+      origCreate();
+      var btns = Array.from(document.querySelectorAll("button"));
+      var goBtn = btns.find(function(b){ return b.textContent && b.textContent.trim() === "Create Room"; });
+      if (!goBtn || goBtn.__v95) return;
+      goBtn.__v95 = true;
+      var origClick = goBtn.onclick;
+      goBtn.onclick = async function(ev){
+        var t = setTimeout(function(){ if (goBtn.disabled) goBtn.textContent = "Waking server..."; }, 3000);
+        try { if (origClick) await origClick.call(this, ev); }
+        finally { clearTimeout(t); }
+      };
+    };
+  }
+  window.SGK_FEATURE_VERSION = 95;
+})();
