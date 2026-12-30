@@ -335,8 +335,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 93,
-    featureNotes: "Create Room fast mode: no CORS preflight, cached pack, single Redis save."
+    featureVersion: 94,
+    featureNotes: "Restored simple fast Create Room and Team Create (category dropdown + 3/5/7/10 buttons). Old wrapper disabled."
   });
 });
 

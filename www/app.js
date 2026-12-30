@@ -7121,6 +7121,8 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   }
 
   window.teamMenu = teamMenu;
+  window.__sgkShowTeamLobby = showTeamLobby;
+  window.__sgkSetTeamRoom = function(r){ teamRoom = r; };
 
   // Insert "Play as Teams" button into existing multiplayerMenu
   if (typeof multiplayerMenu === "function" && !window.__teamMenuWrapped) {
@@ -15567,4 +15569,279 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     btn("Go back", teamMenu);
   };
   try { teamCreateScreen = window.teamCreateScreen; } catch(e){}
+})();
+
+
+/* RESTORE_FAST_CREATE_V94 */
+(function(){
+  if (window.__sgkRestoreFastV94) return;
+  window.__sgkRestoreFastV94 = true;
+  window.SGK_FEATURE_VERSION = 94;
+
+  function escF(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+
+  window.sgkAvHTML = function(av, size){
+    av = String(av || "🎓").trim();
+    var s = size || 26;
+    if (av.indexOf("data:image") === 0 || av.indexOf("http://") === 0 || av.indexOf("https://") === 0) {
+      return '<img src="' + av + '" alt="avatar" style="width:' + s + 'px;height:' + s + 'px;border-radius:50%;object-fit:cover;display:inline-block;vertical-align:middle;border:2px solid #F2C14E;flex-shrink:0">';
+    }
+    if (av.indexOf(";base64,") >= 0 || av.length > 8) av = "🎓";
+    return '<span style="display:inline-flex;width:' + s + 'px;height:' + s + 'px;align-items:center;justify-content:center;font-size:' + Math.round(s * 0.68) + 'px;vertical-align:middle;border-radius:50%;background:#132A63;color:#F2C14E;border:2px solid #F2C14E;flex-shrink:0">' + escF(av) + '</span>';
+  };
+
+  // ---------- CLEAN FAST LOBBY (Friends room) ----------
+  window.showLobby = function(){
+    if (typeof stopMpPoll === "function") stopMpPoll();
+    function render(){
+      if (typeof mpRoom === "undefined" || !mpRoom) return;
+      if (typeof clearKeepMp === "function") clearKeepMp("Room: " + mpRoom.code);
+      else if (typeof clear === "function") clear("Room: " + mpRoom.code);
+
+      var codeBox = document.createElement("div");
+      codeBox.className = "profile-card";
+      codeBox.style.textAlign = "center";
+      codeBox.innerHTML =
+        '<div style="font-size:14px;opacity:.75">Room Code</div>' +
+        '<div style="font-size:44px;font-weight:800;letter-spacing:8px;color:var(--pen)">' + mpRoom.code + '</div>' +
+        '<div style="font-size:13px;opacity:.8;margin-top:4px">' + escF(mpRoom.category || "Mixed") + ' • ' + (mpRoom.totalQuestions || 5) + ' questions</div>';
+      app.append(codeBox);
+
+      var actBar = document.createElement("div");
+      actBar.className = "small-actions";
+      var copyBtn = document.createElement("button");
+      copyBtn.textContent = "📋 Copy Code";
+      copyBtn.onclick = async function(){
+        try { await navigator.clipboard.writeText(mpRoom.code); if (typeof toast === "function") toast("Code copied: " + mpRoom.code); }
+        catch(e){ if (typeof toast === "function") toast("Code: " + mpRoom.code); }
+      };
+      var shareBtn = document.createElement("button");
+      shareBtn.textContent = "📲 Share Code";
+      shareBtn.onclick = async function(){
+        var txt = "Join my Smart GK quiz room! Code: " + mpRoom.code + " — Open Smart GK → Play with Friends → Join Room.";
+        try {
+          if (navigator.share) await navigator.share({ title: "Smart GK Room", text: txt });
+          else { await navigator.clipboard.writeText(txt); if (typeof toast === "function") toast("Invite copied"); }
+        } catch(e){}
+      };
+      actBar.append(copyBtn, shareBtn);
+      app.append(actBar);
+
+      var players = Object.values(mpRoom.players || {});
+      add("h2", "Players (" + players.length + "/4)");
+      players.forEach(function(p){
+        var card = document.createElement("div");
+        card.className = "profile-card";
+        card.innerHTML =
+          '<div class="profile-top">' +
+            '<span style="display:flex;align-items:center;gap:8px;min-width:0">' +
+              window.sgkAvHTML(p.avatar, 26) +
+              '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escF(p.name || "Player") + (p.uid === mpRoom.hostUid ? ' 👑' : '') + '</strong>' +
+            '</span>' +
+            '<span style="white-space:nowrap;flex-shrink:0">' + (p.score || 0) + ' pts</span>' +
+          '</div>';
+        app.append(card);
+      });
+
+      var isHost = mpRoom.hostUid === (typeof mpGetUid === "function" ? mpGetUid() : "");
+      if (mpRoom.status === "waiting") {
+        if (isHost) {
+          btn("▶️ Start Game (" + players.length + " player" + (players.length > 1 ? "s" : "") + ")", async function(){
+            try {
+              var res = await api("/api/room/" + mpRoom.code + "/start", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ uid: mpGetUid() })
+              }, 12000);
+              mpRoom = res.room;
+              if (typeof showGame === "function") showGame();
+            } catch(e) {
+              if (typeof toast === "function") toast("Start failed");
+            }
+          }, "main");
+        } else {
+          add("p", "⏳ Waiting for host " + escF(mpRoom.hostName || "Host") + " to start...");
+        }
+      }
+      btn("Leave Room", function(){
+        if (typeof stopMpPoll === "function") stopMpPoll();
+        window.mpRoom = null;
+        if (typeof multiplayerMenu === "function") multiplayerMenu();
+      });
+    }
+
+    render();
+    window.mpPollTimer = setInterval(async function(){
+      if (!window.mpRoom) return;
+      try {
+        var res = await api("/api/room/" + window.mpRoom.code, {}, 8000);
+        var prevStatus = window.mpRoom.status;
+        window.mpRoom = res.room;
+        if (window.mpRoom.status === "playing" && prevStatus === "waiting") {
+          if (typeof stopMpPoll === "function") stopMpPoll();
+          if (typeof showGame === "function") showGame();
+          return;
+        }
+        render();
+      } catch(e){}
+    }, 1500);
+  };
+  try { showLobby = window.showLobby; } catch(e){}
+
+  // ---------- CLEAN FAST CREATE ROOM ----------
+  window.createRoomScreen = function(){
+    if (typeof stopMpPoll === "function") stopMpPoll();
+    window.mpRoom = null;
+    clear("Create Room");
+    add("p", "Pick a category and number of questions. Then share the code with friends.");
+
+    var catSel = document.createElement("select");
+    catSel.style.cssText = "width:100%;margin-top:10px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    ["Mixed", "Science", "English", "Math", "History"].forEach(function(c){
+      var o = document.createElement("option");
+      o.value = c; o.textContent = c;
+      catSel.append(o);
+    });
+    app.append(catSel);
+
+    add("p", "Number of questions:");
+    var countBtns = document.createElement("div");
+    countBtns.className = "tabbar";
+    var chosenCount = 5;
+    [3, 5, 7, 10].forEach(function(n){
+      var b = document.createElement("button");
+      b.textContent = String(n);
+      b.dataset.n = n;
+      b.onclick = function(){ chosenCount = n; updateSel(); };
+      countBtns.append(b);
+    });
+    app.append(countBtns);
+    function updateSel(){
+      countBtns.querySelectorAll("button").forEach(function(b){
+        b.classList.toggle("active", Number(b.dataset.n) === chosenCount);
+      });
+    }
+    updateSel();
+
+    var msg = document.createElement("p");
+    msg.style.color = "#ff6b6b";
+    app.append(msg);
+
+    btn("Create Room", async function(b){
+      msg.textContent = "";
+      b.disabled = true;
+      b.textContent = "Creating...";
+      try {
+        var res = await api("/api/room/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uid: (typeof mpGetUid === "function") ? mpGetUid() : ((profile && profile.syncId) || ""),
+            name: (profile && profile.name) || "Guest",
+            avatar: (profile && (profile.avatarPhoto || profile.avatar)) || "🎓",
+            category: catSel.value,
+            count: chosenCount
+          })
+        }, 20000);
+        window.mpRoom = res.room;
+        window.showLobby();
+      } catch(e) {
+        msg.textContent = "Create failed: " + (e.message || "Server error");
+        b.disabled = false;
+        b.textContent = "Create Room";
+      }
+    }, "main");
+
+    btn("Go back", multiplayerMenu);
+  };
+  window.createRoomScreen.__v52 = true;
+  try { createRoomScreen = window.createRoomScreen; createRoomScreen.__v52 = true; } catch(e){}
+
+  // ---------- CLEAN FAST CREATE TEAM MATCH ----------
+  window.teamCreateScreen = function(){
+    clear("Create Team Match");
+    add("p", "Pick a category and questions count, then share Match Code / Team Codes.");
+
+    var catSel = document.createElement("select");
+    catSel.style.cssText = "width:100%;margin-top:10px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    ["Mixed", "Science", "English", "Math", "History"].forEach(function(c){
+      var o = document.createElement("option");
+      o.value = c; o.textContent = c;
+      catSel.append(o);
+    });
+    app.append(catSel);
+
+    add("p", "Number of questions:");
+    var countBtns = document.createElement("div");
+    countBtns.className = "tabbar";
+    var chosenCount = 5;
+    [3, 5, 7, 10].forEach(function(n){
+      var b = document.createElement("button");
+      b.textContent = String(n);
+      b.dataset.n = n;
+      b.onclick = function(){ chosenCount = n; updateSel(); };
+      countBtns.append(b);
+    });
+    app.append(countBtns);
+    function updateSel(){
+      countBtns.querySelectorAll("button").forEach(function(b){
+        b.classList.toggle("active", Number(b.dataset.n) === chosenCount);
+      });
+    }
+    updateSel();
+
+    add("p", "Number of teams:");
+    var teamSel = document.createElement("select");
+    teamSel.style.cssText = "width:100%;margin-top:6px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    [2,3,4].forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n + " teams"; teamSel.append(o); });
+    teamSel.value = "2";
+    app.append(teamSel);
+
+    add("p", "Players per team:");
+    var pptSel = document.createElement("select");
+    pptSel.style.cssText = "width:100%;margin-top:6px;padding:13px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px";
+    [1,2,3,4].forEach(function(n){ var o = document.createElement("option"); o.value = n; o.textContent = n + " player" + (n>1?"s":""); pptSel.append(o); });
+    pptSel.value = "2";
+    app.append(pptSel);
+
+    var msg = document.createElement("p");
+    msg.style.color = "#ff6b6b";
+    app.append(msg);
+
+    btn("Create Team Match", async function(b){
+      msg.textContent = "";
+      b.disabled = true;
+      b.textContent = "Creating...";
+      try {
+        var res = await api("/api/team/create", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            uid: (typeof teamGetUid === "function") ? teamGetUid() : ((profile && profile.syncId) || ""),
+            name: (profile && profile.name) || "Guest",
+            avatar: (profile && (profile.avatarPhoto || profile.avatar)) || "🎓",
+            category: catSel.value,
+            count: chosenCount,
+            teamCount: Number(teamSel.value),
+            playersPerTeam: Number(pptSel.value)
+          })
+        }, 20000);
+        if (window.__sgkSetTeamRoom) window.__sgkSetTeamRoom(res.room);
+        if (window.__sgkShowTeamLobby) window.__sgkShowTeamLobby();
+        else if (typeof showTeamLobby === "function") showTeamLobby();
+      } catch(e) {
+        msg.textContent = "Create failed: " + (e.message || "Server error");
+        b.disabled = false;
+        b.textContent = "Create Team Match";
+      }
+    }, "main");
+
+    btn("Go back", teamMenu);
+  };
+  window.teamCreateScreen.__v52 = true;
+  try { teamCreateScreen = window.teamCreateScreen; teamCreateScreen.__v52 = true; } catch(e){}
 })();
