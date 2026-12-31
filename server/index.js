@@ -2170,18 +2170,4 @@ const port = process.env.PORT || 3000;
   } catch (e) { console.error("dedupe failed:", e); }
 })();
 
-/* CHAT_TYPING */
-app.post("/api/chat/presence", async (req, res) => {
-  const b = req.body || {};
-  const me = String(b.uid || ""), to = String(b.to || "").slice(0, 48);
-  try {
-    await redis.set("smartgk:online:" + me, Date.now(), { ex: 2592000 });
-    if (!to) return res.json({ ok: true });
-    if (b.typing) await redis.set("smartgk:typing:" + me + ":" + to, 1, { ex: 6 });
-    const seen = Number(await redis.get("smartgk:online:" + to)) || 0;
-    const typing = Boolean(await redis.get("smartgk:typing:" + to + ":" + me));
-    res.json({ ok: true, seen: seen, ago: seen ? Date.now() - seen : -1, typing: typing });
-  } catch (e) { res.status(500).json({ error: "presence failed" }); }
-});
-
 app.listen(port, () => console.log("SmartGK API v2 on", port));
