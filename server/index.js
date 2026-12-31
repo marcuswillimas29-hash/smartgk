@@ -2148,4 +2148,22 @@ app.post("/api/chat/dm/delete", async (req, res) => {
 
 const port = process.env.PORT || 3000;
 
+/* DEDUPE_BOOT */
+(async () => {
+  try {
+    const day = "smartgk:lb:daily:" + new Date().toISOString().slice(0, 10);
+    for (const key of [LB_ALL, day]) {
+      const list = await getList(key);
+      const seen = new Set();
+      const out = list.slice().sort((a, b) => (b.score || 0) - (a.score || 0)).filter(e => {
+        if (!e || !e.uid) return Boolean(e);
+        if (seen.has(e.uid)) return false;
+        seen.add(e.uid);
+        return true;
+      });
+      if (out.length < list.length) await redis.set(key, out, { keepTtl: true });
+    }
+  } catch (e) { console.error("dedupe failed:", e); }
+})();
+
 app.listen(port, () => console.log("SmartGK API v2 on", port));
