@@ -16545,3 +16545,43 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   };
   try { showLobby = window.showLobby; } catch(e){}
 })();
+
+/* FRIENDS_BADGE */
+(function(){
+  var count = 0;
+  function uid(){
+    try { if (profile && profile.syncId) return profile.syncId; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile")).syncId || ""; } catch(e){ return ""; }
+  }
+  function paint(){
+    document.querySelectorAll("button").forEach(function(b){
+      if (b.textContent.indexOf("Play with Friends") < 0) return;
+      var tag = b.querySelector(".sgk-people");
+      if (!count) { if (tag) tag.remove(); return; }
+      if (!tag) {
+        tag = document.createElement("span");
+        tag.className = "sgk-people";
+        tag.style.cssText = "background:#e02424;color:#fff;border-radius:12px;padding:2px 8px;margin-left:8px;font-size:12px";
+        b.appendChild(tag);
+      }
+      var text = count + (count === 1 ? " message" : " messages");
+      if (tag.textContent !== text) tag.textContent = text;
+    });
+  }
+  function check(){
+    var me = uid();
+    if (!me) return;
+    var base = window.API_BASE || window.SGK_API || "https://smartgk-api.onrender.com";
+    fetch(base + "/api/chat/threads?uid=" + encodeURIComponent(me), { cache: "no-store" })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if (!d || !d.threads) return;
+        count = d.threads.filter(function(t){ return t.unread > 0; }).length;
+        paint();
+      })
+      .catch(function(){});
+  }
+  setTimeout(check, 2000);
+  setInterval(check, 15000);
+  setInterval(paint, 1000);
+})();
