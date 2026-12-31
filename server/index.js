@@ -248,6 +248,9 @@ app.get("/api/leaderboard", async (req, res) => {
   }
 });
 
+/* OLD_ROUTES_OFF */
+app.use(["/api/sync", "/api/leaderboard/merge"], (req, res) => res.status(410).json({ error: "Please update the app" }));
+
 app.post("/api/sync", async (req, res) => {
   const { uid, data } = req.body || {};
   if (!uid || !data || typeof data !== "object") {
