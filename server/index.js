@@ -240,7 +240,8 @@ app.get("/api/leaderboard", async (req, res) => {
     const scope = req.query.scope === "daily" ? "daily" : "all";
     const key = scope === "daily" ? `smartgk:lb:daily:${todayKey()}` : LB_ALL;
     const list = await getList(key);
-    res.json({ scope, top: list.slice(0, 10) });
+    const limit = Math.min(100, Math.max(10, Number(req.query.limit) || 100));
+    res.json({ scope, totalCount: list.length, top: list.slice(0, limit) });
   } catch (e) {
     console.error(e);
     res.status(500).json({ error: "leaderboard failed" });

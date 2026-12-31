@@ -16329,14 +16329,14 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         if (!d.top_daily || !d.top_daily.length) {
           var p1 = document.createElement("p"); p1.textContent = "No scores yet today."; wrap.append(p1);
         } else {
-          d.top_daily.slice(0, 10).forEach(function(s, i){ wrap.append(rowCard(s, i)); });
+          d.top_daily.forEach(function(s, i){ wrap.append(rowCard(s, i)); });
         }
 
         var h3 = document.createElement("h2"); h3.textContent = "Top All-time"; wrap.append(h3);
         if (!d.top_all || !d.top_all.length) {
           var p2 = document.createElement("p"); p2.textContent = "No scores yet."; wrap.append(p2);
         } else {
-          d.top_all.slice(0, 10).forEach(function(s, i){ wrap.append(rowCard(s, i)); });
+          d.top_all.forEach(function(s, i){ wrap.append(rowCard(s, i)); });
         }
       }).catch(function(){
         wrap.replaceChildren();
