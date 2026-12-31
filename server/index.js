@@ -953,6 +953,41 @@ app.get("/api/auth/load", async (req, res) => {
   }
 });
 
+app.post("/api/auth/claim-guest", async (req, res) => {
+  const u = await sgkSessionUser(req);
+  if (!u) return res.status(401).json({ error: "Not logged in" });
+  try {
+    const acct = await redis.get("smartgk:acct:" + u);
+    if (!acct) return res.status(401).json({ error: "Account not found" });
+    let old = String((req.body || {}).oldUid || "").trim();
+    if (old === acct.syncId) old = "";
+    if (old) {
+      for (const k of await redis.keys("smartgk:acct:*")) {
+        const a = await redis.get(k);
+        if (a && a.syncId === old) { old = ""; break; }
+      }
+    }
+    const day = "smartgk:lb:daily:" + new Date().toISOString().slice(0, 10);
+    for (const key of [LB_ALL, day, "smartgk:live_players"]) {
+      let list = await getList(key);
+      let mine = list.find(e => e && e.uid === acct.syncId);
+      const guest = old && list.find(e => e && e.uid === old);
+      if (guest) {
+        list = list.filter(e => e !== guest);
+        if (!mine) list.push(Object.assign({}, guest, { uid: acct.syncId, name: acct.name }));
+        else if (guest.score > mine.score) { mine.score = guest.score; mine.total = guest.total; }
+      } else if (!mine && key === LB_ALL) {
+        list.push({ uid: acct.syncId, name: acct.name, avatar: "G", score: 0, total: 0, level: 1, at: Date.now() });
+      } else continue;
+      await redis.set(key, list, { keepTtl: true });
+    }
+    res.json({ ok: true });
+  } catch (e) {
+    console.error("claim guest error:", e);
+    res.status(500).json({ error: "Claim failed" });
+  }
+});
+
 app.post("/api/auth/save", async (req, res) => {
   const u = await sgkSessionUser(req);
   if (!u) return res.status(401).json({ error: "Not logged in" });

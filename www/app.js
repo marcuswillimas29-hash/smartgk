@@ -6162,6 +6162,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   async function afterAuthSuccess(auth, opts){
     opts = opts || {};
     saveAuth({ token: auth.token, username: auth.username, name: auth.name, syncId: auth.syncId });
+    try { await fetch(API_BASE + "/api/auth/claim-guest", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + auth.token }, body: JSON.stringify({ oldUid: profile.syncId }) }); } catch(e){}
     try { setGuest(false); } catch(e){}
 
     var displayName = (auth.name && String(auth.name).trim()) || (auth.username && String(auth.username).trim()) || "Player";
@@ -16615,3 +16616,6 @@ function sgkTok(){ try { return JSON.parse(localStorage.getItem("sgkAuth")).toke
     return orig.call(this, url, opts);
   };
 })();
+
+/* CLAIM_BOOT */
+setTimeout(function(){ var t = sgkTok(); if (t) fetch((window.API_BASE || "https://smartgk-api.onrender.com") + "/api/auth/claim-guest", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + t }, body: "{}" }).catch(function(){}); }, 3000);
