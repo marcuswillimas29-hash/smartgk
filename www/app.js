@@ -13941,7 +13941,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 
   function rewriteCard(card, size){
     try {
-      var raw = card.innerHTML || "";
+      var raw = card.textContent || "";
       if (raw.indexOf("data:image") < 0 && raw.indexOf(";base64,") < 0) return;
 
       var top = card.querySelector(".profile-top");
