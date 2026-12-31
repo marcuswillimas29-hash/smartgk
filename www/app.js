@@ -16288,16 +16288,20 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     app.append(wrap);
 
     function rowCard(entry, idx){
+      entry = entry || {};
       var card = document.createElement("div");
       card.className = "profile-card";
+      var av = (typeof entry.avatar === "string" && entry.avatar.indexOf("data:image") === 0 && entry.avatar.length < 60000)
+        ? '<img src="' + entry.avatar.replace(/"/g, "") + '" alt="" style="width:26px;height:26px;border-radius:50%;object-fit:cover;flex-shrink:0">'
+        : avSafe((entry.avatar && entry.avatar.indexOf("data:image") === 0) ? "🎓" : entry.avatar, 26);
       card.innerHTML =
         '<div class="profile-top">' +
           '<span style="display:flex;align-items:center;gap:8px;min-width:0">' +
-            '<span style="opacity:.8;font-weight:700">' + (idx != null ? (idx + 1) + "." : "") + '</span>' +
-            avSafe(entry.avatar, 26) +
+            '<span style="opacity:.8;font-weight:700;flex-shrink:0">' + (idx != null ? (idx + 1) + "." : "") + '</span>' +
+            av +
             '<strong style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">' + escF(entry.name || "Player") + '</strong>' +
           '</span>' +
-          '<span style="white-space:nowrap;flex-shrink:0">' + (entry.score || 0) + '/' + (entry.total || 0) + (entry.level ? " • Lv " + entry.level : "") + '</span>' +
+          '<span style="white-space:nowrap;flex-shrink:0">' + (Number(entry.score) || 0) + '/' + (Number(entry.total) || 0) + (entry.level ? " • Lv " + entry.level : "") + '</span>' +
         '</div>';
       return card;
     }
