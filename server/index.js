@@ -1827,6 +1827,23 @@ function chatDmKey(a, b) {
   return CHAT_DM_PREFIX + pair;
 }
 
+/* CHAT_LOCK */
+app.use("/api/chat", async (req, res, next) => {
+  const get = req.method === "GET";
+  if (req.method === "OPTIONS") return next();
+  if (get && (req.path === "/players" || req.path.startsWith("/dm/voice/"))) return next();
+  try {
+    const u = await sgkSessionUser(req);
+    if (!u) return res.status(401).json({ error: "Log in to chat" });
+    const acct = await redis.get("smartgk:acct:" + u);
+    const uid = String((get ? req.query.uid : (req.body || {}).uid) || "");
+    if (!acct || uid !== acct.syncId) return res.status(403).json({ error: "Not allowed" });
+    next();
+  } catch (e) {
+    res.status(500).json({ error: "Auth check failed" });
+  }
+});
+
 app.get("/api/chat/global", async (req, res) => {
   try {
     const list = await getList(CHAT_GLOBAL_KEY);
