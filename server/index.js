@@ -1919,7 +1919,8 @@ app.get("/api/chat/dm", async (req, res) => {
   if (!uid || !other) return res.status(400).json({ error: "uid and other required" });
   try {
     const list = await getList(chatDmKey(uid, other));
-    res.json({ ok: true, messages: list.slice(-80) });
+    const seen = await redis.get(chatReadKey(other, "dm:" + uid));
+    res.json({ ok: true, messages: list.slice(-80), seenAt: seen && seen.at ? Number(seen.at) : 0 });
   } catch (e) {
     res.status(500).json({ error: "dm load failed" });
   }

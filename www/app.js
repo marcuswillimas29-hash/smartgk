@@ -13650,6 +13650,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         var d = await r.json();
         var msgs = (d && d.messages) || [];
         var sig = msgs.map(function(m){ return (m.at||0) + ":" + (m.uid||"") + ":" + (m.text||"") + ":" + (m.image ? m.image.slice(0, 40) : "") + ":" + (m.voiceId || "") + ":" + (m.editedAt || ""); }).join("|");
+        sig += "|" + msgs.filter(function(m){ return m.at <= (d.seenAt || 0); }).length;
         if (sig === lastSig && !scrollBottom) return;
         lastSig = sig;
 
@@ -13773,6 +13774,13 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
             var mt = document.createElement("div");
             mt.className = "wa-meta";
             mt.innerHTML = (m.editedAt ? '<span class="wa-edited-tag">edited</span> ' : '') + fmtTime(m.at);
+            if (mine) {
+              var tk = document.createElement("span");
+              var seen = (d.seenAt || 0) >= m.at;
+              tk.textContent = seen ? " \u2713\u2713" : " \u2713";
+              if (seen) tk.style.color = "#53bdeb";
+              mt.appendChild(tk);
+            }
             bub.appendChild(mt);
 
             rowEl.appendChild(bub);
@@ -13783,7 +13791,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         if (scrollBottom) {
           requestAnimationFrame(function(){ msgBox.scrollTop = msgBox.scrollHeight; });
         }
-        await markRead("dm:" + other.uid);
+        if (document.hidden) lastSig = ""; else await markRead("dm:" + other.uid);
       } catch(e){}
     }
 
