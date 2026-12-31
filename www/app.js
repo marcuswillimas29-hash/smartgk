@@ -1182,10 +1182,10 @@ function cloudSyncMenu(){
   add("p", "Use this Sync Code on another phone to restore your notebooks, stats, bookmarks and profile.");
   var inp = add("input"); inp.placeholder="Sync code"; inp.value=profile.syncId;
   btn("Back up now to cloud", async function(){
-    profile.syncId = inp.value.trim().toUpperCase() || profile.syncId;
+    
     save("profile", profile);
     try{
-      await api("/api/sync", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({
+      await api("/api/auth/save", { method:"POST", headers:{"Content-Type":"application/json", "Authorization":"Bearer " + sgkTok()}, body: JSON.stringify({
         uid: profile.syncId,
         data: { notebooks:notebooks, stats:stats, known:known, mistakes:mistakes, mine:mine, bookmarks:bookmarks, profile:profile, settings:settings }
       })});
@@ -1197,7 +1197,7 @@ function cloudSyncMenu(){
     var uid = inp.value.trim().toUpperCase();
     if(!uid){ toast("Enter sync code"); return; }
     try{
-      var res = await api("/api/sync?uid=" + encodeURIComponent(uid));
+      var res = await api("/api/auth/load", { headers:{"Authorization":"Bearer " + sgkTok()} });
       var d = res.data || {};
       if(d.notebooks){ notebooks=d.notebooks; save("notebooks", notebooks); }
       if(d.stats){ stats=d.stats; save("stats", stats); }
@@ -1205,7 +1205,7 @@ function cloudSyncMenu(){
       if(d.mistakes){ mistakes=d.mistakes; save("mistakes", mistakes); }
       if(d.mine){ mine=d.mine; save("mine", mine); }
       if(d.bookmarks){ bookmarks=d.bookmarks; save("bookmarks", bookmarks); }
-      if(d.profile){ profile=Object.assign(profile, d.profile, { syncId: uid }); save("profile", profile); }
+      if(d.profile){ profile=Object.assign(profile, d.profile, { syncId: profile.syncId }); save("profile", profile); }
       if(d.settings){ settings=Object.assign(settings, d.settings); save("settings", settings); applyFontSize(); }
       toast("Restored! Reloading...");
       setTimeout(function(){ location.reload(); }, 700);
@@ -6176,7 +6176,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 
     var applied = false;
     try {
-      var r = await fetch(API_BASE + "/api/sync?uid=" + encodeURIComponent(auth.syncId));
+      var r = await fetch(API_BASE + "/api/auth/load", { headers: { "Authorization": "Bearer " + auth.token } });
       if (r.ok) {
         var d = await r.json();
         var data = d && d.data ? d.data : null;
@@ -16586,3 +16586,5 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   setInterval(check, 15000);
   setInterval(paint, 1000);
 })();
+
+function sgkTok(){ try { return JSON.parse(localStorage.getItem("sgkAuth")).token || ""; } catch(e){ return ""; } }
