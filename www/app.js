@@ -13659,8 +13659,18 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
           em.textContent = "No messages yet. Say hello!";
           msgBox.appendChild(em);
         } else {
-          var lastOtherName = null;
+          var lastOtherName = null, lastDay = "";
           msgs.forEach(function(m, idx){
+            var day = new Date(m.at || 0).toDateString();
+            if (m.at && day !== lastDay) {
+              lastDay = day;
+              lastOtherName = null;
+              var yd = new Date(); yd.setDate(yd.getDate() - 1);
+              var sep = document.createElement("div");
+              sep.textContent = day === new Date().toDateString() ? "Today" : (day === yd.toDateString() ? "Yesterday" : day);
+              sep.style.cssText = "align-self:center;text-align:center;margin:10px auto;padding:3px 12px;border-radius:8px;background:#1f2c34;color:#aebac1;font-size:12px;width:fit-content";
+              msgBox.appendChild(sep);
+            }
             var mine = String(m.uid || "") === String(me);
             var rowEl = document.createElement("div");
             rowEl.className = "wa-row " + (mine ? "me" : "other");
