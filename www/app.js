@@ -16555,7 +16555,8 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   }
   function paint(){
     document.querySelectorAll("button").forEach(function(b){
-      if (b.textContent.indexOf("Play with Friends") < 0) return;
+      if (b.textContent.indexOf("Chat with Players") < 0) return;
+      b.querySelectorAll("*").forEach(function(x){ if (x.className !== "sgk-people" && /^\d+$/.test(x.textContent.trim())) x.style.display = "none"; });
       var tag = b.querySelector(".sgk-people");
       if (!count) { if (tag) tag.remove(); return; }
       if (!tag) {
