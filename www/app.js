@@ -3364,7 +3364,7 @@ studyNotebook = function(c, page) {
           ptd.textContent = "No scores yet today.";
           wrap.append(ptd);
         } else {
-          td.slice(0, 10).forEach(function(s, i){ wrap.append(lbRowCard(s, i)); });
+          td.forEach(function(s, i){ wrap.append(lbRowCard(s, i)); });
         }
 
         var h4 = document.createElement("h2");
@@ -3376,7 +3376,7 @@ studyNotebook = function(c, page) {
           pta.textContent = "No scores yet.";
           wrap.append(pta);
         } else {
-          ta.slice(0, 10).forEach(function(s, i){ wrap.append(lbRowCard(s, i)); });
+          ta.forEach(function(s, i){ wrap.append(lbRowCard(s, i)); });
         }
       }
 
@@ -3416,7 +3416,7 @@ studyNotebook = function(c, page) {
           p.textContent = "No scores yet.";
           wrap.append(p);
         } else {
-          list.slice(0, 10).forEach(function(s, i){ wrap.append(lbRowCard(s, i)); });
+          list.forEach(function(s, i){ wrap.append(lbRowCard(s, i)); });
         }
         btn("Go back", home, "main");
       }).catch(function(){
@@ -16354,7 +16354,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         if (!list.length) {
           var p = document.createElement("p"); p.textContent = "No scores yet."; wrap.append(p);
         } else {
-          list.slice(0, 10).forEach(function(s, i){ wrap.append(rowCard(s, i)); });
+          list.forEach(function(s, i){ wrap.append(rowCard(s, i)); });
         }
       }).catch(function(){
         wrap.replaceChildren();

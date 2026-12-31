@@ -229,7 +229,7 @@ app.post("/api/score", async (req, res) => {
       await redis.set(liveKey, live.slice(0, 50));
     } catch (e) {}
 
-    res.json({ ok: true, top: top100.slice(0, 10) });
+    res.json({ ok: true, top: top100 });
   } catch (e) {
     console.error("score error:", e);
     res.status(500).json({ error: "score failed" });
@@ -1630,9 +1630,9 @@ app.get("/api/live", async (req, res) => {
       now: now,
       active: active,
       feed: feedRaw.slice(0, 20),
-      top_all: allList.slice(0, 10),
-      top_daily: dailyList.slice(0, 10),
-      top_players: dailyList.slice(0, 10),
+      top_all: allList.slice(0, 100),
+      top_daily: dailyList.slice(0, 100),
+      top_players: dailyList.slice(0, 100),
     });
   } catch (e) {
     console.error("live get error:", e);
