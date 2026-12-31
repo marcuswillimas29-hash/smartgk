@@ -16434,6 +16434,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     if (lobbyPoller) { clearInterval(lobbyPoller); lobbyPoller = null; }
   }
 
+  var sgkB = window.API_BASE || window.SGK_API || "https://smartgk-api.onrender.com";
   function renderLobby(room){
     if (!room) return;
     if (typeof clearKeepMp === "function") clearKeepMp("Room: " + room.code);
@@ -16490,7 +16491,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         var b = btn("▶️ Start Game (" + players.length + " player" + (players.length > 1 ? "s" : "") + ")", async function(btnEl){
           btnEl.disabled = true; btnEl.textContent = "Starting...";
           try {
-            var res = await fetch(API_BASE + "/api/room/" + room.code + "/start", {
+            var res = await fetch(sgkB + "/api/room/" + room.code + "/start", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ uid: myUid() })
@@ -16520,13 +16521,13 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     if (!currentCode) return;
     try {
       // cache-buster + no-store so phone never reuses an old response
-      var r = await fetch(API_BASE + "/api/room/" + currentCode + "?ts=" + Date.now(), { cache: "no-store" });
+      var r = await fetch(sgkB + "/api/room/" + currentCode + "?ts=" + Date.now(), { cache: "no-store" });
       if (!r.ok) return;
       var d = await r.json();
       if (!d || !d.room) return;
       var prevStatus = window.mpRoom ? window.mpRoom.status : "waiting";
       window.mpRoom = d.room;
-      renderLobby(d.room);
+      var sig = JSON.stringify([d.room.code, d.room.status, d.room.players]); if (sig !== window.__sgkSig) { window.__sgkSig = sig; renderLobby(d.room); }
       if (d.room.status === "playing" && prevStatus === "waiting") {
         stopLobbyPoller();
         if (typeof showGame === "function") showGame();
@@ -16537,10 +16538,10 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   window.showLobby = function(){
     stopLobbyPoller();
     if (!window.mpRoom) return;
-    currentCode = window.mpRoom.code;
+    currentCode = window.mpRoom.code; window.__sgkSig = "";
     renderLobby(window.mpRoom);
     pollRoom();
-    lobbyPoller = setInterval(pollRoom, 1000);
+    lobbyPoller = setInterval(pollRoom, 2500);
   };
   try { showLobby = window.showLobby; } catch(e){}
 })();
