@@ -13068,7 +13068,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 
   // Refresh once on load, every 8 seconds, and after chat actions
   setTimeout(refreshBadgeOnce, 1500);
-  setInterval(refreshBadgeOnce, 8000);
+  setInterval(function(){ if (!document.hidden) refreshBadgeOnce(); }, 60000);
 
   // When the user taps anything in chat, recount shortly after (after markRead fires)
   document.addEventListener("click", function(ev){
@@ -13839,8 +13839,8 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         window.__sgkChatPoll = null;
         return;
       }
-      loadMessages(false);
-    }, 2000);
+      if (!document.hidden) loadMessages(false);
+    }, 5000);
 
     markRead("dm:" + other.uid);
   };
@@ -16602,7 +16602,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
       .catch(function(){});
   }
   setTimeout(check, 2000);
-  setInterval(check, 15000);
+  setInterval(function(){ if (!document.hidden) check(); }, 60000);
   setInterval(paint, 1000);
 })();
 
