@@ -16627,3 +16627,47 @@ function sgkTok(){ try { return JSON.parse(localStorage.getItem("sgkAuth")).toke
 
 /* CLAIM_BOOT */
 setTimeout(function(){ var t = sgkTok(); if (t) fetch((window.API_BASE || "https://smartgk-api.onrender.com") + "/api/auth/claim-guest", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + t }, body: "{}" }).catch(function(){}); }, 3000);
+
+/* CHAT_TYPING_UI */
+(function(){
+  var other = "", poll = 0, sent = 0, typedAt = 0, box = null, pill = null;
+  var orig = window.fetch;
+  window.fetch = function(url, opts){
+    var m = typeof url === "string" && url.match(/\/api\/chat\/dm\?uid=[^&]*&other=([^&]+)/);
+    if (m) { other = decodeURIComponent(m[1]); poll = Date.now(); }
+    return orig.apply(this, arguments);
+  };
+  document.addEventListener("input", function(e){ box = e.target; typedAt = Date.now(); }, true);
+  function text(d){
+    if (d.typing) return "typing...";
+    if (d.ago < 0) return "";
+    var s = Math.floor(d.ago / 1000);
+    if (s < 40) return "online";
+    if (s < 60) return "last seen " + s + " sec ago";
+    if (s < 3600) return "last seen " + Math.floor(s / 60) + " min ago";
+    return "last seen " + new Date(d.seen).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  }
+  function show(t){
+    if (!pill) {
+      pill = document.createElement("div");
+      pill.style.cssText = "position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);z-index:99999;background:#1f2c34;color:#53bdeb;padding:3px 12px;border-radius:10px;font-size:12px;pointer-events:none;white-space:nowrap";
+      document.body.appendChild(pill);
+    }
+    pill.textContent = t;
+    pill.style.display = t ? "block" : "none";
+  }
+  setInterval(function(){
+    var now = Date.now(), uid = "";
+    try { uid = profile.syncId; } catch(e){}
+    var chat = document.body.classList.contains("sgk-wa-chat") && now - poll < 8000;
+    if (!chat) show("");
+    if (document.hidden || !uid || !sgkTok() || now - sent < (chat ? 3000 : 20000)) return;
+    sent = now;
+    var to = chat ? other : "";
+    var typing = chat && box && box.value && now - typedAt < 4000;
+    window.fetch((window.API_BASE || "https://smartgk-api.onrender.com") + "/api/chat/presence", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ uid: uid, to: to, typing: !!typing }) })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){ if (d && to && to === other && document.body.classList.contains("sgk-wa-chat")) show(text(d)); })
+      .catch(function(){});
+  }, 1000);
+})();
