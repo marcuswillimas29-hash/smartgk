@@ -16598,3 +16598,20 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 })();
 
 function sgkTok(){ try { return JSON.parse(localStorage.getItem("sgkAuth")).token || ""; } catch(e){ return ""; } }
+
+/* CHAT_TOKEN */
+(function(){
+  var orig = window.fetch;
+  window.fetch = function(url, opts){
+    if (typeof url === "string" && url.indexOf("/api/chat/") >= 0) {
+      var t = sgkTok();
+      if (t) {
+        opts = Object.assign({}, opts);
+        var h = new Headers(opts.headers || {});
+        h.set("Authorization", "Bearer " + t);
+        opts.headers = h;
+      }
+    }
+    return orig.call(this, url, opts);
+  };
+})();
