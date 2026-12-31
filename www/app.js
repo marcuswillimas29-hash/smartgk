@@ -6261,7 +6261,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
           '<button type="button" id="auth-btn-reg" class="auth-btn">Create Account</button>' +
         '</div>' +
         '<div class="auth-msg" id="auth-msg"></div>' +
-        '<button type="button" class="auth-guest" id="auth-guest">Continue as guest</button>' +
+        '<button type="button" class="auth-guest" id="auth-guest" style="display:none">Continue as guest</button>' +
       '</div>';
     document.body.appendChild(el);
 
@@ -6374,7 +6374,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         return;
       }
     }
-    if (isGuest()) { revealStart(); return; }
+    setGuest(false);
     authFlowReveal = true;
     showAuthScreen();
   }
