@@ -940,6 +940,19 @@ app.get("/api/auth/me", async (req, res) => {
   }
 });
 
+app.get("/api/auth/load", async (req, res) => {
+  const u = await sgkSessionUser(req);
+  if (!u) return res.status(401).json({ error: "Not logged in" });
+  try {
+    const acct = await redis.get("smartgk:acct:" + u);
+    if (!acct) return res.status(401).json({ error: "Account not found" });
+    const saved = await redis.get("smartgk:sync:" + acct.syncId);
+    res.json({ ok: true, data: saved ? (saved.data || saved) : null });
+  } catch (e) {
+    res.status(500).json({ error: "Load failed" });
+  }
+});
+
 app.post("/api/auth/save", async (req, res) => {
   const u = await sgkSessionUser(req);
   if (!u) return res.status(401).json({ error: "Not logged in" });
