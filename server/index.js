@@ -348,8 +348,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 98,
-    featureNotes: "Team Mode fixed: viewerTeam/myTeam included on create/join/start/poll; answer options render and submit with correct team."
+    featureVersion: 103,
+    featureNotes: "Team Mode: server returns myTeam + viewerTeam; client game screen safely resolves team and renders answer buttons."
   });
 });
 
@@ -1057,7 +1057,12 @@ function teamSanitize(room, viewerUid) {
     if (vu && Object.prototype.hasOwnProperty.call(t.members, vu)) { viewerTeam = letter; break; }
     if (vu && t.headUid && String(t.headUid) === vu) { viewerTeam = letter; break; }
   }
+  if (!viewerTeam && vu && room.hostUid && String(room.hostUid) === vu) {
+    const firstWithHead = Object.keys(room.teams || {}).find(function (k) { return room.teams[k] && room.teams[k].headUid && String(room.teams[k].headUid) === vu; });
+    viewerTeam = firstWithHead || "A";
+  }
   out.viewerTeam = viewerTeam;
+  out.myTeam = viewerTeam;
 
   for (const letter of Object.keys(room.teams || {})) {
     const t = room.teams[letter];
