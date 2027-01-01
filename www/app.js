@@ -16628,3 +16628,39 @@ function sgkTok(){ try { return JSON.parse(localStorage.getItem("sgkAuth")).toke
 
 /* CLAIM_BOOT */
 setTimeout(function(){ var t = sgkTok(); if (t) fetch((window.API_BASE || "https://smartgk-api.onrender.com") + "/api/auth/claim-guest", { method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + t }, body: "{}" }).catch(function(){}); }, 3000);
+
+/* FORGOT_UI */
+setInterval(function(){
+  var g = document.getElementById("auth-guest");
+  if (!g || document.getElementById("sgk-forgot")) return;
+  var b = document.createElement("button");
+  b.type = "button"; b.id = "sgk-forgot"; b.textContent = "Forgot password?";
+  g.parentNode.insertBefore(b, g);
+  b.onclick = function(){
+    var box = document.createElement("div");
+    box.style.cssText = "position:fixed;inset:0;z-index:999999;background:#101828;color:#fff;padding:60px 20px;overflow:auto";
+    function field(label, type){
+      var i = document.createElement("input");
+      i.type = type; i.placeholder = label; i.autocapitalize = "off";
+      i.style.cssText = "display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:12px;font-size:16px;background:#fff;color:#000";
+      box.appendChild(i); return i;
+    }
+    function button(label, fn){
+      var x = document.createElement("button");
+      x.type = "button"; x.textContent = label; x.onclick = fn;
+      x.style.cssText = "display:block;width:100%;margin:8px 0;padding:12px;font-size:16px";
+      box.appendChild(x);
+    }
+    var u = field("Username", "text"), c = field("One-time code", "text"), p = field("New password", "password");
+    var msg = document.createElement("p"); box.appendChild(msg);
+    button("Change password", function(){
+      msg.textContent = "Please wait...";
+      fetch((window.API_BASE || "https://smartgk-api.onrender.com") + "/api/auth/recover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: u.value, code: c.value, password: p.value }) })
+        .then(function(r){ return r.json(); })
+        .then(function(d){ msg.textContent = d.ok ? "Password changed. Close this and log in." : (d.error || "Failed"); })
+        .catch(function(){ msg.textContent = "No connection. Try again."; });
+    });
+    button("Close", function(){ box.remove(); });
+    document.body.appendChild(box);
+  };
+}, 1000);

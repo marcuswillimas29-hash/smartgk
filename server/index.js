@@ -2170,4 +2170,27 @@ const port = process.env.PORT || 3000;
   } catch (e) { console.error("dedupe failed:", e); }
 })();
 
+app.post("/api/auth/recover", async (req, res) => {
+  const b = req.body || {};
+  const u = String(b.username || "").trim().toLowerCase();
+  const code = String(b.code || "").trim().toUpperCase();
+  const pw = String(b.password || "");
+  if (!u || pw.length < 4) return res.status(400).json({ error: "Username and new password (4+) required" });
+  try {
+    const k = "smartgk:reset:" + u;
+    const rec = await redis.get(k);
+    if (!rec) return res.status(400).json({ error: "Wrong or expired code" });
+    const tries = await redis.incr(k + ":tries");
+    if (tries === 1) await redis.expire(k + ":tries", 3600);
+    if (tries > 5) return res.status(429).json({ error: "Too many tries. Wait 1 hour." });
+    const acct = await redis.get("smartgk:acct:" + u);
+    if (!acct || crypto.createHash("sha256").update(code).digest("hex") !== rec.hash) return res.status(400).json({ error: "Wrong or expired code" });
+    acct.salt = crypto.randomBytes(12).toString("hex");
+    acct.hash = sgkHashPw(pw, acct.salt);
+    await redis.set("smartgk:acct:" + u, acct);
+    await redis.del(k, k + ":tries");
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: "Reset failed" }); }
+});
+
 app.listen(port, () => console.log("SmartGK API v2 on", port));
