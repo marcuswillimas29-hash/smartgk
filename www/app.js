@@ -7790,7 +7790,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7955,7 +7955,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8738,7 +8738,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9477,7 +9477,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkHomeChatV62) return;
   window.__sgkHomeChatV62 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function chatMenuOpen(){
     if (typeof window.chatMenu === "function") { window.chatMenu(); return; }
@@ -9555,7 +9555,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatMessengerV67) return;
   window.__sgkChatMessengerV67 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9877,7 +9877,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatSearchV68) return;
   window.__sgkChatSearchV68 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function esc(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -10094,7 +10094,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatBothV69) return;
   window.__sgkChatBothV69 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function escC(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -10315,7 +10315,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkDmOnlyV70) return;
   window.__sgkDmOnlyV70 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function escD(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -10639,7 +10639,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatKbV71) return;
   window.__sgkChatKbV71 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-kb-style";
@@ -10858,7 +10858,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatWhatsAppV72) return;
   window.__sgkChatWhatsAppV72 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-wa-style";
@@ -11195,7 +11195,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatWaBarV73) return;
   window.__sgkChatWaBarV73 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-wa-bar-style";
@@ -11445,6 +11445,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         recStatus.style.display = "none";
         if (recCancel) { mediaRec = null; return; }
         var blob = new Blob(recChunks, { type: usedMime });
+        if (blob.size < 300) { if (typeof toast === "function") toast("Recording too short — try again"); mediaRec = null; return; }
         if (blob.size > 420000) {
           if (typeof toast === "function") toast("Voice note too long (max 15s)");
           mediaRec = null; return;
@@ -11546,8 +11547,14 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
               var durEl = document.createElement("div");
               durEl.className = "wa-voice-dur";
               durEl.textContent = fmtDur(m.duration || 0);
-              var audio = new Audio(API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId));
-              audio.preload = "none";
+              var audioUrl = API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId);
+              var audio = new Audio();
+              audio.preload = "auto";
+              audio.src = audioUrl;
+              audio.addEventListener("error", function(){
+                if (typeof toast === "function") toast("Cannot play audio: format not supported or file missing");
+                playB.textContent = "\u2B07";
+              });
               var durLoaded = false;
               audio.addEventListener("loadedmetadata", function(){
                 durLoaded = true;
@@ -11668,7 +11675,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatWaV74) return;
   window.__sgkChatWaV74 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-wa74-style";
@@ -11947,6 +11954,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
         recStatus.style.display = "none";
         if (recCancel) { mediaRec = null; return; }
         var blob = new Blob(recChunks, { type: usedMime });
+        if (blob.size < 300) { if (typeof toast === "function") toast("Recording too short — try again"); mediaRec = null; return; }
         if (blob.size > 420000) { if (typeof toast === "function") toast("Voice note too long (max 15s)"); mediaRec = null; return; }
         var fr = new FileReader();
         fr.onload = function(){
@@ -12269,8 +12277,14 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
               var durEl = document.createElement("div");
               durEl.className = "wa-voice-dur";
               durEl.textContent = fmtDur(m.duration || 0);
-              var audio = new Audio(API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId));
-              audio.preload = "none";
+              var audioUrl = API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId);
+              var audio = new Audio();
+              audio.preload = "auto";
+              audio.src = audioUrl;
+              audio.addEventListener("error", function(){
+                if (typeof toast === "function") toast("Cannot play audio: format not supported or file missing");
+                playB.textContent = "\u2B07";
+              });
               audio.addEventListener("loadedmetadata", function(){
                 if (audio.duration && isFinite(audio.duration) && audio.duration > 0) durEl.textContent = fmtDur(audio.duration);
               });
@@ -12394,7 +12408,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatFixedV75) return;
   window.__sgkChatFixedV75 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-fixed-v75-style";
@@ -12892,8 +12906,14 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
               var durEl = document.createElement("div");
               durEl.className = "wa-voice-dur";
               durEl.textContent = fmtDur(m.duration || 0);
-              var audio = new Audio(API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId));
-              audio.preload = "none";
+              var audioUrl = API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId);
+              var audio = new Audio();
+              audio.preload = "auto";
+              audio.src = audioUrl;
+              audio.addEventListener("error", function(){
+                if (typeof toast === "function") toast("Cannot play audio: format not supported or file missing");
+                playB.textContent = "\u2B07";
+              });
               audio.addEventListener("loadedmetadata", function(){
                 if (audio.duration && isFinite(audio.duration) && audio.duration > 0) durEl.textContent = fmtDur(audio.duration);
               });
@@ -13010,7 +13030,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatBadgeV76) return;
   window.__sgkChatBadgeV76 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   // Stop any older competing badge intervals/functions by replacing them with no-ops
   try { window.sgkRecountChatPeople = function(){}; } catch(e){}
@@ -13105,7 +13125,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkBadgeFixV76) return;
   window.__sgkBadgeFixV76 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -13211,7 +13231,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatFixV77) return;
   window.__sgkChatFixV77 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-v77-style";
@@ -13751,8 +13771,14 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
               var durEl = document.createElement("div");
               durEl.className = "wa-voice-dur";
               durEl.textContent = fmtDur(m.duration || 0);
-              var audio = new Audio(API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId));
-              audio.preload = "none";
+              var audioUrl = API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId);
+              var audio = new Audio();
+              audio.preload = "auto";
+              audio.src = audioUrl;
+              audio.addEventListener("error", function(){
+                if (typeof toast === "function") toast("Cannot play audio: format not supported or file missing");
+                playB.textContent = "\u2B07";
+              });
               audio.addEventListener("loadedmetadata", function(){
                 if (audio.duration && isFinite(audio.duration) && audio.duration > 0) durEl.textContent = fmtDur(audio.duration);
               });
@@ -13900,7 +13926,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLobbyRealV81) return;
   window.__sgkLobbyRealV81 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function escR(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -14062,7 +14088,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateRoomFixV82) return;
   window.__sgkCreateRoomFixV82 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   // 1) Disable v81 lobby observer from touching Create Room
   try {
@@ -14350,7 +14376,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateRoomV83) return;
   window.__sgkCreateRoomV83 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   // Stop old wrappers/intervals that were replacing the button
   try {
@@ -14639,7 +14665,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateRoomV84) return;
   window.__sgkCreateRoomV84 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -14892,7 +14918,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkCreateRoomV85) return;
   window.__sgkCreateRoomV85 = true;
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   // Re-apply clean v84 screen functions as global references
   // (the clean functions are defined earlier in the v84 block and assigned to window.*)
@@ -14911,7 +14937,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateFastV86) return;
   window.__sgkCreateFastV86 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   // Warm up Render when app loads so Create Room is fast
   try {
@@ -15201,7 +15227,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateFinalV88) return;
   window.__sgkCreateFinalV88 = true;
 
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -15402,7 +15428,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkCreateTurboV93) return;
   window.__sgkCreateTurboV93 = true;
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -15610,7 +15636,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkRestoreFastV94) return;
   window.__sgkRestoreFastV94 = true;
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function escF(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -15912,7 +15938,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
       };
     };
   }
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 })();
 
 (function(){
@@ -16014,7 +16040,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     btn("Go back", multiplayerMenu);
   };
   try { createRoomScreen = window.createRoomScreen; } catch(e){}
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 })();
 
 (function(){
@@ -16082,7 +16108,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     sgkLobbyTimer = setTimeout(tick, 2500);
   };
   try { showLobby = window.showLobby; stopMpPoll = window.stopMpPoll; } catch(e){}
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 })();
 
 (function(){
@@ -16154,7 +16180,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     t = setTimeout(tick, 2000);
   };
   try { showLobby = window.showLobby; stopMpPoll = window.stopMpPoll; } catch(e){}
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 })();
 
 
@@ -16162,7 +16188,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkFinalFixV95) return;
   window.__sgkFinalFixV95 = true;
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function escF(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -16431,7 +16457,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkPhoneLobbyV96) return;
   window.__sgkPhoneLobbyV96 = true;
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function escP(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -16730,7 +16756,7 @@ setInterval(function(){
 (function(){
   if (window.__sgkTeamMyTeamV98) return;
   window.__sgkTeamMyTeamV98 = true;
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   function escT(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -16854,7 +16880,7 @@ try { if (typeof teamSanitizeClient === "undefined") {} } catch(e){}
 (function(){
   if (window.__sgkChatProV104) return;
   window.__sgkChatProV104 = true;
-  window.SGK_FEATURE_VERSION = 105;
+  window.SGK_FEATURE_VERSION = 106;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-pro-v104-style";
@@ -17186,9 +17212,13 @@ try { if (typeof teamSanitizeClient === "undefined") {} } catch(e){}
       recChunks = []; recCancel = false; recStart = Date.now();
       setRecordingUI(true);
 
-      var mime = (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm;codecs=opus"))
-        ? "audio/webm;codecs=opus"
-        : ((MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/mp4")) ? "audio/mp4" : "");
+      var mime = "";
+      try {
+        var candidates = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"];
+        for (var ci = 0; ci < candidates.length; ci++) {
+          if (!MediaRecorder.isTypeSupported || MediaRecorder.isTypeSupported(candidates[ci])) { mime = candidates[ci]; break; }
+        }
+      } catch(e) { mime = ""; }
       try { mediaRec = mime ? new MediaRecorder(recStream, { mimeType: mime, audioBitsPerSecond: 24000 }) : new MediaRecorder(recStream); }
       catch(e) { mediaRec = new MediaRecorder(recStream); }
 
@@ -17200,6 +17230,7 @@ try { if (typeof teamSanitizeClient === "undefined") {} } catch(e){}
         setRecordingUI(false);
         if (recCancel) { mediaRec = null; return; }
         var blob = new Blob(recChunks, { type: usedMime });
+        if (blob.size < 300) { if (typeof toast === "function") toast("Recording too short — try again"); mediaRec = null; return; }
         if (blob.size > 420000) { if (typeof toast === "function") toast("Voice note too long (max 15s)"); mediaRec = null; return; }
         var fr = new FileReader();
         fr.onload = function(){

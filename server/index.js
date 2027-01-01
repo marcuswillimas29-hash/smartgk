@@ -348,8 +348,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 105,
-    featureNotes: "Voice playback Range fix + runtime microphone permission in APK + audio file fallback."
+    featureVersion: 106,
+    featureNotes: "Voice notes fixed: proper data URL parsing (with codecs), old corrupted recordings recovered on GET, Range playback 206, mic permission in APK."
   });
 });
 
@@ -2092,75 +2092,7 @@ app.get("/api/chat/threads", async (req, res) => {
 });/* DM_VOICE_V73 */
 const CHAT_VOICE_PREFIX = "smartgk:chatvoice:";
 
-app.post("/api/chat/dm/voice", async (req, res) => {
-  const body = req.body || {};
-  if (!body.uid || !body.to || !body.audioBase64) {
-    return res.status(400).json({ error: "uid, to, audioBase64 required" });
-  }
-  let mime = String(body.mime || "audio/webm").split(";")[0].slice(0, 60);
-  let b64 = String(body.audioBase64 || "");
-  const dm = b64.match(/^data:(audio\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-  if (dm) { mime = String(dm[1]).split(";")[0]; b64 = dm[2]; }
-  b64 = b64.replace(/\s+/g, "");
-  if (b64.length < 100 || b64.length > 600000) {
-    return res.status(400).json({ error: "Voice note must be short (max ~15 seconds)" });
-  }
-  try {
-    const id = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    await redis.set(CHAT_VOICE_PREFIX + id, { mime: mime, b64: b64, at: Date.now() }, { ex: 60 * 60 * 24 * 7 });
-
-    const key = chatDmKey(body.uid, body.to);
-    let list = await getList(key);
-    list.push({
-      uid: String(body.uid).slice(0, 48),
-      to: String(body.to).slice(0, 48),
-      name: String(body.name || "Guest").slice(0, 24),
-      avatar: String(body.avatar || "G").slice(0, 45000),
-      voiceId: id,
-      duration: Math.round(Number(body.duration) || 0),
-      at: Date.now()
-    });
-    list = list.slice(-60);
-    await redis.set(key, list, { ex: 60 * 60 * 24 * 7 });
-    res.json({ ok: true, voiceId: id });
-  } catch (e) {
-    console.error("dm voice upload error:", e);
-    res.status(500).json({ error: "voice upload failed" });
-  }
-});
-
-app.get("/api/chat/dm/voice/:id", async (req, res) => {
-  try {
-    const rec = await redis.get(CHAT_VOICE_PREFIX + String(req.params.id || ""));
-    if (!rec || !rec.b64) return res.status(404).json({ error: "Voice note not found" });
-    const buf = Buffer.from(rec.b64, "base64");
-    const mime = String(rec.mime || "audio/webm").split(";")[0];
-    const total = buf.length;
-    res.set("Accept-Ranges", "bytes");
-    res.set("Content-Type", mime);
-    res.set("Cache-Control", "private, max-age=3600");
-    const range = req.headers.range;
-    if (range) {
-      const parts = String(range).replace(/bytes=/, "").split("-");
-      const start = parseInt(parts[0], 10) || 0;
-      const end = parts[1] ? parseInt(parts[1], 10) : total - 1;
-      if (start >= total || end >= total || start > end) {
-        res.status(416).set("Content-Range", "bytes */" + total).end();
-        return;
-      }
-      res.status(206);
-      res.set("Content-Range", "bytes " + start + "-" + end + "/" + total);
-      res.set("Content-Length", String(end - start + 1));
-      res.send(buf.slice(start, end + 1));
-    } else {
-      res.set("Content-Length", String(total));
-      res.status(200).send(buf);
-    }
-  } catch (e) {
-    console.error("voice load error:", e);
-    res.status(500).json({ error: "voice load failed" });
-  }
-});/* CHAT_EDIT_DELETE_V77 */
+/* CHAT_EDIT_DELETE_V77 */
 app.post("/api/chat/dm/edit", async (req, res) => {
   const body = req.body || {};
   if (!body.uid || !body.to || !body.msgIndex && body.msgIndex !== 0 || typeof body.text !== "string") {
@@ -2204,7 +2136,99 @@ app.post("/api/chat/dm/delete", async (req, res) => {
   }
 });
 
+/* DM_VOICE_V106 */
+const CHAT_VOICE_PREFIX = "smartgk:chatvoice:";
+
+function extractAudioData(rawBase64, fallbackMime) {
+  let str = String(rawBase64 || "").trim();
+  let mime = String(fallbackMime || "audio/webm").split(";")[0].trim() || "audio/webm";
+  const m = str.match(/^data:([^;,]+)(?:;[^,]*)*;base64,([\s\S]+)$/);
+  if (m) {
+    mime = String(m[1]).split(";")[0].trim() || mime;
+    str = m[2];
+  } else if (str.indexOf("data:") === 0 && str.indexOf(",") !== -1) {
+    str = str.slice(str.indexOf(",") + 1);
+  }
+  str = str.replace(/\s+/g, "");
+  return { mime: mime, b64: str };
+}
+
+app.post("/api/chat/dm/voice", async (req, res) => {
+  const body = req.body || {};
+  if (!body.uid || !body.to || !body.audioBase64) {
+    return res.status(400).json({ error: "uid, to, audioBase64 required" });
+  }
+  const parsed = extractAudioData(body.audioBase64, body.mime);
+  if (parsed.b64.length < 100 || parsed.b64.length > 600000) {
+    return res.status(400).json({ error: "Voice note must be short (max ~15 seconds)" });
+  }
+  try {
+    const id = "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    await redis.set(CHAT_VOICE_PREFIX + id, {
+      mime: parsed.mime,
+      b64: parsed.b64,
+      at: Date.now()
+    }, { ex: 60 * 60 * 24 * 7 });
+
+    const key = chatDmKey(body.uid, body.to);
+    let list = await getList(key);
+    list.push({
+      uid: String(body.uid).slice(0, 48),
+      to: String(body.to).slice(0, 48),
+      name: String(body.name || "Guest").slice(0, 24),
+      avatar: String(body.avatar || "G").slice(0, 45000),
+      voiceId: id,
+      duration: Math.max(1, Math.round(Number(body.duration) || 0)),
+      at: Date.now()
+    });
+    list = list.slice(-60);
+    await redis.set(key, list, { ex: 60 * 60 * 24 * 7 });
+    res.json({ ok: true, voiceId: id, mime: parsed.mime });
+  } catch (e) {
+    console.error("dm voice upload error:", e);
+    res.status(500).json({ error: "voice upload failed" });
+  }
+});
+
+app.get("/api/chat/dm/voice/:id", async (req, res) => {
+  try {
+    const rec = await redis.get(CHAT_VOICE_PREFIX + String(req.params.id || ""));
+    if (!rec || !rec.b64) return res.status(404).json({ error: "Voice note not found" });
+
+    const parsed = extractAudioData(rec.b64, rec.mime);
+    const buf = Buffer.from(parsed.b64, "base64");
+    const mime = parsed.mime || "audio/webm";
+    const total = buf.length;
+
+    res.set("Accept-Ranges", "bytes");
+    res.set("Content-Type", mime);
+    res.set("Cache-Control", "private, max-age=3600");
+
+    const range = req.headers.range;
+    if (range) {
+      const parts = String(range).replace(/bytes=/, "").split("-");
+      const start = parseInt(parts[0], 10) || 0;
+      const end = parts[1] ? parseInt(parts[1], 10) : total - 1;
+      if (start >= total || end >= total || start > end) {
+        res.status(416).set("Content-Range", "bytes */" + total).end();
+        return;
+      }
+      res.status(206);
+      res.set("Content-Range", "bytes " + start + "-" + end + "/" + total);
+      res.set("Content-Length", String(end - start + 1));
+      res.send(buf.slice(start, end + 1));
+    } else {
+      res.set("Content-Length", String(total));
+      res.status(200).send(buf);
+    }
+  } catch (e) {
+    console.error("voice load error:", e);
+    res.status(500).json({ error: "voice load failed" });
+  }
+});
+
 const port = process.env.PORT || 3000;
+
 
 /* DEDUPE_BOOT */
 (async () => {
