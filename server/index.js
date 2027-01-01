@@ -881,7 +881,7 @@ async function sgkSessionUser(req) {
   try {
     const u = await redis.get("smartgk:sess:" + token);
     return u ? String(u) : null;
-  } catch (e) { return null; }
+  } catch (e) { req.sgkDbDown = true; return null; }
 }
 
 app.post("/api/auth/register", async (req, res) => {
@@ -933,7 +933,7 @@ app.post("/api/auth/login", async (req, res) => {
 
 app.get("/api/auth/me", async (req, res) => {
   const u = await sgkSessionUser(req);
-  if (!u) return res.status(401).json({ error: "Not logged in" });
+  if (!u) return res.status(req.sgkDbDown ? 503 : 401).json({ error: "Not logged in" });
   try {
     const acct = await redis.get("smartgk:acct:" + u);
     if (!acct) return res.status(401).json({ error: "Account not found" });

@@ -6369,6 +6369,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
           return;
         }
         if (r.status === 401) clearAuth();
+        else { await afterAuthSuccess(a, { silent: true, skipSmile: true, revealStart: true }); return; }
       } catch(e) {
         await afterAuthSuccess(a, { silent: true, skipSmile: true, revealStart: true });
         return;
