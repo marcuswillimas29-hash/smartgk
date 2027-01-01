@@ -16651,16 +16651,44 @@ setInterval(function(){
       x.style.cssText = "display:block;width:100%;margin:8px 0;padding:12px;font-size:16px";
       box.appendChild(x);
     }
-    var u = field("Username", "text"), c = field("One-time code", "text"), p = field("New password", "password");
+    var u = field("Username", "text"), c = field("Recovery code", "text"), p = field("New password", "password");
     var msg = document.createElement("p"); box.appendChild(msg);
     button("Change password", function(){
       msg.textContent = "Please wait...";
       fetch((window.API_BASE || "https://smartgk-api.onrender.com") + "/api/auth/recover", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: u.value, code: c.value, password: p.value }) })
         .then(function(r){ return r.json(); })
-        .then(function(d){ msg.textContent = d.ok ? "Password changed. Close this and log in." : (d.error || "Failed"); })
+        .then(function(d){ msg.textContent = d.ok ? "Password changed. Your NEW recovery code is " + d.code + ". Screenshot it, then close and log in." : (d.error || "Failed"); })
         .catch(function(){ msg.textContent = "No connection. Try again."; });
     });
     button("Close", function(){ box.remove(); });
     document.body.appendChild(box);
   };
 }, 1000);
+
+/* MYCODE_UI */
+(function(){
+  var busy = false;
+  var timer = setInterval(function(){
+    var t = sgkTok(), id = "";
+    try { id = profile.syncId; } catch(e){}
+    if (busy || !t || !id || document.hidden || document.getElementById("auth-guest")) return;
+    if (localStorage.getItem("sgkCode_" + id)) return clearInterval(timer);
+    busy = true;
+    fetch((window.API_BASE || "https://smartgk-api.onrender.com") + "/api/auth/my-code", { method: "POST", headers: { "Authorization": "Bearer " + t } })
+      .then(function(r){ return r.ok ? r.json() : null; })
+      .then(function(d){
+        if (!d || !d.code) { setTimeout(function(){ busy = false; }, 60000); return; }
+        var box = document.createElement("div");
+        box.style.cssText = "position:fixed;inset:0;z-index:999999;background:#101828;color:#fff;padding:60px 20px;text-align:center;overflow:auto";
+        box.innerHTML = "<h2>Your recovery code</h2><p style='font-size:30px;letter-spacing:3px'></p><p>Screenshot it or write it down. Keep it secret. You need it if you forget your password. It replaces any older code.</p>";
+        box.querySelector("p").textContent = d.code;
+        var ok = document.createElement("button");
+        ok.textContent = "I saved it";
+        ok.style.cssText = "width:100%;padding:14px;font-size:16px";
+        ok.onclick = function(){ localStorage.setItem("sgkCode_" + id, "1"); box.remove(); clearInterval(timer); };
+        box.appendChild(ok);
+        document.body.appendChild(box);
+      })
+      .catch(function(){ setTimeout(function(){ busy = false; }, 60000); });
+  }, 5000);
+})();

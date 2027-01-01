@@ -2170,6 +2170,16 @@ const port = process.env.PORT || 3000;
   } catch (e) { console.error("dedupe failed:", e); }
 })();
 
+app.post("/api/auth/my-code", async (req, res) => {
+  const u = await sgkSessionUser(req);
+  if (!u) return res.status(401).json({ error: "Not logged in" });
+  try {
+    const code = crypto.randomBytes(5).toString("hex").toUpperCase();
+    await redis.set("smartgk:reset:" + u, { hash: crypto.createHash("sha256").update(code).digest("hex") });
+    res.json({ ok: true, code: code });
+  } catch (e) { res.status(500).json({ error: "Code failed" }); }
+});
+
 app.post("/api/auth/recover", async (req, res) => {
   const b = req.body || {};
   const u = String(b.username || "").trim().toLowerCase();
@@ -2188,8 +2198,10 @@ app.post("/api/auth/recover", async (req, res) => {
     acct.salt = crypto.randomBytes(12).toString("hex");
     acct.hash = sgkHashPw(pw, acct.salt);
     await redis.set("smartgk:acct:" + u, acct);
-    await redis.del(k, k + ":tries");
-    res.json({ ok: true });
+    const next = crypto.randomBytes(5).toString("hex").toUpperCase();
+    await redis.set(k, { hash: crypto.createHash("sha256").update(next).digest("hex") });
+    await redis.del(k + ":tries");
+    res.json({ ok: true, code: next });
   } catch (e) { res.status(500).json({ error: "Reset failed" }); }
 });
 
