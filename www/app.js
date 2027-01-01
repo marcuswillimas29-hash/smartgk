@@ -1271,7 +1271,7 @@ async function setReminder(on){
 function adminMenu(){
   clear("Remote packs & reports");
   add("p", "Reported questions (latest):");
-  api("/api/reports").then(function(d){
+  api("/api/reports", { headers: { "Authorization": "Bearer " + sgkTok() } }).then(function(d){
     if(!d.reports || !d.reports.length) add("p","No reports yet.");
     (d.reports||[]).forEach(function(r){
       var p=add("p"); p.className="item-card";
@@ -1291,7 +1291,7 @@ function adminMenu(){
     if(!bank[cat]){ msg.textContent="Category must be Science, English, Math or History"; return; }
     if(item.some(function(x){return !x;}) || new Set(item.slice(1)).size<4){ msg.textContent="Fill all 5 boxes with 4 different answers"; return; }
     try{
-      await api("/api/admin/questions", { method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify({ category:cat, item:item })});
+      await api("/api/admin/questions", { method:"POST", headers:{"Content-Type":"application/json", "Authorization":"Bearer " + sgkTok()}, body: JSON.stringify({ category:cat, item:item })});
       fields.forEach(function(i){i.value="";});
       msg.textContent="Published to remote pack!";
       pullRemoteQuestions();

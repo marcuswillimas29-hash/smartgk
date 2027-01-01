@@ -301,6 +301,15 @@ app.post("/api/report", async (req, res) => {
   }
 });
 
+/* ADMIN_GUARD */
+app.use(["/api/reports", "/api/admin"], async (req, res, next) => {
+  try {
+    const u = await sgkSessionUser(req);
+    if (u && u === process.env.ADMIN_USER) return next();
+    res.status(403).json({ error: "Admin only" });
+  } catch (e) { res.status(500).json({ error: "Auth check failed" }); }
+});
+
 app.get("/api/reports", async (req, res) => {
   try {
     const list = await getList(REPORTS_KEY);
@@ -339,7 +348,7 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 97,
+    featureVersion: 98,
     featureNotes: "Cleaner login screen."
   });
 });
