@@ -348,8 +348,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 103,
-    featureNotes: "Team Mode: server returns myTeam + viewerTeam; client game screen safely resolves team and renders answer buttons."
+    featureVersion: 104,
+    featureNotes: "Chat Pro: WhatsApp mic/send toggle (no layout shift), voice note recording + forwarding, photo captions, save photo, chat previews."
   });
 });
 
@@ -1953,8 +1953,9 @@ app.post("/api/chat/dm", async (req, res) => {
   const body = req.body || {};
   const text = chatClean(body.text);
   const img = body.image ? String(body.image) : "";
-  if (!body.uid || !body.to || !body.name || (!text && !img)) {
-    return res.status(400).json({ error: "uid, to, name, text or image required" });
+  const voiceId = body.voiceId ? String(body.voiceId).slice(0, 60) : "";
+  if (!body.uid || !body.to || !body.name || (!text && !img && !voiceId)) {
+    return res.status(400).json({ error: "uid, to, name, text, image or voice required" });
   }
   if (!chatRateOk(body.uid)) return res.status(429).json({ error: "Slow down - max 20 messages/min" });
   try {
@@ -1969,6 +1970,13 @@ app.post("/api/chat/dm", async (req, res) => {
       at: Date.now()
     };
     if (img && img.indexOf("data:image") === 0 && img.length < 900000) msg.image = img;
+    if (voiceId) {
+      const vrec = await redis.get("smartgk:chatvoice:" + voiceId);
+      if (vrec && vrec.b64) {
+        msg.voiceId = voiceId;
+        msg.duration = Math.max(1, Math.round(Number(body.duration) || 0));
+      }
+    }
     if (body.replyTo && typeof body.replyTo === "object") {
       msg.replyTo = {
         name: String(body.replyTo.name || "").slice(0, 24),
@@ -1983,6 +1991,7 @@ app.post("/api/chat/dm", async (req, res) => {
     await redis.set(key, list, { ex: 60 * 60 * 24 * 7 });
     res.json({ ok: true });
   } catch (e) {
+    console.error("dm send error:", e);
     res.status(500).json({ error: "dm send failed" });
   }
 });app.get("/api/chat/players", async (req, res) => {
@@ -2051,13 +2060,19 @@ app.get("/api/chat/threads", async (req, res) => {
       const seenAt = seenObj && seenObj.at ? Number(seenObj.at) : 0;
       const unread = msgs.filter(function(m){ return m && m.at > seenAt && String(m.uid || "") === String(peer.uid); }).length;
       const last = msgs[msgs.length - 1];
+      let __lastText = "";
+      if (last) {
+        if (last.text) __lastText = last.text;
+        else if (last.image) __lastText = "\uD83D\uDCF7 Photo";
+        else if (last.voiceId) __lastText = "\uD83C\uDFA4 Voice note";
+      }
       threads.push({
         thread: "dm:" + peer.uid,
         kind: "dm",
         uid: peer.uid,
         name: peer.name,
         avatar: peer.avatar,
-        lastText: last ? (last.text || "") : "",
+        lastText: __lastText,
         lastAt: last ? (last.at || 0) : 0,
         lastFrom: last ? (last.name || "") : "",
         unread: unread

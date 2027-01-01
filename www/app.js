@@ -7790,7 +7790,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkUpdateAlertV1) return;
   window.__sgkUpdateAlertV1 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
   window.SGK_FEATURE_NOTES = "New features available!";
 
   var st = document.createElement("style");
@@ -7955,7 +7955,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLiveHeartbeatV45) return;
   window.__sgkLiveHeartbeatV45 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
   window.SGK_FEATURE_NOTES = "Live Leaderboard fixed, unique leaderboard rows, update alerts active.";
 
   function doPing(event){
@@ -8738,7 +8738,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkAvatarEverywhereV52) return;
   window.__sgkAvatarEverywhereV52 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9477,7 +9477,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkHomeChatV62) return;
   window.__sgkHomeChatV62 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function chatMenuOpen(){
     if (typeof window.chatMenu === "function") { window.chatMenu(); return; }
@@ -9555,7 +9555,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatMessengerV67) return;
   window.__sgkChatMessengerV67 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -9877,7 +9877,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatSearchV68) return;
   window.__sgkChatSearchV68 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function esc(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -10094,7 +10094,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatBothV69) return;
   window.__sgkChatBothV69 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function escC(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -10315,7 +10315,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkDmOnlyV70) return;
   window.__sgkDmOnlyV70 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function escD(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -10639,7 +10639,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatKbV71) return;
   window.__sgkChatKbV71 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-kb-style";
@@ -10858,7 +10858,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatWhatsAppV72) return;
   window.__sgkChatWhatsAppV72 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-wa-style";
@@ -11195,7 +11195,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatWaBarV73) return;
   window.__sgkChatWaBarV73 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-wa-bar-style";
@@ -11668,7 +11668,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatWaV74) return;
   window.__sgkChatWaV74 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-wa74-style";
@@ -12394,7 +12394,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatFixedV75) return;
   window.__sgkChatFixedV75 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-fixed-v75-style";
@@ -13010,7 +13010,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatBadgeV76) return;
   window.__sgkChatBadgeV76 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   // Stop any older competing badge intervals/functions by replacing them with no-ops
   try { window.sgkRecountChatPeople = function(){}; } catch(e){}
@@ -13105,7 +13105,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkBadgeFixV76) return;
   window.__sgkBadgeFixV76 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -13211,7 +13211,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkChatFixV77) return;
   window.__sgkChatFixV77 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   var st = document.createElement("style");
   st.id = "sgk-chat-v77-style";
@@ -13900,7 +13900,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkLobbyRealV81) return;
   window.__sgkLobbyRealV81 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function escR(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -14062,7 +14062,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateRoomFixV82) return;
   window.__sgkCreateRoomFixV82 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   // 1) Disable v81 lobby observer from touching Create Room
   try {
@@ -14350,7 +14350,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateRoomV83) return;
   window.__sgkCreateRoomV83 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   // Stop old wrappers/intervals that were replacing the button
   try {
@@ -14639,7 +14639,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateRoomV84) return;
   window.__sgkCreateRoomV84 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -14892,7 +14892,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkCreateRoomV85) return;
   window.__sgkCreateRoomV85 = true;
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   // Re-apply clean v84 screen functions as global references
   // (the clean functions are defined earlier in the v84 block and assigned to window.*)
@@ -14911,7 +14911,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateFastV86) return;
   window.__sgkCreateFastV86 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   // Warm up Render when app loads so Create Room is fast
   try {
@@ -15201,7 +15201,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   if (window.__sgkCreateFinalV88) return;
   window.__sgkCreateFinalV88 = true;
 
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -15402,7 +15402,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkCreateTurboV93) return;
   window.__sgkCreateTurboV93 = true;
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function getP(){
     try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
@@ -15610,7 +15610,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkRestoreFastV94) return;
   window.__sgkRestoreFastV94 = true;
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function escF(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -15912,7 +15912,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
       };
     };
   }
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 })();
 
 (function(){
@@ -16014,7 +16014,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     btn("Go back", multiplayerMenu);
   };
   try { createRoomScreen = window.createRoomScreen; } catch(e){}
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 })();
 
 (function(){
@@ -16082,7 +16082,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     sgkLobbyTimer = setTimeout(tick, 2500);
   };
   try { showLobby = window.showLobby; stopMpPoll = window.stopMpPoll; } catch(e){}
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 })();
 
 (function(){
@@ -16154,7 +16154,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
     t = setTimeout(tick, 2000);
   };
   try { showLobby = window.showLobby; stopMpPoll = window.stopMpPoll; } catch(e){}
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 })();
 
 
@@ -16162,7 +16162,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkFinalFixV95) return;
   window.__sgkFinalFixV95 = true;
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function escF(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -16431,7 +16431,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
 (function(){
   if (window.__sgkPhoneLobbyV96) return;
   window.__sgkPhoneLobbyV96 = true;
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function escP(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -16730,7 +16730,7 @@ setInterval(function(){
 (function(){
   if (window.__sgkTeamMyTeamV98) return;
   window.__sgkTeamMyTeamV98 = true;
-  window.SGK_FEATURE_VERSION = 103;
+  window.SGK_FEATURE_VERSION = 104;
 
   function escT(s){
     return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
@@ -16848,3 +16848,832 @@ window.__sgkNormalizeTeamRoom = function(r){
   return r;
 };
 try { if (typeof teamSanitizeClient === "undefined") {} } catch(e){}
+
+
+/* CHAT_PRO_V104 */
+(function(){
+  if (window.__sgkChatProV104) return;
+  window.__sgkChatProV104 = true;
+  window.SGK_FEATURE_VERSION = 104;
+
+  var st = document.createElement("style");
+  st.id = "sgk-chat-pro-v104-style";
+  st.textContent = `
+  .wa-send-main svg, .wa-pill-icon svg { width:22px; height:22px; display:block; }
+  .wa-input-pill input.wa-rec-input { color:#ff8a80 !important; font-weight:700; opacity:1 !important; }
+  .wa-pill-icon.wa-cancel-rec { color:#ff6b6b !important; font-size:22px !important; font-weight:800; }
+  .wa-img-viewer .wa-iv-caption { position:absolute; left:0; right:0; bottom:calc(18px + env(safe-area-inset-bottom)); padding:10px 16px; text-align:center; color:#e9edef; font-size:14px; background:linear-gradient(transparent, rgba(0,0,0,.75)); }
+  .wa-img-viewer .wa-iv-save { position:absolute; left:14px; bottom:calc(18px + env(safe-area-inset-bottom)); padding:9px 14px; border-radius:999px; border:none; background:#00a884; color:#fff; font-weight:800; font-size:13.5px; cursor:pointer; z-index:2; }
+  .wa-img-viewer .wa-iv-close { position:absolute; top:calc(14px + env(safe-area-inset-top)); right:14px; width:40px !important; height:40px !important; padding:0 !important; margin:0 !important; border-radius:50% !important; border:none !important; background:rgba(255,255,255,.18) !important; color:#fff !important; font-size:20px !important; display:grid; place-items:center; cursor:pointer; text-align:center !important; z-index:2; }
+  `;
+  document.head.appendChild(st);
+
+  var ICON_CAM = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>';
+  var ICON_MIC = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>';
+  var ICON_SEND = '<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>';
+  var ICON_STOP = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
+
+  function escP(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function fmtTime(ts){
+    try { return new Date(Number(ts)).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); } catch(e){ return ""; }
+  }
+  function fmtDur(sec){
+    sec = Math.max(0, Math.round(Number(sec) || 0));
+    var m = Math.floor(sec / 60), s = sec % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function avHtml(av){
+    av = String(av || "G");
+    if (av.indexOf("data:image") === 0 || av.indexOf("http") === 0) return '<img src="' + av + '" alt="av">';
+    return '<span>' + escP(av) + '</span>';
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+  function rememberDmPeer(uid, name, avatar){
+    if (!uid) return;
+    try {
+      var peers = JSON.parse(localStorage.getItem("sgkDmPeers") || "[]") || [];
+      var found = peers.find(function(x){ return x.uid === uid; });
+      if (found) { found.name = name || found.name; found.avatar = avatar || found.avatar; }
+      else peers.push({ uid: uid, name: name || "Player", avatar: avatar || "G" });
+      localStorage.setItem("sgkDmPeers", JSON.stringify(peers.slice(-40)));
+    } catch(e){}
+  }
+  async function markRead(threadKey){
+    try {
+      await fetch(API_BASE + "/api/chat/read", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: myUid(), thread: threadKey, at: Date.now() })
+      });
+    } catch(e){}
+  }
+  function refreshBadges(){
+    try { if (typeof window.sgkRefreshChatBadge === "function") window.sgkRefreshChatBadge(); } catch(e){}
+    try { if (typeof window.sgkUpdateChatBadgeV76 === "function") window.sgkUpdateChatBadgeV76(true); } catch(e){}
+  }
+  function compressImage(file, cb){
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        try {
+          var maxSide = 720;
+          var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+          var cw = Math.max(1, Math.round(img.width * scale));
+          var ch = Math.max(1, Math.round(img.height * scale));
+          var c = document.createElement("canvas");
+          c.width = cw; c.height = ch;
+          c.getContext("2d").drawImage(img, 0, 0, cw, ch);
+          cb(null, c.toDataURL("image/jpeg", 0.72));
+        } catch(e){ cb(e); }
+      };
+      img.onerror = function(){ cb(new Error("Invalid image")); };
+      img.src = reader.result;
+    };
+    reader.onerror = function(){ cb(new Error("Read error")); };
+    reader.readAsDataURL(file);
+  }
+
+  window.sgkSavePhotoDataUrl = function(dataUrl, fileName){
+    try {
+      var arr = dataUrl.split(",");
+      var mime = (arr[0].match(/:(.*?);/) || [,"image/jpeg"])[1];
+      var bstr = atob(arr[1]);
+      var n = bstr.length, u8 = new Uint8Array(n);
+      while(n--) u8[n] = bstr.charCodeAt(n);
+      var file = new File([u8], fileName || "smartgk_photo.jpg", { type: mime });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        navigator.share({ files: [file], title: "Smart GK Photo" }).catch(function(){});
+        return;
+      }
+    } catch(e){}
+    try {
+      var a = document.createElement("a");
+      a.href = dataUrl;
+      a.download = fileName || "smartgk_photo.jpg";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      if (typeof toast === "function") toast("Photo saved");
+    } catch(e) { if (typeof toast === "function") toast("Long-press the photo to save"); }
+  };
+
+  window.sgkOpenImageViewer = function(src, caption, fromName){
+    var old = document.getElementById("wa-img-viewer");
+    if (old) old.remove();
+    var v = document.createElement("div");
+    v.id = "wa-img-viewer";
+    v.className = "wa-img-viewer";
+    v.style.cssText = "position:fixed;inset:0;z-index:25000;background:rgba(0,0,0,.94);display:flex;align-items:center;justify-content:center;padding:16px;";
+    var capText = "";
+    if (caption) capText = (fromName ? fromName + ": " : "") + caption;
+    v.innerHTML =
+      '<img src="' + src + '" alt="photo" style="max-width:100%;max-height:86vh;border-radius:10px;box-shadow:0 10px 40px rgba(0,0,0,.6);">' +
+      '<button type="button" class="wa-iv-close">\u2715</button>' +
+      '<button type="button" class="wa-iv-save">Save Photo</button>' +
+      (capText ? '<div class="wa-iv-caption">' + escP(capText) + '</div>' : '');
+    document.body.appendChild(v);
+    v.querySelector(".wa-iv-close").onclick = function(){ v.remove(); };
+    v.querySelector(".wa-iv-save").onclick = function(ev){
+      ev.stopPropagation();
+      window.sgkSavePhotoDataUrl(src, "smartgk_" + Date.now() + ".jpg");
+    };
+    v.onclick = function(ev){ if (ev.target === v) v.remove(); };
+  };
+
+  window.openChatRoom = function(mode, other){
+    if (!other) {
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+      return;
+    }
+    try { if (typeof stopChatPoll === "function") stopChatPoll(); } catch(e){}
+    if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+
+    document.body.classList.add("sgk-wa-chat");
+    document.body.classList.remove("ai-chat-mode", "robot-mode");
+    if (typeof clear === "function") clear("Chat");
+    app.replaceChildren();
+
+    var me = myUid();
+    var lastSig = "";
+    var pendingImg = null;
+    var replyTo = null;
+
+    var root = document.createElement("div");
+    root.className = "wa-root";
+
+    var header = document.createElement("div");
+    header.className = "wa-header";
+    var backBtn = document.createElement("button");
+    backBtn.className = "wa-back";
+    backBtn.textContent = "\u2190";
+    backBtn.onclick = function(){
+      if (recActive) cancelRecording();
+      document.body.classList.remove("sgk-wa-chat");
+      if (window.__sgkChatPoll) { clearInterval(window.__sgkChatPoll); window.__sgkChatPoll = null; }
+      if (typeof window.chatDmListScreen === "function") window.chatDmListScreen();
+    };
+    var avEl = document.createElement("div");
+    avEl.className = "wa-av";
+    avEl.innerHTML = avHtml(other.avatar);
+    var titleEl = document.createElement("div");
+    titleEl.className = "wa-title";
+    titleEl.textContent = other.name || "Player";
+    header.append(backBtn, avEl, titleEl);
+    root.appendChild(header);
+
+    var previewWrap = document.createElement("div");
+    previewWrap.id = "wa-img-preview-wrap";
+    root.appendChild(previewWrap);
+
+    var msgBox = document.createElement("div");
+    msgBox.className = "wa-messages";
+    root.appendChild(msgBox);
+
+    var composerWrap = document.createElement("div");
+    composerWrap.className = "wa-composer-wrap";
+
+    var replyBar = document.createElement("div");
+    replyBar.className = "wa-reply-bar";
+    replyBar.style.display = "none";
+    composerWrap.appendChild(replyBar);
+
+    var composer = document.createElement("div");
+    composer.className = "wa-composer";
+
+    var fileInp = document.createElement("input");
+    fileInp.type = "file";
+    fileInp.accept = "image/*";
+    fileInp.style.display = "none";
+    fileInp.onchange = function(){
+      var f = fileInp.files && fileInp.files[0];
+      if (!f) return;
+      compressImage(f, function(err, dataUrl){
+        if (err || !dataUrl) { if (typeof toast === "function") toast("Could not process image"); return; }
+        pendingImg = dataUrl;
+        renderPreview();
+        updateMainBtn();
+        fileInp.value = "";
+      });
+    };
+
+    var pill = document.createElement("div");
+    pill.className = "wa-input-pill";
+
+    var picBtn = document.createElement("button");
+    picBtn.type = "button";
+    picBtn.className = "wa-pill-icon";
+    picBtn.innerHTML = ICON_CAM;
+    picBtn.title = "Send Picture";
+    picBtn.onclick = function(){
+      if (recActive) { cancelRecording(); return; }
+      fileInp.click();
+    };
+
+    var inp = document.createElement("input");
+    inp.id = "chat-inp";
+    inp.placeholder = "Message";
+    inp.maxLength = 500;
+
+    pill.append(picBtn, inp);
+
+    var sendBtn = document.createElement("button");
+    sendBtn.type = "button";
+    sendBtn.className = "wa-send-main";
+    sendBtn.innerHTML = ICON_MIC;
+
+    composer.append(pill, sendBtn, fileInp);
+    composerWrap.appendChild(composer);
+    root.appendChild(composerWrap);
+    app.appendChild(root);
+
+    // Voice recording state
+    var recActive = false;
+    var mediaRec = null, recChunks = [], recStream = null, recStart = 0, recTimer = null, recCancel = false;
+
+    function stopRecStream(){
+      try { if (recStream) recStream.getTracks().forEach(function(t){ t.stop(); }); } catch(e){}
+      recStream = null;
+    }
+    function stopRecTimer(){ if (recTimer) { clearInterval(recTimer); recTimer = null; } }
+
+    function updateMainBtn(){
+      if (recActive) {
+        sendBtn.classList.add("recording");
+        sendBtn.innerHTML = ICON_STOP;
+        return;
+      }
+      sendBtn.classList.remove("recording");
+      var hasContent = Boolean(inp.value.trim() || pendingImg);
+      sendBtn.innerHTML = hasContent ? ICON_SEND : ICON_MIC;
+    }
+
+    function setRecordingUI(on){
+      if (on) {
+        recActive = true;
+        picBtn.innerHTML = "\u2715";
+        picBtn.classList.add("wa-cancel-rec");
+        inp.disabled = true;
+        inp.classList.add("wa-rec-input");
+        inp.value = "Recording 0:00";
+        updateMainBtn();
+      } else {
+        recActive = false;
+        picBtn.innerHTML = ICON_CAM;
+        picBtn.classList.remove("wa-cancel-rec");
+        inp.disabled = false;
+        inp.classList.remove("wa-rec-input");
+        if ((inp.value || "").indexOf("Recording ") === 0) inp.value = "";
+        updateMainBtn();
+      }
+    }
+
+    function cancelRecording(){
+      if (!recActive) return;
+      recCancel = true;
+      stopRecTimer(); stopRecStream();
+      try { if (mediaRec && mediaRec.state !== "inactive") mediaRec.stop(); } catch(e){}
+      setRecordingUI(false);
+      if (typeof toast === "function") toast("Recording cancelled");
+    }
+
+    async function startVoiceRec(){
+      if (recActive) return;
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === "undefined") {
+        if (typeof toast === "function") toast("Voice recording not supported here");
+        return;
+      }
+      try { recStream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch(e) { if (typeof toast === "function") toast("Microphone permission denied"); return; }
+
+      recChunks = []; recCancel = false; recStart = Date.now();
+      setRecordingUI(true);
+
+      var mime = (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/webm;codecs=opus"))
+        ? "audio/webm;codecs=opus"
+        : ((MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported("audio/mp4")) ? "audio/mp4" : "");
+      try { mediaRec = mime ? new MediaRecorder(recStream, { mimeType: mime, audioBitsPerSecond: 24000 }) : new MediaRecorder(recStream); }
+      catch(e) { mediaRec = new MediaRecorder(recStream); }
+
+      mediaRec.ondataavailable = function(ev){ if (ev.data && ev.data.size > 0) recChunks.push(ev.data); };
+      mediaRec.onstop = function(){
+        var dur = Math.max(1, Math.round((Date.now() - recStart) / 1000));
+        var usedMime = (mediaRec && mediaRec.mimeType) || "audio/webm";
+        stopRecTimer(); stopRecStream();
+        setRecordingUI(false);
+        if (recCancel) { mediaRec = null; return; }
+        var blob = new Blob(recChunks, { type: usedMime });
+        if (blob.size > 420000) { if (typeof toast === "function") toast("Voice note too long (max 15s)"); mediaRec = null; return; }
+        var fr = new FileReader();
+        fr.onload = function(){
+          var b64 = String(fr.result || "");
+          mediaRec = null;
+          sendVoiceNote(b64, usedMime, dur);
+        };
+        fr.readAsDataURL(blob);
+      };
+      mediaRec.start();
+      recTimer = setInterval(function(){
+        var el = Math.round((Date.now() - recStart) / 1000);
+        inp.value = "Recording " + fmtDur(el);
+        if (el >= 15 && mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch(e){} }
+      }, 250);
+    }
+
+    async function sendVoiceNote(dataUrl, mime, dur){
+      var p = getP();
+      try {
+        await fetch(API_BASE + "/api/chat/dm/voice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid: me, to: other.uid, name: p.name || "Guest", avatar: p.avatarPhoto || p.avatar || "G", audioBase64: dataUrl, mime: mime || "audio/webm", duration: dur || 0 })
+        });
+        rememberDmPeer(other.uid, other.name, other.avatar);
+        lastSig = "";
+        await loadMessages(true);
+        refreshBadges();
+      } catch(e) {
+        if (typeof toast === "function") toast("Could not send voice note");
+      }
+    }
+
+    function renderPreview(){
+      previewWrap.replaceChildren();
+      if (!pendingImg) { inp.placeholder = "Message"; return; }
+      inp.placeholder = "Add a caption (optional)...";
+      var row = document.createElement("div");
+      row.className = "wa-img-preview";
+      row.innerHTML = '<img src="' + pendingImg + '" alt="preview"><span style="font-size:12px;color:#8696a0">Photo ready — type a caption or press send</span>';
+      var rm = document.createElement("button");
+      rm.textContent = "\u2715";
+      rm.onclick = function(){ pendingImg = null; renderPreview(); updateMainBtn(); };
+      row.appendChild(rm);
+      previewWrap.appendChild(row);
+    }
+
+    function renderReplyBar(){
+      replyBar.replaceChildren();
+      if (!replyTo) { replyBar.style.display = "none"; return; }
+      replyBar.style.display = "flex";
+      var line = document.createElement("div");
+      line.className = "rb-line";
+      line.innerHTML = '<strong>' + escP(replyTo.name || "Replying") + '</strong>' +
+        escP(replyTo.isImage ? "\uD83D\uDCF7 Photo" : (replyTo.isVoice ? "\uD83C\uDFA4 Voice note" : (replyTo.text || "")));
+      var close = document.createElement("button");
+      close.className = "rb-close";
+      close.textContent = "\u2715";
+      close.onclick = function(){ replyTo = null; renderReplyBar(); };
+      replyBar.append(line, close);
+    }
+
+    function setReplyTo(m){
+      replyTo = {
+        name: m.name || other.name || "Player",
+        text: m.text || "",
+        isImage: Boolean(m.image),
+        isVoice: Boolean(m.voiceId)
+      };
+      renderReplyBar();
+      inp.focus();
+    }
+
+    async function editMessage(m, idx){
+      var newText = prompt("Edit message:", m.text || "");
+      if (newText === null) return;
+      newText = newText.trim();
+      if (!newText || newText === m.text) return;
+      try {
+        await fetch(API_BASE + "/api/chat/dm/edit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid: me, to: other.uid, msgIndex: idx, text: newText })
+        });
+        lastSig = "";
+        await loadMessages(true);
+        if (typeof toast === "function") toast("Message edited");
+      } catch(e) { if (typeof toast === "function") toast("Edit failed"); }
+    }
+
+    async function deleteMessage(m, idx){
+      if (!confirm("Delete this message?")) return;
+      try {
+        await fetch(API_BASE + "/api/chat/dm/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid: me, to: other.uid, msgIndex: idx })
+        });
+        lastSig = "";
+        await loadMessages(true);
+        if (typeof toast === "function") toast("Message deleted");
+      } catch(e) { if (typeof toast === "function") toast("Delete failed"); }
+    }
+
+    async function forwardMessage(m){
+      var peers = [];
+      try {
+        var rp = await fetch(API_BASE + "/api/chat/players?ts=" + Date.now(), { cache: "no-store" });
+        var dp = await rp.json();
+        peers = (dp.players || []).filter(function(p){ return p && p.uid && p.uid !== me; });
+      } catch(e){}
+      if (!peers.length) { if (typeof toast === "function") toast("No players to forward to"); return; }
+
+      var bd = document.createElement("div");
+      bd.className = "wa-action-sheet";
+      var card = document.createElement("div");
+      card.className = "wa-action-card";
+      var h = document.createElement("div");
+      h.style.cssText = "font-weight:700;padding:4px 8px 8px;color:#F2C14E";
+      h.textContent = "Forward to...";
+      card.appendChild(h);
+
+      var listWrap = document.createElement("div");
+      listWrap.style.cssText = "max-height:50vh;overflow-y:auto;display:flex;flex-direction:column;gap:6px";
+      peers.forEach(function(p){
+        var b = document.createElement("button");
+        b.className = "wa-action-btn";
+        b.textContent = p.name || "Player";
+        b.onclick = async function(){
+          bd.remove();
+          try {
+            await fetch(API_BASE + "/api/chat/dm", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                uid: me, to: p.uid,
+                name: (getP().name) || "Guest",
+                avatar: (getP().avatarPhoto || getP().avatar || "G"),
+                text: m.text || "",
+                image: m.image || undefined,
+                voiceId: m.voiceId || undefined,
+                duration: m.duration || undefined,
+                forwarded: true
+              })
+            });
+            if (typeof toast === "function") toast("Forwarded to " + (p.name || "Player"));
+            if (p.uid === other.uid) { lastSig = ""; await loadMessages(true); }
+          } catch(e){ if (typeof toast === "function") toast("Forward failed"); }
+        };
+        listWrap.appendChild(b);
+      });
+      card.appendChild(listWrap);
+
+      var cancel = document.createElement("button");
+      cancel.className = "wa-action-btn cancel";
+      cancel.textContent = "Cancel";
+      cancel.onclick = function(){ bd.remove(); };
+      card.appendChild(cancel);
+
+      bd.appendChild(card);
+      document.body.appendChild(bd);
+      bd.onclick = function(ev){ if (ev.target === bd) bd.remove(); };
+    }
+
+    function copyMessage(m){
+      var text = m.text || (m.image ? "[Photo]" : (m.voiceId ? "[Voice note]" : ""));
+      try {
+        navigator.clipboard.writeText(text).then(function(){
+          if (typeof toast === "function") toast("Copied");
+        }).catch(function(){ if (typeof toast === "function") toast("Could not copy"); });
+      } catch(e){ if (typeof toast === "function") toast("Could not copy"); }
+    }
+
+    function openActionSheet(m, idx, mine){
+      var bd = document.createElement("div");
+      bd.className = "wa-action-sheet";
+      var card = document.createElement("div");
+      card.className = "wa-action-card";
+
+      var bReply = document.createElement("button");
+      bReply.className = "wa-action-btn";
+      bReply.textContent = "\u21A9 Reply";
+      bReply.onclick = function(){ bd.remove(); setReplyTo(m); };
+      card.append(bReply);
+
+      var bCopy = document.createElement("button");
+      bCopy.className = "wa-action-btn";
+      bCopy.textContent = "\u29C9 Copy";
+      bCopy.onclick = function(){ bd.remove(); copyMessage(m); };
+      card.append(bCopy);
+
+      if (m.image && m.image.indexOf("data:image") === 0) {
+        var bSave = document.createElement("button");
+        bSave.className = "wa-action-btn";
+        bSave.textContent = "Save Photo";
+        bSave.onclick = function(){
+          bd.remove();
+          window.sgkSavePhotoDataUrl(m.image, "smartgk_" + (m.at || Date.now()) + ".jpg");
+        };
+        card.append(bSave);
+      }
+
+      var bFwd = document.createElement("button");
+      bFwd.className = "wa-action-btn";
+      bFwd.textContent = "\u27A6 Forward";
+      bFwd.onclick = function(){ bd.remove(); forwardMessage(m); };
+      card.append(bFwd);
+
+      if (mine && m.text) {
+        var bEdit = document.createElement("button");
+        bEdit.className = "wa-action-btn";
+        bEdit.textContent = "\u270E Edit";
+        bEdit.onclick = function(){ bd.remove(); editMessage(m, idx); };
+        card.append(bEdit);
+      }
+
+      if (mine) {
+        var bDel = document.createElement("button");
+        bDel.className = "wa-action-btn";
+        bDel.style.color = "#ff6b6b";
+        bDel.textContent = "\uD83D\uDDD1 Delete";
+        bDel.onclick = function(){ bd.remove(); deleteMessage(m, idx); };
+        card.append(bDel);
+      }
+
+      var bCancel = document.createElement("button");
+      bCancel.className = "wa-action-btn cancel";
+      bCancel.textContent = "Cancel";
+      bCancel.onclick = function(){ bd.remove(); };
+      card.append(bCancel);
+
+      bd.appendChild(card);
+      document.body.appendChild(bd);
+      bd.onclick = function(ev){ if (ev.target === bd) bd.remove(); };
+    }
+
+    function attachSwipeAndLongPress(rowEl, m, idx, mine){
+      var startX = 0, startY = 0, dragging = false, swiped = false, moved = false;
+      var holdTimer = null;
+
+      rowEl.addEventListener("touchstart", function(ev){
+        var t = ev.touches && ev.touches[0];
+        if (!t) return;
+        startX = t.clientX; startY = t.clientY; dragging = true; swiped = false; moved = false;
+        holdTimer = setTimeout(function(){
+          holdTimer = null;
+          if (!moved) openActionSheet(m, idx, mine);
+        }, 550);
+      }, { passive: true });
+
+      rowEl.addEventListener("touchmove", function(ev){
+        var t = ev.touches && ev.touches[0];
+        if (!t || !dragging) return;
+        var dx = t.clientX - startX, dy = t.clientY - startY;
+        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) { moved = true; if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; } }
+        if (dx > 18 && Math.abs(dx) > Math.abs(dy) * 1.2) { swiped = true; rowEl.classList.add("swiping"); }
+        else if (dx < 8) rowEl.classList.remove("swiping");
+      }, { passive: true });
+
+      rowEl.addEventListener("touchend", function(){
+        dragging = false;
+        if (holdTimer) { clearTimeout(holdTimer); holdTimer = null; }
+        if (swiped) { rowEl.classList.remove("swiping"); setReplyTo(m); }
+      });
+
+      rowEl.addEventListener("mousedown", function(ev){
+        if (ev.button !== 0) return;
+        startX = ev.clientX; startY = ev.clientY; dragging = true; swiped = false; moved = false;
+      });
+      rowEl.addEventListener("mousemove", function(ev){
+        if (!dragging) return;
+        var dx = ev.clientX - startX, dy = ev.clientY - startY;
+        if (Math.abs(dx) > 8 || Math.abs(dy) > 8) moved = true;
+        if (dx > 18 && Math.abs(dx) > Math.abs(dy)) { swiped = true; rowEl.classList.add("swiping"); }
+        else if (dx < 8) rowEl.classList.remove("swiping");
+      });
+      rowEl.addEventListener("mouseup", function(){
+        if (!dragging) return;
+        dragging = false;
+        if (swiped) { rowEl.classList.remove("swiping"); setReplyTo(m); }
+      });
+      rowEl.addEventListener("contextmenu", function(ev){
+        ev.preventDefault();
+        openActionSheet(m, idx, mine);
+      });
+    }
+
+    async function loadMessages(scrollBottom){
+      try {
+        var r = await fetch(API_BASE + "/api/chat/dm?uid=" + encodeURIComponent(me) + "&other=" + encodeURIComponent(other.uid) + "&ts=" + Date.now(), { cache: "no-store" });
+        var d = await r.json();
+        var msgs = (d && d.messages) || [];
+        var sig = msgs.map(function(m){ return (m.at||0) + ":" + (m.uid||"") + ":" + (m.text||"") + ":" + (m.image ? m.image.slice(0, 40) : "") + ":" + (m.voiceId || "") + ":" + (m.editedAt || "") + ":" + (m.forwarded ? "1" : "0"); }).join("|");
+        if (sig === lastSig && !scrollBottom) return;
+        lastSig = sig;
+
+        msgBox.replaceChildren();
+        if (!msgs.length) {
+          var em = document.createElement("div");
+          em.className = "wa-empty";
+          em.textContent = "No messages yet. Say hello!";
+          msgBox.appendChild(em);
+        } else {
+          var lastOtherName = null;
+          msgs.forEach(function(m, idx){
+            var mine = String(m.uid || "") === String(me);
+            var rowEl = document.createElement("div");
+            rowEl.className = "wa-row " + (mine ? "me" : "other");
+
+            var arrow = document.createElement("div");
+            arrow.className = "wa-swipe-arrow";
+            arrow.textContent = "\u21A9";
+            rowEl.appendChild(arrow);
+
+            var bub = document.createElement("div");
+            bub.className = "wa-bubble";
+
+            if (!mine) {
+              var senderName = m.name || other.name || "Player";
+              if (senderName !== lastOtherName) {
+                var nm = document.createElement("div");
+                nm.className = "wa-name";
+                nm.textContent = senderName;
+                bub.appendChild(nm);
+                lastOtherName = senderName;
+              }
+            } else {
+              lastOtherName = null;
+            }
+
+            if (m.forwarded) {
+              var fwd = document.createElement("div");
+              fwd.className = "wa-forwarded";
+              fwd.textContent = "Forwarded";
+              bub.appendChild(fwd);
+            }
+
+            if (m.replyTo) {
+              var q = document.createElement("div");
+              q.className = "wa-reply-quote";
+              q.innerHTML = '<strong>' + escP(m.replyTo.name || "Reply") + '</strong>' +
+                escP(m.replyTo.isImage ? "\uD83D\uDCF7 Photo" : (m.replyTo.isVoice ? "\uD83C\uDFA4 Voice note" : (m.replyTo.text || "")));
+              bub.appendChild(q);
+            }
+
+            if (m.image && m.image.indexOf("data:image") === 0) {
+              var im = document.createElement("img");
+              im.className = "wa-img-in-bubble";
+              im.src = m.image;
+              im.alt = "photo";
+              im.onclick = (function(src, cap, nm){ return function(){ window.sgkOpenImageViewer(src, cap, nm); }; })(m.image, m.text || "", m.name || other.name);
+              bub.appendChild(im);
+            }
+
+            if (m.voiceId) {
+              var vWrap = document.createElement("div");
+              vWrap.className = "wa-voice-bubble";
+              var playB = document.createElement("button");
+              playB.type = "button";
+              playB.className = "wa-voice-play";
+              playB.textContent = "\u25B6";
+              var waveWrap = document.createElement("div");
+              waveWrap.className = "wa-voice-wave";
+              var fill = document.createElement("div");
+              fill.className = "wa-voice-wave-fill";
+              waveWrap.appendChild(fill);
+              var durEl = document.createElement("div");
+              durEl.className = "wa-voice-dur";
+              durEl.textContent = fmtDur(m.duration || 0);
+              var audio = new Audio(API_BASE + "/api/chat/dm/voice/" + encodeURIComponent(m.voiceId));
+              audio.preload = "none";
+              audio.addEventListener("loadedmetadata", function(){
+                if (audio.duration && isFinite(audio.duration) && audio.duration > 0) durEl.textContent = fmtDur(audio.duration);
+              });
+              audio.addEventListener("timeupdate", function(){
+                var d = audio.duration && isFinite(audio.duration) && audio.duration > 0 ? audio.duration : (m.duration || 1);
+                fill.style.width = Math.min(100, (audio.currentTime / d) * 100) + "%";
+              });
+              audio.addEventListener("ended", function(){
+                playB.textContent = "\u25B6";
+                fill.style.width = "100%";
+                setTimeout(function(){ fill.style.width = "0%"; }, 400);
+              });
+              playB.onclick = function(){
+                if (audio.paused) {
+                  document.querySelectorAll("audio").forEach(function(a){ try { a.pause(); } catch(e){} });
+                  audio.play().catch(function(){});
+                  playB.textContent = "\u275A\u275A";
+                } else {
+                  audio.pause();
+                  playB.textContent = "\u25B6";
+                }
+              };
+              vWrap.append(playB, waveWrap);
+              bub.appendChild(vWrap);
+              bub.appendChild(durEl);
+            }
+
+            if (m.text) {
+              var tx = document.createElement("div");
+              tx.textContent = m.text;
+              bub.appendChild(tx);
+            }
+
+            var mt = document.createElement("div");
+            mt.className = "wa-meta";
+            mt.innerHTML = (m.editedAt ? '<span class="wa-edited-tag">edited</span> ' : '') + fmtTime(m.at);
+            bub.appendChild(mt);
+
+            rowEl.appendChild(bub);
+            attachSwipeAndLongPress(rowEl, m, idx, mine);
+            msgBox.appendChild(rowEl);
+          });
+        }
+        if (scrollBottom) {
+          requestAnimationFrame(function(){ msgBox.scrollTop = msgBox.scrollHeight; });
+        }
+        await markRead("dm:" + other.uid);
+      } catch(e){}
+    }
+
+    async function doSend(){
+      var text = inp.value.trim();
+      var img = pendingImg;
+      if (!text && !img) return;
+      inp.value = "";
+      pendingImg = null;
+      renderPreview();
+      updateMainBtn();
+      var p = getP();
+      var payload = {
+        uid: me, to: other.uid,
+        name: p.name || "Guest",
+        avatar: p.avatarPhoto || p.avatar || "G",
+        text: text,
+        image: img || undefined
+      };
+      if (replyTo) payload.replyTo = replyTo;
+      replyTo = null;
+      renderReplyBar();
+      try {
+        await fetch(API_BASE + "/api/chat/dm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        rememberDmPeer(other.uid, other.name, other.avatar);
+        lastSig = "";
+        await loadMessages(true);
+        refreshBadges();
+      } catch(e) {
+        if (typeof toast === "function") toast("Send failed - check internet");
+      }
+    }
+
+    sendBtn.onclick = function(){
+      if (recActive) {
+        if (mediaRec && mediaRec.state !== "inactive") { try { mediaRec.stop(); } catch(e){} }
+        return;
+      }
+      var hasContent = Boolean(inp.value.trim() || pendingImg);
+      if (!hasContent) {
+        startVoiceRec();
+        return;
+      }
+      doSend();
+    };
+
+    inp.addEventListener("input", updateMainBtn);
+    inp.addEventListener("keydown", function(ev){
+      if (ev.key === "Enter") { ev.preventDefault(); if (inp.value.trim() || pendingImg) doSend(); }
+    });
+
+    updateMainBtn();
+    renderPreview();
+    loadMessages(true);
+    window.__sgkChatPoll = setInterval(function(){
+      if (!document.body.classList.contains("sgk-wa-chat")) {
+        clearInterval(window.__sgkChatPoll);
+        window.__sgkChatPoll = null;
+        return;
+      }
+      if (!recActive) loadMessages(false);
+    }, 2000);
+
+    markRead("dm:" + other.uid);
+  };
+
+  window.openPrivateChatWith = function(uid, name, avatar){
+    rememberDmPeer(uid, name, avatar);
+    markRead("dm:" + uid).then(function(){
+      window.openChatRoom("dm", { uid: uid, name: name || "Player", avatar: avatar || "G" });
+      refreshBadges();
+    });
+  };
+  try { openPrivateChatWith = window.openPrivateChatWith; } catch(e){}
+})();
