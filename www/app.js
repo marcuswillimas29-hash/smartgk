@@ -16588,7 +16588,8 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
       if (!tag) {
         tag = document.createElement("span");
         tag.className = "sgk-people";
-        tag.style.cssText = "background:#e02424;color:#fff;border-radius:12px;padding:2px 8px;margin-left:8px;font-size:12px";
+        tag.style.cssText = "background:#e02424;color:#fff;border-radius:12px;padding:2px 8px;display:block;width:fit-content;margin:6px auto 0;font-size:12px";
+        b.style.flexDirection = "column";
         b.appendChild(tag);
       }
       var text = count + (count === 1 ? " message" : " messages");
