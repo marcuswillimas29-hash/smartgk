@@ -348,8 +348,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 106,
-    featureNotes: "Voice notes fixed: proper data URL parsing (with codecs), old corrupted recordings recovered on GET, Range playback 206, mic permission in APK."
+    featureVersion: 107,
+    featureNotes: "Removed voice notes from chat; clean text + photo private chat."
   });
 });
 
