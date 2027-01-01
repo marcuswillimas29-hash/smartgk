@@ -348,8 +348,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 99,
-    featureNotes: "Cleaner login screen."
+    featureVersion: 98,
+    featureNotes: "Team Mode fixed: viewerTeam/myTeam included on create/join/start/poll; answer options render and submit with correct team."
   });
 });
 
@@ -1048,28 +1048,35 @@ function teamSanitize(room, viewerUid) {
     playersPerTeam: room.playersPerTeam,
     teams: {}
   };
+
   let viewerTeam = null;
+  const vu = String(viewerUid || "").trim();
   for (const letter of Object.keys(room.teams || {})) {
     const t = room.teams[letter];
-    if (viewerUid && t.members && t.members[viewerUid]) { viewerTeam = letter; break; }
+    if (!t || !t.members) continue;
+    if (vu && Object.prototype.hasOwnProperty.call(t.members, vu)) { viewerTeam = letter; break; }
+    if (vu && t.headUid && String(t.headUid) === vu) { viewerTeam = letter; break; }
   }
+  out.viewerTeam = viewerTeam;
+
   for (const letter of Object.keys(room.teams || {})) {
     const t = room.teams[letter];
     out.teams[letter] = {
       headUid: t.headUid,
       headName: t.headName,
       score: t.score || 0,
-      answered: t.answer !== null,
-      answerText: t.answer !== null ? t.answerText : null,
+      answered: t.answer !== null && t.answer !== undefined,
+      answerText: (t.answer !== null && t.answer !== undefined) ? t.answerText : null,
       correct: t.correct,
-      members: Object.values(t.members || {}).map(function (m) {
-        return { uid: m.uid, name: m.name, avatar: m.avatar };
+      members: Object.values(t.members || {}).map(function (mb) {
+        return { uid: mb.uid, name: mb.name, avatar: mb.avatar };
       })
     };
-    if (letter === viewerTeam || (viewerUid && room.hostUid === viewerUid)) {
+    if (letter === viewerTeam || (vu && room.hostUid === vu)) {
       out.teams[letter].code = t.code;
     }
   }
+
   if (room.status === "playing" && room.questions && room.questions[room.currentIndex]) {
     const q = room.questions[room.currentIndex];
     out.currentQuestion = { q: q.q, opts: q.opts, cat: q.cat };

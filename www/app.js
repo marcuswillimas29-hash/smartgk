@@ -16716,3 +16716,105 @@ setInterval(function(){
       .catch(function(){});
   };
 })();
+
+
+/* TEAM_MYTEAM_FIX_V98 */
+(function(){
+  if (window.__sgkTeamMyTeamV98) return;
+  window.__sgkTeamMyTeamV98 = true;
+  window.SGK_FEATURE_VERSION = 98;
+
+  function escT(s){
+    return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];
+    });
+  }
+  function getP(){
+    try { if (typeof profile !== "undefined" && profile) return profile; } catch(e){}
+    try { return JSON.parse(localStorage.getItem("profile") || "{}") || {}; } catch(e){}
+    return {};
+  }
+  function myUid(){
+    var p = getP();
+    if (!p.syncId) {
+      p.syncId = "SGK-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      try { save("profile", p); } catch(e){}
+    }
+    return String(p.syncId);
+  }
+
+  function normalizeTeamRoom(room){
+    if (!room) return room;
+    var uid = myUid();
+    if (!room.viewerTeam) {
+      var teams = room.teams || {};
+      for (var letter in teams) {
+        var t = teams[letter];
+        if (!t) continue;
+        if (t.headUid && String(t.headUid) === uid) { room.viewerTeam = letter; break; }
+        if (t.members && Array.isArray(t.members)) {
+          for (var i = 0; i < t.members.length; i++) {
+            if (t.members[i] && String(t.members[i].uid) === uid) { room.viewerTeam = letter; break; }
+          }
+        }
+        if (room.viewerTeam) break;
+      }
+    }
+    room.myTeam = room.viewerTeam || room.myTeam || null;
+    return room;
+  }
+
+  // Hook fetch for team APIs to normalize myTeam automatically
+  var origFetch = window.fetch;
+  if (!window.__sgkTeamFetchV98) {
+    window.__sgkTeamFetchV98 = true;
+    window.fetch = function(url, opts){
+      var p = origFetch.apply(this, arguments);
+      try {
+        if (typeof url === "string" && url.indexOf("/api/team") >= 0) {
+          p.then(function(res){
+            res.clone().json().then(function(d){
+              if (d && d.room) {
+                normalizeTeamRoom(d.room);
+                if (d.team && d.room) d.room.viewerTeam = d.room.viewerTeam || d.team;
+                if (d.teamCode && d.room) d.room.myTeamCode = d.teamCode;
+                window.teamRoom = d.room;
+              } else if (d && d.matchCode && d.room) {
+                normalizeTeamRoom(d.room);
+                window.teamRoom = d.room;
+              }
+            }).catch(function(){});
+          }).catch(function(){});
+        }
+      } catch(e){}
+      return p;
+    };
+  }
+
+  // Wrap showTeamGame to render options reliably
+  if (typeof window.showTeamGame === "function" && !window.__sgkTeamGameWrapV98) {
+    window.__sgkTeamGameWrapV98 = true;
+    var origShowGame = window.showTeamGame;
+    window.showTeamGame = function(){
+      window.teamRoom = normalizeTeamRoom(window.teamRoom);
+      return origShowGame.apply(this, arguments);
+    };
+  }
+
+  // Also override startTeamGame if exposed globally
+  if (typeof window.startTeamGame === "function" && !window.__sgkStartTeamGameWrapV98) {
+    window.__sgkStartTeamGameWrapV98 = true;
+    var origStartTeamGame = window.startTeamGame;
+    window.startTeamGame = function(){
+      window.teamRoom = normalizeTeamRoom(window.teamRoom);
+      return origStartTeamGame.apply(this, arguments);
+    };
+  }
+
+  // Save teamRoom after start / poll; refresh UI
+  setInterval(function(){
+    try {
+      if (window.teamRoom) normalizeTeamRoom(window.teamRoom);
+    } catch(e){}
+  }, 800);
+})();
