@@ -6020,7 +6020,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
   var saveTimer = null;
 
   function loadAuth(){ try { return JSON.parse(localStorage.getItem(AUTH_KEY) || "null"); } catch(e){ return null; } }
-  function saveAuth(a){ try { localStorage.setItem(AUTH_KEY, JSON.stringify(a)); } catch(e){} }
+  function saveAuth(a){ try { localStorage.setItem(AUTH_KEY, JSON.stringify(a)); localStorage.setItem("sgk_saved", "ok"); } catch(e){ try { localStorage.setItem("sgk_saved", e.name); } catch(x){} } }
   function clearAuth(){ try { localStorage.removeItem(AUTH_KEY); } catch(e){} }
   function isGuest(){ try { return localStorage.getItem(GUEST_KEY) === "1"; } catch(e){ return false; } }
   function setGuest(v){ try { if (v) localStorage.setItem(GUEST_KEY, "1"); else localStorage.removeItem(GUEST_KEY); } catch(e){} }
@@ -6368,6 +6368,7 @@ try { renderMarkdown = window.renderMarkdown; } catch(e){}
           await afterAuthSuccess({ token: a.token, username: d.username, name: d.name, syncId: d.syncId }, { silent: true, skipSmile: true, revealStart: true });
           return;
         }
+        try { localStorage.setItem("sgk_me", String(r.status)); } catch(e){}
         if (r.status === 401) clearAuth();
         else { await afterAuthSuccess(a, { silent: true, skipSmile: true, revealStart: true }); return; }
       } catch(e) {
@@ -16692,3 +16693,14 @@ setInterval(function(){
       .catch(function(){ setTimeout(function(){ busy = false; }, 60000); });
   }, 5000);
 })();
+
+/* LOGIN_DIAG */
+setInterval(function(){
+  var g = document.getElementById("auth-guest");
+  if (!g || document.getElementById("sgk-diag")) return;
+  var d = document.createElement("p"); d.id = "sgk-diag";
+  var room = "ok";
+  try { localStorage.setItem("sgk_test", new Array(200000).join("x")); localStorage.removeItem("sgk_test"); } catch(e){ room = "FULL"; }
+  d.textContent = "token:" + (sgkTok() ? "yes" : "no") + " save:" + localStorage.getItem("sgk_saved") + " check:" + localStorage.getItem("sgk_me") + " storage:" + room;
+  g.parentNode.insertBefore(d, g);
+}, 1000);
