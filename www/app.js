@@ -16700,3 +16700,19 @@ setInterval(function(){
   }, 5000);
 })();
 
+
+/* ADMIN_BUTTON */
+(function(){
+  var oldTools = toolsMenu;
+  toolsMenu = function(){
+    oldTools();
+    var title = app.querySelector("h2");
+    var t = sgkTok();
+    if (!t) return;
+    api("/api/reports", { headers: { "Authorization": "Bearer " + t } })
+      .then(function(){
+        if (title && title.isConnected) btn("Remote packs & reports (admin)", adminMenu);
+      })
+      .catch(function(){});
+  };
+})();

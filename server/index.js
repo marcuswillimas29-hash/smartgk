@@ -348,7 +348,7 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 98,
+    featureVersion: 99,
     featureNotes: "Cleaner login screen."
   });
 });
