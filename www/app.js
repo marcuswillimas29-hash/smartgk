@@ -16700,13 +16700,3 @@ setInterval(function(){
   }, 5000);
 })();
 
-/* LOGIN_DIAG */
-setInterval(function(){
-  var g = document.getElementById("auth-guest");
-  if (!g || document.getElementById("sgk-diag")) return;
-  var d = document.createElement("p"); d.id = "sgk-diag";
-  var room = "ok";
-  try { localStorage.setItem("sgk_test", new Array(200000).join("x")); localStorage.removeItem("sgk_test"); } catch(e){ room = "FULL"; }
-  d.textContent = "token:" + (sgkTok() ? "yes" : "no") + " save:" + localStorage.getItem("sgk_saved") + " check:" + localStorage.getItem("sgk_me") + " storage:" + room + " big:" + Object.keys(localStorage).map(function(k){ return [k, Math.round((localStorage.getItem(k) || "").length / 1000)]; }).sort(function(x, y){ return y[1] - x[1]; }).slice(0, 4).join(" ; ");
-  g.parentNode.insertBefore(d, g);
-}, 1000);

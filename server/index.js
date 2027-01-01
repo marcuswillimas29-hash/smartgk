@@ -339,8 +339,8 @@ app.get("/api/app-info", (req, res) => {
     latestVersion: LATEST_APK_VERSION,
     apkUrl: APK_URL,
     notes: "Smart GK latest APK",
-    featureVersion: 96,
-    featureNotes: "Phone lobby now polls room with no-store every 1s; all joined players and Start Game update reliably."
+    featureVersion: 97,
+    featureNotes: "Cleaner login screen."
   });
 });
 
